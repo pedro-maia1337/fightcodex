@@ -9,7 +9,7 @@ Template para Trabalhos Interdisciplinares (TI) do curso de Ciencia da Computaca
 
 ## Alunos integrantes da equipe
 
-* [Nome completo do aluno 1]
+* Gabriel Evangelista Massara
 * [Nome completo do aluno 2]
 * [Adicione ou remova integrantes conforme a equipe]
 
