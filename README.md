@@ -12,6 +12,7 @@ Template para Trabalhos Interdisciplinares (TI) do curso de Ciencia da Computaca
 * Gabriel Evangelista Massara
 * Gabriel Egídio Santos Beloni
 * Pedro Henrique Cardoso Maia
+* Thiago Aurélio Nunes Martins
 * [Adicione ou remova integrantes conforme a equipe]
 
 ## Professores responsaveis
