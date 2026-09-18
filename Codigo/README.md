@@ -1,14 +1,32 @@
-# Codigo do Projeto
+# FightCodex: Codex das Estruturas
 
-Mantenha neste diretorio os arquivos necessarios para implementar, executar, testar ou reproduzir a solucao computacional do projeto.
+Jogo Flutter + Flame em que cada fase ensina uma estrutura de dados (lista encadeada, pilha, fila, árvore, tabela hash, grafo…), com bioma e boss próprios, acessíveis a partir de um hub central ("O Repositório").
 
-Cada equipe deve organizar esta pasta conforme as exigencias da disciplina e a natureza do projeto. Por exemplo, esta pasta pode conter codigo-fonte de aplicacoes, APIs, frontend, backend, jogos, algoritmos, scripts, notebooks, testes, dados de exemplo, configuracoes ou experimentos computacionais.
+Fases implementadas:
 
-Descreva neste README a estrutura adotada pela equipe, incluindo:
+| id | Estrutura | Boss |
+|---|---|---|
+| `linked_list` | Lista Encadeada | O Vagoneiro |
 
-* Principais diretorios e arquivos.
-* Linguagens, frameworks, bibliotecas e ferramentas utilizadas.
-* Dependencias necessarias.
-* Variaveis de ambiente ou arquivos de configuracao, quando existirem.
-* Comandos para instalar, executar e testar o projeto.
-* Instrucoes para preparar dados ou reproduzir experimentos, quando aplicavel.
+## Estrutura
+
+- `lib/shared/` e `assets/shared/`: o que vale para todas as fases (Player, HUD, efeitos, física, debug, contrato de fase).
+- `lib/phases/<id>/` e `assets/phases/<id>/`: o que é de uma fase só.
+- `lib/phases/phase_registry.dart`: lista de fases.
+
+Guia completo, incluindo o passo a passo para adicionar uma fase: **[docs/ESTRUTURA.md](docs/ESTRUTURA.md)**.
+Design da fase 1: [docs/phases/linked_list/boss-vagoneiro-design.md](docs/phases/linked_list/boss-vagoneiro-design.md).
+
+## Rodando
+
+```
+flutter pub get
+flutter run -d windows        # abre a primeira fase do registro
+flutter test                  # suíte completa (test/shared + test/phases/<id>)
+```
+
+Render sem janela da fase 1:
+
+```
+flutter test test/phases/linked_list/scene_snapshot_tool.dart --dart-define=SNAPSHOT_OUT=<arquivo.png>
+```
