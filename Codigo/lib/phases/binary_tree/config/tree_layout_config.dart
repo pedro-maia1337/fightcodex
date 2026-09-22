@@ -145,6 +145,20 @@ class SpawnLayout {
   }
 }
 
+class BossLayout {
+  final double x;
+  final double y;
+
+  const BossLayout({required this.x, required this.y});
+
+  factory BossLayout.fromJson(Map<String, dynamic> json) {
+    return BossLayout(
+      x: (json['x'] as num).toDouble(),
+      y: (json['y'] as num).toDouble(),
+    );
+  }
+}
+
 class DeathZoneLayout {
   final double y;
 
@@ -160,6 +174,7 @@ class TreeLayoutConfig {
   final FloorLayout floor;
   final TreeLayout tree;
   final SpawnLayout spawn;
+  final BossLayout boss;
   final DeathZoneLayout deathZone;
 
   const TreeLayoutConfig({
@@ -167,6 +182,7 @@ class TreeLayoutConfig {
     required this.floor,
     required this.tree,
     required this.spawn,
+    required this.boss,
     required this.deathZone,
   });
 
@@ -176,6 +192,7 @@ class TreeLayoutConfig {
       floor: FloorLayout.fromJson(json['floor'] as Map<String, dynamic>),
       tree: TreeLayout.fromJson(json['tree'] as Map<String, dynamic>),
       spawn: SpawnLayout.fromJson(json['spawn'] as Map<String, dynamic>),
+      boss: BossLayout.fromJson(json['boss'] as Map<String, dynamic>),
       deathZone: DeathZoneLayout.fromJson(
         json['deathZone'] as Map<String, dynamic>,
       ),

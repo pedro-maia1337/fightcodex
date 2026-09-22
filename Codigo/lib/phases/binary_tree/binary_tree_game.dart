@@ -19,6 +19,7 @@ import '../../shared/player/player.dart';
 import 'binary_tree_assets.dart';
 import 'binary_tree_fx_config.dart';
 import 'binary_tree_phase.dart';
+import 'boss/binary_tree_boss.dart';
 import 'config/tree_layout_config.dart';
 
 class BinaryTreeGame extends PhaseGame
@@ -35,6 +36,7 @@ class BinaryTreeGame extends PhaseGame
 
   late final TreeLayoutConfig layout;
   late final Player player;
+  late final BinaryTreeBoss boss;
   late final CameraDirector cameraDirector;
 
   final List<StaticPlatform> nodePlatforms = [];
@@ -67,6 +69,7 @@ class BinaryTreeGame extends PhaseGame
     await _addBackgroundLayers();
     await _addFloor();
     await _addTreePlatforms();
+    await _addBoss();
 
     _spawnPoint = Vector2(layout.spawn.x, layout.spawn.y);
     player = Player(
@@ -210,6 +213,11 @@ class BinaryTreeGame extends PhaseGame
       nodePlatforms.add(platform);
       await world.add(platform);
     }
+  }
+
+  Future<void> _addBoss() async {
+    boss = BinaryTreeBoss(position: Vector2(layout.boss.x, layout.boss.y));
+    await world.add(boss);
   }
 
   Future<void> _addForeground() async {
