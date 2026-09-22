@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flame/game.dart';
+import 'package:flame/cache.dart' show Images;
+import 'package:flutter/services.dart' show rootBundle;
+
+class TilesetDef {
+  final int firstgid;
+  final String name;
+  final int tilewidth;
+  final int tileheight;
+  final int columns;
+  final String image;
+
+  TilesetDef({
+    required this.firstgid,
+    required this.name,
+    required this.tilewidth,
+    required this.tileheight,
+    required this.columns,
+    required this.image,
+  });
+
+  factory TilesetDef.fromJson(Map<String, dynamic> j) => TilesetDef(
+        firstgid: j['firstgid'] as int,
+        name: j['name'] as String,
+        tilewidth: j['tilewidth'] as int,
+        tileheight: j['tileheight'] as int,
+        columns: j['columns'] as int,
+        image: j['image'] as String,
+      );
+}
+
+class TileEntry {
+  final int x;
+  final int y;
+  final int gid;
+  const TileEntry(this.x, this.y, this.gid);
+}
+
+class LayerDef {
+  static const int bucketSize = 16;
+
+  final String id;
+  final String name;
+  final double offsetx;
+  final double offsety;
+  final Map<String, List<TileEntry>> buckets = {};
+
+  LayerDef({
+    required this.id,
+    required this.name,
+    required this.offsetx,
+    required this.offsety,
+    required List<TileEntry> tiles,
+  }) {
+    for (final t in tiles) {
+      final bx = (t.x / bucketSize).floor();
+      final by = (t.y / bucketSize).floor();
+      buckets.putIfAbsent('$bx,$by', () => []).add(t);
+    }
+  }
+
+  factory LayerDef.fromJson(Map<String, dynamic> j) {
+    final rawTiles = j['tiles'] as List;
+    final tiles = rawTiles
+        .map((t) => TileEntry((t[0] as num).toInt(), (t[1] as num).toInt(), (t[2] as num).toInt()))
+        .toList();
+    return LayerDef(
+      id: j['id'] as String,
+      name: j['name'] as String,
+      offsetx: (j['offsetx'] as num).toDouble(),
+      offsety: (j['offsety'] as num).toDouble(),
+      tiles: tiles,
+    );
+  }
+}
+
+class MapData {
+  final int tileWidth;
+  final int tileHeight;
+  final List<TilesetDef> tilesets;
+  final List<LayerDef> layers;
+  final Map<String, ui.Image> images = {};
+  final List<String> failedImages = [];
+
+  MapData({
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.tilesets,
+    required this.layers,
+  });
+
+  TilesetDef? findTileset(int gid) {
+    for (final t in tilesets) {
+      if (gid >= t.firstgid) return t;
+    }
+    return null;
+  }
+
+  static Future<MapData> load(String jsonAssetPath, Images images) async {
+    final raw = await rootBundle.loadString(jsonAssetPath);
+    final j = jsonDecode(raw) as Map<String, dynamic>;
+
+    final tilesets = (j['tilesets'] as List)
+        .map((e) => TilesetDef.fromJson(e as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => b.firstgid.compareTo(a.firstgid));
+
+    final layers = (j['layers'] as List)
+        .map((e) => LayerDef.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    final mapJson = j['map'] as Map<String, dynamic>;
+    final data = MapData(
+      tileWidth: mapJson['tilewidth'] as int,
+      tileHeight: mapJson['tileheight'] as int,
+      tilesets: tilesets,
+      layers: layers,
+    );
+
+    final paths = tilesets.map((t) => t.image).toSet();
+    for (final p in paths) {
+      try {
+        data.images[p] = await images.load(p);
+      } catch (e) {
+        data.failedImages.add(p);
+      }
+    }
+    return data;
+  }
+}
