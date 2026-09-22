@@ -13,3 +13,5 @@ const String binaryTreeCanopyNearAssetPath =
     '${binaryTreeAssetRoot}background/canopy-near.png';
 const String binaryTreeForegroundFrameAssetPath =
     '${binaryTreeAssetRoot}foreground/cave-frame.png';
+const String binaryTreeVignetteAssetPath =
+    '${binaryTreeAssetRoot}vignette/vignette.png';

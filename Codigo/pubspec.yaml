@@ -78,6 +78,7 @@ flutter:
     - assets/phases/binary_tree/ground/
     - assets/phases/binary_tree/platforms/
     - assets/phases/binary_tree/level/
+    - assets/phases/binary_tree/vignette/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

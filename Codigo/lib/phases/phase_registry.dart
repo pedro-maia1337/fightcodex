@@ -7,8 +7,8 @@ import 'linked_list/linked_list_phase.dart';
 /// Adding a phase = adding its `PhaseDefinition` here (see
 /// `docs/ESTRUTURA.md`). Nothing under `lib/shared/` changes.
 const List<PhaseDefinition> phaseRegistry = [
-  binaryTreePhase,
   linkedListPhase,
+  binaryTreePhase,
 ];
 
 /// Looks a phase up by [PhaseDefinition.id].

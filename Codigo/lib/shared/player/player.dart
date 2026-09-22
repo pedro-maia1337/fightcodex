@@ -162,6 +162,8 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// `AttackDirector.resolvePlayerAttack`, i.e. `boss.takeDamage`).
   final void Function(PositionComponent target)? onSwordContact;
 
+  final double displayScale;
+
   late final SpriteAnimationComponent _visual;
   late final RectangleHitbox _feetHitbox;
   late final SwordHitbox _swordHitbox;
@@ -223,6 +225,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     this.onSupportLost,
     this.onDamaged,
     this.onSwordContact,
+    this.displayScale = 1,
   }) : super(position: position, anchor: Anchor.bottomCenter);
 
   // ---------------------------------------------------------------------------
@@ -322,11 +325,14 @@ class Player extends PositionComponent with CollisionCallbacks {
     }
 
     final keys = getPressedKeys();
-    var movingLeft = keys.contains(LogicalKeyboardKey.arrowLeft) ||
+    var movingLeft =
+        keys.contains(LogicalKeyboardKey.arrowLeft) ||
         keys.contains(LogicalKeyboardKey.keyA);
-    var movingRight = keys.contains(LogicalKeyboardKey.arrowRight) ||
+    var movingRight =
+        keys.contains(LogicalKeyboardKey.arrowRight) ||
         keys.contains(LogicalKeyboardKey.keyD);
-    var jumpPressed = keys.contains(LogicalKeyboardKey.space) ||
+    var jumpPressed =
+        keys.contains(LogicalKeyboardKey.space) ||
         keys.contains(LogicalKeyboardKey.arrowUp) ||
         keys.contains(LogicalKeyboardKey.keyW);
     var dashPressed = keys.any(playerDashKeys.contains);
@@ -349,7 +355,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     _dashKeyWasDown = dashPressed;
     _attackKeyWasDown = attackPressed;
 
-    final horizontalInput = movingLeft == movingRight ? 0 : (movingLeft ? -1 : 1);
+    final horizontalInput = movingLeft == movingRight
+        ? 0
+        : (movingLeft ? -1 : 1);
 
     if (attackJustPressed) {
       requestAttack();
@@ -410,7 +418,9 @@ class Player extends PositionComponent with CollisionCallbacks {
 
     // If the wagon supporting the player stopped being solid, drop the
     // player even though the hitboxes still overlap.
-    if (_isOnGround && _supportingPlatform != null && !_supportingPlatform!.isSolid) {
+    if (_isOnGround &&
+        _supportingPlatform != null &&
+        !_supportingPlatform!.isSolid) {
       final lost = _supportingPlatform!;
       _isOnGround = false;
       _supportingPlatform = null;
@@ -521,9 +531,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     }
     _dashTrailTimer = playerDashTrailInterval;
     final behind = dash.direction * -30.0;
-    parent?.add(
-      _fx.dashTrail(_facing, position + Vector2(behind, -45)),
-    );
+    parent?.add(_fx.dashTrail(_facing, position + Vector2(behind, -45)));
   }
 
   // ---------------------------------------------------------------------------
@@ -544,7 +552,9 @@ class Player extends PositionComponent with CollisionCallbacks {
       if (_doubleJumpRemaining > 0) {
         return PlayerState.doubleJump;
       }
-      return _verticalVelocity < 0 ? PlayerState.jumpRise : PlayerState.jumpFall;
+      return _verticalVelocity < 0
+          ? PlayerState.jumpRise
+          : PlayerState.jumpFall;
     }
     return isWalking ? PlayerState.walk : PlayerState.idle;
   }
@@ -591,7 +601,9 @@ class Player extends PositionComponent with CollisionCallbacks {
   }
 
   double get _baseScale =>
-      playerDisplayScale / (playerSheetFor(_state)?.artScale ?? 1);
+      displayScale *
+      playerDisplayScale /
+      (playerSheetFor(_state)?.artScale ?? 1);
 
   /// Writes the current sheet's calibrated scale (times the squash
   /// multiplier) and keeps the visible foot on local y = 0 at that scale.
@@ -728,8 +740,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       return;
     }
 
-    final intensity =
-        (impactSpeed / playerJumpVelocity.abs()).clamp(0.35, 1.0);
+    final intensity = (impactSpeed / playerJumpVelocity.abs()).clamp(0.35, 1.0);
     _startSquash(
       1 - (1 - playerLandSquashFactor) * intensity,
       playerLandSquashDuration,
@@ -757,8 +768,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (_invulnerableRemaining > 0) {
       _invulnerableRemaining = math.max(0, _invulnerableRemaining - dt);
       _damageFlashElapsed += dt;
-      final blinkOn =
-          (_damageFlashElapsed / playerDamageFlashPeriod).floor().isEven;
+      final blinkOn = (_damageFlashElapsed / playerDamageFlashPeriod)
+          .floor()
+          .isEven;
       _visual.opacity = blinkOn ? 0.35 : 1;
       if (_invulnerableRemaining == 0) {
         _visual.opacity = 1;

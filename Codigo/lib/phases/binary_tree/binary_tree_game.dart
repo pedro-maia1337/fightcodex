@@ -6,10 +6,9 @@ import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
-import '../../shared/debug/debug_help_overlay.dart';
 import '../../shared/debug/debug_marker.dart';
 import '../../shared/fx/camera_director.dart';
-import '../../shared/fx/parallax_backdrop.dart' show Vignette;
+import '../../shared/fx/image_vignette.dart';
 import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
 import '../../shared/phases/phase_definition.dart';
@@ -18,7 +17,6 @@ import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
 import 'binary_tree_assets.dart';
-import 'binary_tree_debug_keys.dart';
 import 'binary_tree_fx_config.dart';
 import 'binary_tree_phase.dart';
 import 'config/tree_layout_config.dart';
@@ -60,8 +58,10 @@ class BinaryTreeGame extends PhaseGame
       layout.canvas.width / binaryTreeCameraZoomFactor,
       layout.canvas.height / binaryTreeCameraZoomFactor,
     );
-    camera.viewfinder.position =
-        Vector2(layout.canvas.width / 2, layout.canvas.height / 2);
+    camera.viewfinder.position = Vector2(
+      layout.canvas.width / 2,
+      layout.canvas.height / 2,
+    );
     camera.viewfinder.anchor = Anchor.center;
 
     await _addBackgroundLayers();
@@ -74,8 +74,8 @@ class BinaryTreeGame extends PhaseGame
       getPressedKeys: () => _pressedKeys,
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
-      platformIndexOf: _nodeIndexOf,
       onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+      displayScale: binaryTreePlayerDisplayScale,
     );
     world.add(player);
 
@@ -94,11 +94,13 @@ class BinaryTreeGame extends PhaseGame
 
     await _addDebugMarkers();
 
-    camera.viewport.add(Vignette(camera: camera));
     camera.viewport.add(
-      DebugHelpOverlay(
-        position: Vector2(16, 16),
-        lines: binaryTreeDebugLegend,
+      await ImageVignette.load(
+        camera: camera,
+        assetPath: binaryTreeVignetteAssetPath,
+        baseDarken: binaryTreeVignetteBaseDarken,
+        opacity: binaryTreeVignetteOpacity,
+        priority: binaryTreePriorityVignette,
       ),
     );
   }
@@ -134,14 +136,18 @@ class BinaryTreeGame extends PhaseGame
     final visibleHeight = layout.canvas.height / binaryTreeCameraZoomFactor;
     final maxDeltaX = (layout.canvas.width - visibleWidth) / 2;
     final maxDeltaY = (layout.canvas.height - visibleHeight) / 2;
-    final coverageWidth = (visibleWidth + 2 * factor * maxDeltaX) *
+    final coverageWidth =
+        (visibleWidth + 2 * factor * maxDeltaX) *
         binaryTreeParallaxMarginSafety;
-    final coverageHeight = (visibleHeight + 2 * factor * maxDeltaY) *
+    final coverageHeight =
+        (visibleHeight + 2 * factor * maxDeltaY) *
         binaryTreeParallaxMarginSafety;
     final sizeX = math.max(coverageWidth, nativeWidth);
     final sizeY = math.max(coverageHeight, nativeHeight);
-    final referencePosition =
-        Vector2(layout.canvas.width / 2, layout.canvas.height / 2);
+    final referencePosition = Vector2(
+      layout.canvas.width / 2,
+      layout.canvas.height / 2,
+    );
 
     await world.add(
       SceneParallaxLayer(
@@ -160,8 +166,9 @@ class BinaryTreeGame extends PhaseGame
   }
 
   Future<void> _addFloor() async {
-    final image =
-        await Flame.images.load(binaryTreeAssetRoot + layout.floor.assetPath);
+    final image = await Flame.images.load(
+      binaryTreeAssetRoot + layout.floor.assetPath,
+    );
     await world.add(
       SpriteComponent(
         sprite: Sprite(image),
@@ -180,8 +187,9 @@ class BinaryTreeGame extends PhaseGame
   }
 
   Future<void> _addTreePlatforms() async {
-    final image =
-        await Flame.images.load(binaryTreeAssetRoot + layout.tree.assetPath);
+    final image = await Flame.images.load(
+      binaryTreeAssetRoot + layout.tree.assetPath,
+    );
     await world.add(
       SpriteComponent(
         sprite: Sprite(image),
@@ -230,15 +238,6 @@ class BinaryTreeGame extends PhaseGame
         thickness: thickness,
       ),
     );
-  }
-
-  int? _nodeIndexOf(PlayerPlatform platform) {
-    for (var i = 0; i < nodePlatforms.length; i++) {
-      if (identical(nodePlatforms[i], platform)) {
-        return i;
-      }
-    }
-    return null;
   }
 
   Future<void> _spawnLandingDust(Vector2 footPosition) async {
