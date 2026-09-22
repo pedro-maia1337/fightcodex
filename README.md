@@ -1,4 +1,4 @@
-# [SIGLA/Nome do projeto] - [Descricao curta do projeto, ate 80 caracteres]
+# FightCodex - [Descricao curta do projeto, ate 80 caracteres]
 
 Template para Trabalhos Interdisciplinares (TI) do curso de Ciencia da Computacao. Este repositorio deve ser clonado e preenchido conforme as orientacoes de cada disciplina.
 
@@ -13,7 +13,7 @@ Template para Trabalhos Interdisciplinares (TI) do curso de Ciencia da Computaca
 * Gabriel Egídio Santos Beloni
 * Pedro Henrique Cardoso Maia
 * Thiago Aurélio Nunes Martins
-* [Adicione ou remova integrantes conforme a equipe]
+* Gabriel Ferreira Pereira
 
 ## Professores responsaveis
 
