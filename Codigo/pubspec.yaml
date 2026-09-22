@@ -80,6 +80,12 @@ flutter:
     - assets/phases/binary_tree/level/
     - assets/phases/binary_tree/vignette/
     - assets/phases/binary_tree/boss/
+    - assets/hub/map_data.json
+    - assets/hub/assetsPuc/
+    - assets/hub/assetsPuc/tiles/Free/Tiles/
+    - assets/hub/assetsPuc/tiles/Free/Tiles/HighTiles/
+    - assets/hub/assetsPuc/tiles/Idle/rotations/
+    - assets/hub/assetsPuc/tiles/Nova_pasta/Modern_Exteriors_32x32/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
