@@ -1,0 +1,38 @@
+{
+  "canvas": {
+    "width": 1672,
+    "height": 1100
+  },
+  "floor": {
+    "assetPath": "ground/floating-floor.png",
+    "position": { "x": 0, "y": 289 },
+    "size": { "width": 1672, "height": 941 },
+    "hitbox": { "x": 4, "y": 760, "width": 1666, "height": 14 }
+  },
+  "tree": {
+    "assetPath": "platforms/tree-platforms.png",
+    "position": { "x": 334, "y": 201 },
+    "scale": 0.6,
+    "nodes": [
+      {
+        "index": 0,
+        "level": 0,
+        "role": "root",
+        "x": 836,
+        "y": 220,
+        "halfWidth": 87
+      },
+      { "index": 1, "level": 1, "x": 614, "y": 421, "halfWidth": 87 },
+      { "index": 2, "level": 1, "x": 1058, "y": 421, "halfWidth": 87 },
+      { "index": 3, "level": 2, "role": "leaf", "x": 436, "y": 652, "halfWidth": 84 },
+      { "index": 4, "level": 2, "role": "leaf", "x": 716, "y": 652, "halfWidth": 84 },
+      { "index": 5, "level": 2, "role": "leaf", "x": 956, "y": 652, "halfWidth": 84 },
+      { "index": 6, "level": 2, "role": "leaf", "x": 1236, "y": 652, "halfWidth": 84 }
+    ]
+  },
+  "spawn": { "x": 836, "y": 708 },
+  "deathZone": {
+    "type": "horizontal_line",
+    "y": 1080
+  }
+}

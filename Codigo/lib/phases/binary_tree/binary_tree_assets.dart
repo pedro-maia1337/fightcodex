@@ -1,0 +1,15 @@
+library;
+
+const String binaryTreeAssetRoot = 'phases/binary_tree/';
+
+const String binaryTreeLevelConfigPath =
+    'assets/${binaryTreeAssetRoot}level/tree_config.json';
+
+const String binaryTreeSkyFarAssetPath =
+    '${binaryTreeAssetRoot}background/sky-far.png';
+const String binaryTreeCastlesMidAssetPath =
+    '${binaryTreeAssetRoot}background/castles-mid.png';
+const String binaryTreeCanopyNearAssetPath =
+    '${binaryTreeAssetRoot}background/canopy-near.png';
+const String binaryTreeForegroundFrameAssetPath =
+    '${binaryTreeAssetRoot}foreground/cave-frame.png';

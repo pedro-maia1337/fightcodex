@@ -1,0 +1,304 @@
+import 'dart:math' as math;
+
+import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
+import 'package:flame/input.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show KeyEventResult;
+
+import '../../shared/debug/debug_help_overlay.dart';
+import '../../shared/debug/debug_marker.dart';
+import '../../shared/fx/camera_director.dart';
+import '../../shared/fx/parallax_backdrop.dart' show Vignette;
+import '../../shared/fx/scene_parallax_layer.dart';
+import '../../shared/fx/sprite_burst.dart';
+import '../../shared/phases/phase_definition.dart';
+import '../../shared/phases/phase_game.dart';
+import '../../shared/physics/arena_wall.dart';
+import '../../shared/physics/static_platform.dart';
+import '../../shared/player/player.dart';
+import 'binary_tree_assets.dart';
+import 'binary_tree_debug_keys.dart';
+import 'binary_tree_fx_config.dart';
+import 'binary_tree_phase.dart';
+import 'config/tree_layout_config.dart';
+
+class BinaryTreeGame extends PhaseGame
+    with KeyboardEvents, HasCollisionDetection {
+  @override
+  PhaseDefinition get definition => binaryTreePhase;
+
+  @override
+  Vector2 get spawnPoint => _spawnPoint.clone();
+  late final Vector2 _spawnPoint;
+
+  @override
+  bool get isCompleted => false;
+
+  late final TreeLayoutConfig layout;
+  late final Player player;
+  late final CameraDirector cameraDirector;
+
+  final List<StaticPlatform> nodePlatforms = [];
+  late final StaticPlatform floorPlatform;
+
+  bool _debugMarkersVisible = true;
+  final List<DebugMarker> _debugMarkers = [];
+
+  Set<LogicalKeyboardKey> _pressedKeys = {};
+
+  void debugSetPressedKeysForTest(Set<LogicalKeyboardKey> keys) {
+    _pressedKeys = Set.of(keys);
+  }
+
+  @override
+  Future<void> onLoad() async {
+    images.prefix = 'assets/';
+    layout = await TreeLayoutConfig.load();
+
+    camera.viewfinder.visibleGameSize = Vector2(
+      layout.canvas.width / binaryTreeCameraZoomFactor,
+      layout.canvas.height / binaryTreeCameraZoomFactor,
+    );
+    camera.viewfinder.position =
+        Vector2(layout.canvas.width / 2, layout.canvas.height / 2);
+    camera.viewfinder.anchor = Anchor.center;
+
+    await _addBackgroundLayers();
+    await _addFloor();
+    await _addTreePlatforms();
+
+    _spawnPoint = Vector2(layout.spawn.x, layout.spawn.y);
+    player = Player(
+      position: _spawnPoint.clone(),
+      getPressedKeys: () => _pressedKeys,
+      deathZoneY: layout.deathZone.y,
+      respawnPosition: _spawnPoint.clone(),
+      platformIndexOf: _nodeIndexOf,
+      onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+    );
+    world.add(player);
+
+    await _addArenaWalls();
+    await _addForeground();
+
+    cameraDirector = CameraDirector(
+      camera: camera,
+      target: player,
+      worldWidth: layout.canvas.width,
+      worldHeight: layout.canvas.height,
+      followVertical: true,
+      verticalLookahead: binaryTreeVerticalLookahead,
+    );
+    await add(cameraDirector);
+
+    await _addDebugMarkers();
+
+    camera.viewport.add(Vignette(camera: camera));
+    camera.viewport.add(
+      DebugHelpOverlay(
+        position: Vector2(16, 16),
+        lines: binaryTreeDebugLegend,
+      ),
+    );
+  }
+
+  Future<void> _addBackgroundLayers() async {
+    await _addParallaxLayer(
+      binaryTreeSkyFarAssetPath,
+      binaryTreeParallaxFar,
+      binaryTreePriorityBackgroundFar,
+    );
+    await _addParallaxLayer(
+      binaryTreeCastlesMidAssetPath,
+      binaryTreeParallaxMid,
+      binaryTreePriorityBackgroundMid,
+    );
+    await _addParallaxLayer(
+      binaryTreeCanopyNearAssetPath,
+      binaryTreeParallaxCanopy,
+      binaryTreePriorityBackgroundCanopy,
+    );
+  }
+
+  Future<void> _addParallaxLayer(
+    String assetPath,
+    double factor,
+    int priority,
+  ) async {
+    final image = await Flame.images.load(assetPath);
+    final nativeWidth = image.width.toDouble();
+    final nativeHeight = image.height.toDouble();
+
+    final visibleWidth = layout.canvas.width / binaryTreeCameraZoomFactor;
+    final visibleHeight = layout.canvas.height / binaryTreeCameraZoomFactor;
+    final maxDeltaX = (layout.canvas.width - visibleWidth) / 2;
+    final maxDeltaY = (layout.canvas.height - visibleHeight) / 2;
+    final coverageWidth = (visibleWidth + 2 * factor * maxDeltaX) *
+        binaryTreeParallaxMarginSafety;
+    final coverageHeight = (visibleHeight + 2 * factor * maxDeltaY) *
+        binaryTreeParallaxMarginSafety;
+    final sizeX = math.max(coverageWidth, nativeWidth);
+    final sizeY = math.max(coverageHeight, nativeHeight);
+    final referencePosition =
+        Vector2(layout.canvas.width / 2, layout.canvas.height / 2);
+
+    await world.add(
+      SceneParallaxLayer(
+        camera: camera,
+        sprite: Sprite(image),
+        parallaxFactor: factor,
+        size: Vector2(sizeX, sizeY),
+        position: Vector2(
+          referencePosition.x - sizeX / 2,
+          referencePosition.y - sizeY / 2,
+        ),
+        referencePosition: referencePosition,
+        priority: priority,
+      ),
+    );
+  }
+
+  Future<void> _addFloor() async {
+    final image =
+        await Flame.images.load(binaryTreeAssetRoot + layout.floor.assetPath);
+    await world.add(
+      SpriteComponent(
+        sprite: Sprite(image),
+        position: Vector2(layout.floor.positionX, layout.floor.positionY),
+        size: Vector2(layout.floor.width, layout.floor.height),
+        priority: binaryTreePriorityFloor,
+      ),
+    );
+
+    final hitbox = layout.floor.hitbox;
+    floorPlatform = StaticPlatform(
+      position: Vector2(hitbox.x, hitbox.y),
+      size: Vector2(hitbox.width, hitbox.height),
+    );
+    await world.add(floorPlatform);
+  }
+
+  Future<void> _addTreePlatforms() async {
+    final image =
+        await Flame.images.load(binaryTreeAssetRoot + layout.tree.assetPath);
+    await world.add(
+      SpriteComponent(
+        sprite: Sprite(image),
+        position: Vector2(layout.tree.positionX, layout.tree.positionY),
+        size: Vector2(
+          image.width * layout.tree.scale,
+          image.height * layout.tree.scale,
+        ),
+        priority: binaryTreePriorityTree,
+      ),
+    );
+
+    for (final node in layout.tree.nodes) {
+      final platform = StaticPlatform(
+        position: Vector2(node.x - node.halfWidth, node.y),
+        size: Vector2(node.halfWidth * 2, nodeColliderThickness),
+      );
+      nodePlatforms.add(platform);
+      await world.add(platform);
+    }
+  }
+
+  Future<void> _addForeground() async {
+    final image = await Flame.images.load(binaryTreeForegroundFrameAssetPath);
+    await world.add(
+      SpriteComponent(
+        sprite: Sprite(image),
+        position: Vector2.zero(),
+        size: Vector2(layout.canvas.width, layout.canvas.height),
+        priority: binaryTreePriorityForeground,
+      ),
+    );
+  }
+
+  Future<void> _addArenaWalls() async {
+    const thickness = 80.0;
+    final height = layout.canvas.height;
+    await world.add(
+      ArenaWall(left: -thickness, top: 0, height: height, thickness: thickness),
+    );
+    await world.add(
+      ArenaWall(
+        left: layout.canvas.width,
+        top: 0,
+        height: height,
+        thickness: thickness,
+      ),
+    );
+  }
+
+  int? _nodeIndexOf(PlayerPlatform platform) {
+    for (var i = 0; i < nodePlatforms.length; i++) {
+      if (identical(nodePlatforms[i], platform)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _spawnLandingDust(Vector2 footPosition) async {
+    await world.add(await SpriteBurst.dustPoof(footPosition));
+  }
+
+  Future<void> _addDebugMarkers() async {
+    for (final node in layout.tree.nodes) {
+      final marker = DebugMarker(
+        position: Vector2(node.x, node.y),
+        color: const Color(0xFF00E5FF),
+      );
+      _debugMarkers.add(marker);
+      await world.add(marker);
+    }
+
+    final floorMarker = DebugMarker(
+      position: Vector2(layout.spawn.x, layout.floor.hitbox.y),
+      color: const Color(0xFFFFEB3B),
+    );
+    _debugMarkers.add(floorMarker);
+    await world.add(floorMarker);
+  }
+
+  void _toggleDebugMarkers() {
+    _debugMarkersVisible = !_debugMarkersVisible;
+    for (final marker in _debugMarkers) {
+      if (_debugMarkersVisible) {
+        if (marker.parent == null) {
+          world.add(marker);
+        }
+      } else {
+        marker.removeFromParent();
+      }
+    }
+  }
+
+  @override
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    _pressedKeys = keysPressed;
+
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.keyM) {
+      _toggleDebugMarkers();
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.keyR) {
+      player.onPlayerDeath();
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+}
+
+const double nodeColliderThickness = 10;

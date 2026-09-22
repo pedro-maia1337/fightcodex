@@ -73,6 +73,11 @@ flutter:
     - assets/phases/linked_list/wagons/spritesheets/
     - assets/phases/linked_list/wagons/decorative/
     - assets/phases/linked_list/level/
+    - assets/phases/binary_tree/background/
+    - assets/phases/binary_tree/foreground/
+    - assets/phases/binary_tree/ground/
+    - assets/phases/binary_tree/platforms/
+    - assets/phases/binary_tree/level/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

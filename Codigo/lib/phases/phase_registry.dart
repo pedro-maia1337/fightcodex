@@ -1,4 +1,5 @@
 import '../shared/phases/phase_definition.dart';
+import 'binary_tree/binary_tree_phase.dart';
 import 'linked_list/linked_list_phase.dart';
 
 /// Every playable phase, in the order the game presents them.
@@ -6,6 +7,7 @@ import 'linked_list/linked_list_phase.dart';
 /// Adding a phase = adding its `PhaseDefinition` here (see
 /// `docs/ESTRUTURA.md`). Nothing under `lib/shared/` changes.
 const List<PhaseDefinition> phaseRegistry = [
+  binaryTreePhase,
   linkedListPhase,
 ];
 

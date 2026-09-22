@@ -31,6 +31,9 @@ class CameraDirector extends Component {
   final double worldWidth;
   final double worldHeight;
 
+  final bool followVertical;
+  final double verticalLookahead;
+
   final math.Random _random = math.Random();
 
   /// Eased, un-shaken camera position. Kept separate from
@@ -47,6 +50,8 @@ class CameraDirector extends Component {
     required this.target,
     required this.worldWidth,
     required this.worldHeight,
+    this.followVertical = false,
+    this.verticalLookahead = 0,
   });
 
   /// Fires a decaying positional shake. Repeated triggers take the stronger
@@ -112,10 +117,13 @@ class CameraDirector extends Component {
     final halfWidth = visible.width / 2;
     final halfHeight = visible.height / 2;
 
+    final verticalTarget = followVertical
+        ? target.position.y - verticalLookahead
+        : worldHeight - halfHeight;
+
     return Vector2(
       _clampAxis(target.position.x, halfWidth, worldWidth),
-      // Bottom-pinned rest position, then clamped by the same rule.
-      _clampAxis(worldHeight - halfHeight, halfHeight, worldHeight),
+      _clampAxis(verticalTarget, halfHeight, worldHeight),
     );
   }
 
