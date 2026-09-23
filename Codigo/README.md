@@ -10,6 +10,8 @@ Fases implementadas:
 
 ## Estrutura
 
+- `lib/menu/` e `assets/menu/`: tela inicial, layout e arte do menu.
+- `lib/hub/` e `assets/hub/`: hub central acessado pela opção **Jogar**.
 - `lib/shared/` e `assets/shared/`: o que vale para todas as fases (Player, HUD, efeitos, física, debug, contrato de fase).
 - `lib/phases/<id>/` e `assets/phases/<id>/`: o que é de uma fase só.
 - `lib/phases/phase_registry.dart`: lista de fases.
@@ -21,7 +23,7 @@ Design da fase 1: [docs/phases/linked_list/boss-vagoneiro-design.md](docs/phases
 
 ```
 flutter pub get
-flutter run -d windows        # abre a primeira fase do registro
+flutter run -d windows        # abre o menu inicial
 flutter test                  # suíte completa (test/shared + test/phases/<id>)
 ```
 

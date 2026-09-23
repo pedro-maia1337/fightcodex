@@ -64,6 +64,8 @@ flutter:
     - assets/shared/effects/particles/
     - assets/shared/player/spritesheets/
     - assets/shared/player/effects/particles/
+    # Initial menu.
+    - assets/menu/
     # Phase: linked_list (Boss Vagoneiro). Each new phase adds its own block.
     - assets/phases/linked_list/background/
     - assets/phases/linked_list/boss/

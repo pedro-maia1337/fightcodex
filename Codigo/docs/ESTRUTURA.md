@@ -14,7 +14,9 @@ A regra é verificada por teste (`test/shared/phase_structure_test.dart`): um `i
 
 ```
 lib/
-  main.dart                      # abre a primeira fase do registro (ainda não há hub)
+  main.dart                      # abre o menu inicial e define a rota do hub
+  menu/                          # tela inicial, layout e caminhos dos assets
+  hub/                           # mapa central "O Repositório"
   shared/                        # genérico — vale para todas as fases
     player/                      # Player (Módulo 15): movimento, pulo duplo, dash, espada
       player.dart                #   re-exporta os arquivos abaixo + PlayerPlatform
@@ -36,7 +38,6 @@ lib/
     phases/
       phase_definition.dart      # CONTRATO de uma fase
       phase_game.dart            # classe-base do jogo de cada fase
-    # hub/                       # reservado para "O Repositório" (ainda não existe)
   phases/
     phase_registry.dart          # lista de todas as fases
     linked_list/                 # uma pasta por fase; o nome da pasta é o id da fase
@@ -48,6 +49,8 @@ lib/
       fx/                        #   efeitos só desta fase + linked_list_fx_config.dart
 
 assets/
+  menu/                          # camadas e referências visuais do menu inicial
+  hub/                           # mapa, tiles e personagem do hub
   shared/
     player/spritesheets/         # idle, walk, dash, jump_rise/fall, double_jump, attack1/2 (west/east)
     player/effects/particles/    # dash-trail, double-jump, sword-slash-arc
@@ -131,14 +134,18 @@ Nada em `lib/shared/` precisa mudar.
 5. **Testes:** crie `test/phases/stack/`. O `phase_structure_test.dart` já passa a cobrir a fase nova automaticamente.
 6. **Documentação:** crie `docs/phases/stack/` com o documento de design da fase.
 
-Enquanto não existir o hub, o `main.dart` abre `phaseRegistry.first`. Para testar a fase nova no app, mude temporariamente a ordem do registro ou use `phaseById('stack')`.
+O `main.dart` abre o menu inicial e a opção **Jogar** leva ao hub. O registro
+continua sendo a fonte central das fases e pode ser consultado com
+`phaseById('stack')` ao conectar uma entrada do mapa a uma fase.
 
 ---
 
 ## 4. Limitações conhecidas (decisões desta reorganização)
 
 - **Cada fase ainda é o seu próprio `FlameGame`.** Não há um game loop único que carregue fases como `World`. Foi uma escolha deliberada para não mexer no ciclo de vida nem nos testes nesta refatoração. O `PhaseGame` é o ponto de extensão para essa migração.
-- **O hub ("O Repositório") não existe.** O registro de fases é o que ele vai listar.
+- **O hub ainda não abre as fases do registro.** O mapa central já existe e é
+  acessado pelo menu, mas os pontos de entrada das fases ainda precisam chamar
+  `phaseById(...)`.
 - **Alguns nomes no Player ainda lembram a fase 1:** `currentSlotIndex` (índice lógico da plataforma, calculado pela fase via `platformIndexOf`) e `shoveToSlot` (movimento roteirizado genérico). O comportamento é genérico; os nomes foram mantidos para não quebrar os testes existentes.
 - **`test/shared/player_upgrade_test.dart` sobe o jogo da fase `linked_list`**, porque é a única cena existente para exercitar o Player.
 - **A tonalidade fria (`applyAmbientCoolTint`) é da fase `linked_list`:** a cor foi amostrada da caverna gótica. Uma fase nova define a própria paleta.
