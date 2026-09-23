@@ -24,6 +24,9 @@ import 'config/tree_layout_config.dart';
 
 class BinaryTreeGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection {
+  BinaryTreeGame({this.onNextPhase});
+
+  final void Function()? onNextPhase;
   @override
   PhaseDefinition get definition => binaryTreePhase;
 
@@ -288,6 +291,11 @@ class BinaryTreeGame extends PhaseGame
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE && onNextPhase != null) {
+      _pressedKeys = {};
+      onNextPhase!();
+      return KeyEventResult.handled;
+    }
     _pressedKeys = keysPressed;
 
     if (event is! KeyDownEvent) {

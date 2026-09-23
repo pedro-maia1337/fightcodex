@@ -18,6 +18,9 @@ const int kStartTileY = 0;
 const int kRenderRadiusTiles = 45;
 
 class HubGame extends FlameGame with KeyboardEvents {
+  HubGame({this.onNextPhase});
+
+  final void Function()? onNextPhase;
   late final PlayerComponent player;
   late final JoystickComponent joystick;
   final Set<LogicalKeyboardKey> keysPressed = {};
@@ -66,6 +69,11 @@ class HubGame extends FlameGame with KeyboardEvents {
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE && onNextPhase != null) {
+      this.keysPressed.clear();
+      onNextPhase!();
+      return KeyEventResult.handled;
+    }
     this.keysPressed
       ..clear()
       ..addAll(keysPressed);

@@ -64,6 +64,10 @@ flutter:
         - asset: assets/fonts/press_start_2p/PressStart2P-Regular.ttf
 
   assets:
+    - assets/phases/hash/background/hash-hive-purple.png
+    - assets/phases/hash/background/purple-waterfall-8frames.png
+    - assets/phases/hash/player/
+    - assets/phases/hash/boss/
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
     - assets/shared/effects/particles/
@@ -87,20 +91,6 @@ flutter:
     - assets/phases/binary_tree/level/
     - assets/phases/binary_tree/vignette/
     - assets/phases/binary_tree/boss/
-    # Phase in preparation: hash_table.
-    - assets/phases/hash_table/background/
-    - assets/phases/hash_table/boss/
-    - assets/phases/hash_table/effects/
-    - assets/phases/hash_table/effects/particles/
-    - assets/phases/hash_table/tilemaps/
-    - assets/phases/hash_table/tilemaps/layers/
-    - assets/phases/hash_table/characters/humberto/
-    - assets/phases/hash_table/characters/ilo/
-    - assets/phases/hash_table/characters/mark/
-    - assets/phases/hash_table/characters/max/
-    - assets/phases/hash_table/characters/silvio/
-    - assets/phases/hash_table/characters/theldo/
-    - assets/phases/hash_table/characters/wladimir/
     - assets/hub/map_data.json
     - assets/hub/assetsPuc/
     - assets/hub/assetsPuc/tiles/Free/Tiles/
