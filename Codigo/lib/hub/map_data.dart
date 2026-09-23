@@ -13,6 +13,12 @@ class TilesetDef {
   final int columns;
   final String image;
 
+  final int imagewidth;
+  final int imageheight;
+  final int tilecount;
+
+  bool get isSingleImage => tilecount == 1 && columns == 1;
+
   TilesetDef({
     required this.firstgid,
     required this.name,
@@ -20,6 +26,9 @@ class TilesetDef {
     required this.tileheight,
     required this.columns,
     required this.image,
+    required this.imagewidth,
+    required this.imageheight,
+    required this.tilecount,
   });
 
   factory TilesetDef.fromJson(Map<String, dynamic> j) => TilesetDef(
@@ -29,6 +38,9 @@ class TilesetDef {
         tileheight: j['tileheight'] as int,
         columns: j['columns'] as int,
         image: j['image'] as String,
+        imagewidth: j['imagewidth'] as int,
+        imageheight: j['imageheight'] as int,
+        tilecount: j['tilecount'] as int,
       );
 }
 

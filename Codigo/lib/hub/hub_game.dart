@@ -11,12 +11,15 @@ import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'map_data.dart';
 
 const double kZoom = 2.5;
-const double kPlayerSpeed = 140;
-const double kPlayerW = 32;
-const double kPlayerH = 32;
+
+const double kMapScale = 0.3;
+const double kPlayerSpeed = 80;
+const double kPlayerW = 16;
+const double kPlayerH = 16;
 const int kStartTileX = 0;
 const int kStartTileY = 0;
-const int kRenderRadiusTiles = 45;
+
+const double kRenderRadiusWorld = 720;
 
 class HubGame extends FlameGame with KeyboardEvents {
   HubGame({this.onNextPhase});
@@ -88,7 +91,7 @@ const String _kPlayerSheetDir = 'assetsPuc/player/walk/';
 const double kPlayerFrameSize = 92;
 const int kPlayerFrameCount = 8;
 const double kPlayerStepTime = 0.09;
-const double kPlayerDrawSize = 56;
+const double kPlayerDrawSize = 28;
 
 const Map<Facing, String> _kFacingFiles = {
   Facing.north: 'north.png',
@@ -182,7 +185,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     if (sprite != null) {
       sprite.render(
         canvas,
-        position: Vector2(-(kPlayerDrawSize - kPlayerW) / 2, kPlayerH - kPlayerDrawSize + 8),
+        position: Vector2(-(kPlayerDrawSize - kPlayerW) / 2, kPlayerH - kPlayerDrawSize + 4),
         size: Vector2.all(kPlayerDrawSize),
         overridePaint: _paint,
       );
@@ -195,23 +198,25 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 class TileLayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final LayerDef layer;
   final MapData mapData;
-  final Paint _paint = Paint()..filterQuality = FilterQuality.none;
+  final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
 
-  TileLayerComponent({required this.layer, required this.mapData});
+  TileLayerComponent({required this.layer, required this.mapData})
+      : super(scale: Vector2.all(kMapScale));
 
   @override
   void render(Canvas canvas) {
     final tw = mapData.tileWidth;
     final th = mapData.tileHeight;
 
-    final playerTileX = (game.player.position.x / tw).floor();
-    final playerTileY = (game.player.position.y / th).floor();
+    final playerTileX = (game.player.position.x / kMapScale / tw).floor();
+    final playerTileY = (game.player.position.y / kMapScale / th).floor();
 
+    final renderRadiusTiles = (kRenderRadiusWorld / (tw * kMapScale)).ceil();
     const bs = LayerDef.bucketSize;
-    final minBx = ((playerTileX - kRenderRadiusTiles) / bs).floor();
-    final maxBx = ((playerTileX + kRenderRadiusTiles) / bs).floor();
-    final minBy = ((playerTileY - kRenderRadiusTiles) / bs).floor();
-    final maxBy = ((playerTileY + kRenderRadiusTiles) / bs).floor();
+    final minBx = ((playerTileX - renderRadiusTiles) / bs).floor();
+    final maxBx = ((playerTileX + renderRadiusTiles) / bs).floor();
+    final minBy = ((playerTileY - renderRadiusTiles) / bs).floor();
+    final maxBy = ((playerTileY + renderRadiusTiles) / bs).floor();
 
     for (var bx = minBx; bx <= maxBx; bx++) {
       for (var by = minBy; by <= maxBy; by++) {
@@ -236,12 +241,15 @@ class TileLayerComponent extends PositionComponent with HasGameReference<HubGame
     final sx = (col * ts.tilewidth).toDouble();
     final sy = (row * ts.tileheight).toDouble();
 
+    final srcW = ts.isSingleImage ? img.width.toDouble() : ts.tilewidth.toDouble();
+    final srcH = ts.isSingleImage ? img.height.toDouble() : ts.tileheight.toDouble();
+
     final worldX = tile.x * mapData.tileWidth + layer.offsetx;
     final worldY = (tile.y * mapData.tileHeight) + mapData.tileHeight - ts.tileheight + layer.offsety;
 
     canvas.drawImageRect(
       img,
-      Rect.fromLTWH(sx, sy, ts.tilewidth.toDouble(), ts.tileheight.toDouble()),
+      Rect.fromLTWH(sx, sy, srcW, srcH),
       Rect.fromLTWH(worldX, worldY, ts.tilewidth.toDouble(), ts.tileheight.toDouble()),
       _paint,
     );
