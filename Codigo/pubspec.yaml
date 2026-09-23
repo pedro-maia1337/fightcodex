@@ -96,6 +96,7 @@ flutter:
     - assets/hub/assetsPuc/tiles/Free/Tiles/
     - assets/hub/assetsPuc/tiles/Free/Tiles/HighTiles/
     - assets/hub/assetsPuc/tiles/Idle/rotations/
+    - assets/hub/assetsPuc/player/walk/
     - assets/hub/assetsPuc/tiles/Nova_pasta/Modern_Exteriors_32x32/
 
   # To add assets to your application, add an assets section, like this:
