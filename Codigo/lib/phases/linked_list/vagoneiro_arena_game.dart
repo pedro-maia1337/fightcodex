@@ -63,6 +63,10 @@ final Map<LogicalKeyboardKey, int> _debugSlotKeys = {
 /// ([HasCollisionDetection] — no hand-rolled overlap detection).
 class VagoneiroArenaGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection {
+  VagoneiroArenaGame({this.onNextPhase});
+
+  final void Function()? onNextPhase;
+
   @override
   PhaseDefinition get definition => linkedListPhase;
 
@@ -608,6 +612,14 @@ class VagoneiroArenaGame extends PhaseGame
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyE &&
+        onNextPhase != null) {
+      _pressedKeys = {};
+      onNextPhase!();
+      return KeyEventResult.handled;
+    }
+
     // Snapshot of currently-held keys, polled every frame by Player for
     // continuous movement (arrows/A-D) — separate from the one-shot
     // KeyDownEvent handling below for the debug slot/marker controls.

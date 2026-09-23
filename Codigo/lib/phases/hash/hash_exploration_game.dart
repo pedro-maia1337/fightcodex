@@ -16,6 +16,10 @@ import 'fx/parallax_backdrop.dart';
 import 'fx/purple_waterfalls.dart';
 
 class JogoExploracaoHash extends FlameGame with KeyboardEvents {
+  JogoExploracaoHash({this.aoSair});
+  
+  final void Function()? aoSair;
+
   static const larguraArena = 1672.0;
   static const alturaArena = 941.0;
   static const alturaChao = 760.0;
@@ -105,6 +109,13 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
     KeyEvent evento,
     Set<LogicalKeyboardKey> teclasPressionadas,
   ) {
+    if (evento is KeyDownEvent &&
+        evento.logicalKey == LogicalKeyboardKey.keyE &&
+        aoSair != null) {
+      _teclas.clear();
+      aoSair!();
+      return KeyEventResult.handled;
+    }
     _teclas
       ..clear()
       ..addAll(teclasPressionadas);
