@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../hub/hub_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
+import 'menu_pixel_text.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key, this.onPlay, this.onExit});
@@ -68,9 +69,12 @@ class MenuScreen extends StatelessWidget {
             child: Stack(
               children: [
                 for (final layer in MenuAssets.layers)
-                  Positioned.fill(
-                    child: Image.asset(layer, fit: BoxFit.fill),
-                  ),
+                  Positioned.fill(child: Image.asset(layer, fit: BoxFit.fill)),
+                const Positioned(
+                  left: 1043,
+                  top: 222,
+                  child: MenuPixelText('FIGHTCODEX', width: 560, height: 64),
+                ),
                 _MenuButton(
                   key: const Key('menu-play'),
                   bounds: MenuLayout.playButton,
@@ -98,28 +102,75 @@ class MenuScreen extends StatelessWidget {
   }
 }
 
-class _MenuButton extends StatelessWidget {
+class _MenuButton extends StatefulWidget {
   const _MenuButton({
     super.key,
     required this.bounds,
     required this.semanticLabel,
     required this.onTap,
   });
-
   final Rect bounds;
   final String semanticLabel;
   final VoidCallback onTap;
+  @override
+  State<_MenuButton> createState() => _MenuButtonState();
+}
 
+class _MenuButtonState extends State<_MenuButton> {
+  bool _hovered = false;
+  bool _focused = false;
   @override
   Widget build(BuildContext context) {
+    final highlighted = _hovered || _focused;
+    final color = highlighted
+        ? const Color(0xFF00E5F5)
+        : const Color(0xFFF4F7FA);
+    final label = widget.semanticLabel.toUpperCase();
+    final width = switch (label) {
+      'JOGAR' => 140.0,
+      'COMO JOGAR' => 280.0,
+      _ => 112.0,
+    };
     return Positioned.fromRect(
-      rect: bounds,
+      rect: widget.bounds,
       child: Semantics(
         button: true,
-        label: semanticLabel,
+        label: widget.semanticLabel,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(onTap: onTap),
+          child: InkWell(
+            onTap: widget.onTap,
+            onHover: (value) => setState(() => _hovered = value),
+            onFocusChange: (value) => setState(() => _focused = value),
+            mouseCursor: SystemMouseCursors.click,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: ExcludeSemantics(
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  if (highlighted)
+                    Positioned(
+                      left: 60,
+                      child: MenuPixelText(
+                        '>',
+                        width: 28,
+                        height: 32,
+                        color: color,
+                      ),
+                    ),
+                  Positioned(
+                    left: 114,
+                    child: MenuPixelText(
+                      label,
+                      width: width,
+                      height: 32,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

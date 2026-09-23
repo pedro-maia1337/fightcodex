@@ -7,10 +7,5 @@ abstract final class MenuAssets {
   static const foreground = '${root}camada-3-frente.png';
   static const interface = '${root}camada-4-interface.png';
 
-  static const layers = [
-    background,
-    campus,
-    foreground,
-    interface,
-  ];
+  static const layers = [background, campus, foreground];
 }

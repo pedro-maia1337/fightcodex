@@ -58,6 +58,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/press_start_2p/PressStart2P-Regular.ttf
+
   assets:
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
