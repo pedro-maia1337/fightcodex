@@ -1,6 +1,3 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
 // Configuracoes visuais herdadas da arena: cores, dimensoes, tempos e prioridades.
 library;
 

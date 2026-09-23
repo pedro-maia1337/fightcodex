@@ -1,6 +1,3 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
 // Cascatas animadas em oito quadros, alinhadas ao deslocamento do fundo.
 import 'dart:ui';
 import 'package:flame/components.dart';

@@ -1,6 +1,3 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
 // Camadas de fundo que acompanham uma fracao do movimento da camera.
 import 'dart:math' as matematica;
 import 'dart:ui';

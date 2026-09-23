@@ -1,6 +1,3 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
 // Particulas roxas e azuis que flutuam sobre a colmeia.
 import 'dart:math' as matematica;
 import 'dart:ui';

@@ -1,7 +1,4 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
-// Arena de exploracao da hash: movimento, pulo e cenario animado, sem combate.
+// Arena de exploracao da hash: movimento, pulo e cenario animado.
 import 'dart:math' as matematica;
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';

@@ -1,6 +1,3 @@
-// Os parametros locais usam portugues; os metodos herdados mantem os nomes da biblioteca.
-// ignore_for_file: avoid_renaming_method_parameters
-
 // Chao permanente da arena, desenhado com pedras hexagonais e cristais.
 import 'dart:ui';
 import 'dart:math' as matematica;
