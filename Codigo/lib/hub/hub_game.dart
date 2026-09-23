@@ -21,6 +21,11 @@ const int kStartTileY = 0;
 
 const double kRenderRadiusWorld = 720;
 
+const int kMapMinTileX = -121;
+const int kMapMaxTileX = 277;
+const int kMapMinTileY = -99;
+const int kMapMaxTileY = 142;
+
 class HubGame extends FlameGame with KeyboardEvents {
   HubGame({this.onNextPhase});
 
@@ -177,6 +182,17 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     }
 
     position += dir * kPlayerSpeed * dt;
+
+    final tw = game.mapData?.tileWidth ?? 32;
+    final th = game.mapData?.tileHeight ?? 32;
+    position.x = position.x.clamp(
+      kMapMinTileX * tw * kMapScale,
+      (kMapMaxTileX + 1) * tw * kMapScale - kPlayerW,
+    );
+    position.y = position.y.clamp(
+      kMapMinTileY * th * kMapScale,
+      (kMapMaxTileY + 1) * th * kMapScale - kPlayerH,
+    );
   }
 
   @override
@@ -208,15 +224,28 @@ class TileLayerComponent extends PositionComponent with HasGameReference<HubGame
     final tw = mapData.tileWidth;
     final th = mapData.tileHeight;
 
-    final playerTileX = (game.player.position.x / kMapScale / tw).floor();
-    final playerTileY = (game.player.position.y / kMapScale / th).floor();
+    final int minTx, maxTx, minTy, maxTy;
+    if (layer.id == '1') {
+      final view = game.camera.visibleWorldRect;
+      minTx = (view.left / kMapScale / tw).floor() - 1;
+      maxTx = (view.right / kMapScale / tw).ceil() + 1;
+      minTy = (view.top / kMapScale / th).floor() - 1;
+      maxTy = (view.bottom / kMapScale / th).ceil() + 1;
+    } else {
+      final playerTileX = (game.player.position.x / kMapScale / tw).floor();
+      final playerTileY = (game.player.position.y / kMapScale / th).floor();
+      final radius = (kRenderRadiusWorld / (tw * kMapScale)).ceil();
+      minTx = playerTileX - radius;
+      maxTx = playerTileX + radius;
+      minTy = playerTileY - radius;
+      maxTy = playerTileY + radius;
+    }
 
-    final renderRadiusTiles = (kRenderRadiusWorld / (tw * kMapScale)).ceil();
     const bs = LayerDef.bucketSize;
-    final minBx = ((playerTileX - renderRadiusTiles) / bs).floor();
-    final maxBx = ((playerTileX + renderRadiusTiles) / bs).floor();
-    final minBy = ((playerTileY - renderRadiusTiles) / bs).floor();
-    final maxBy = ((playerTileY + renderRadiusTiles) / bs).floor();
+    final minBx = (minTx / bs).floor();
+    final maxBx = (maxTx / bs).floor();
+    final minBy = (minTy / bs).floor();
+    final maxBy = (maxTy / bs).floor();
 
     for (var bx = minBx; bx <= maxBx; bx++) {
       for (var by = minBy; by <= maxBy; by++) {
