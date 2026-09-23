@@ -1,26 +1,25 @@
-import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import 'phases/phase_registry.dart';
+import 'hub/hub_screen.dart';
+import 'menu/menu_screen.dart';
 
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const FightCodexApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class FightCodexApp extends StatelessWidget {
+  const FightCodexApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // There is no hub yet ("O Repositório"), so the app opens the first
-    // registered phase directly — the same game it always opened.
-    final phase = phaseRegistry.first;
     return MaterialApp(
-      title: phase.bossName,
+      title: 'FightCodex',
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        body: GameWidget(game: phase.createGame()),
-      ),
+      home: const MenuScreen(),
+      routes: {
+        HubScreen.routeName: (_) => const HubScreen(),
+      },
     );
   }
 }
