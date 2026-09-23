@@ -46,7 +46,7 @@ class HubGame extends FlameGame with KeyboardEvents {
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
     world.add(TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0);
 
-    world.add(player..priority = 1);
+    world.add(player..priority = 100);
 
     var p = 2;
     for (final layer in data.layers.where((l) => l.id != '1')) {
