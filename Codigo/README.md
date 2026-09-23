@@ -8,6 +8,12 @@ Fases implementadas:
 |---|---|---|
 | `linked_list` | Lista Encadeada | O Vagoneiro |
 
+Fases em preparação:
+
+| id | Estrutura | Estado |
+|---|---|---|
+| `hash_table` | Tabela Hash | Assets organizados; jogo e layout pendentes |
+
 ## Estrutura
 
 - `lib/menu/` e `assets/menu/`: tela inicial, layout e arte do menu.
