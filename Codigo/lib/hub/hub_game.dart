@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flame/sprite.dart';
 import 'package:flutter/material.dart' show EdgeInsets, Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
@@ -18,6 +19,9 @@ const int kStartTileY = 0;
 const int kRenderRadiusTiles = 45;
 
 class HubGame extends FlameGame with KeyboardEvents {
+  HubGame({this.onNextPhase});
+
+  final void Function()? onNextPhase;
   late final PlayerComponent player;
   late final JoystickComponent joystick;
   final Set<LogicalKeyboardKey> keysPressed = {};
@@ -66,6 +70,11 @@ class HubGame extends FlameGame with KeyboardEvents {
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE && onNextPhase != null) {
+      this.keysPressed.clear();
+      onNextPhase!();
+      return KeyEventResult.handled;
+    }
     this.keysPressed
       ..clear()
       ..addAll(keysPressed);
@@ -73,18 +82,65 @@ class HubGame extends FlameGame with KeyboardEvents {
   }
 }
 
+enum Facing { north, northEast, east, southEast, south, southWest, west, northWest }
+
+const String _kPlayerSheetDir = 'assetsPuc/player/walk/';
+const double kPlayerFrameSize = 92;
+const int kPlayerFrameCount = 8;
+const double kPlayerStepTime = 0.09;
+const double kPlayerDrawSize = 56;
+
+const Map<Facing, String> _kFacingFiles = {
+  Facing.north: 'north.png',
+  Facing.northEast: 'north-east.png',
+  Facing.east: 'east.png',
+  Facing.southEast: 'south-east.png',
+  Facing.south: 'south.png',
+  Facing.southWest: 'south-west.png',
+  Facing.west: 'west.png',
+  Facing.northWest: 'north-west.png',
+};
+
 class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
-  Image? sprite;
+  final Map<Facing, SpriteAnimationTicker> _animations = {};
+  Facing _facing = Facing.south;
+  bool _moving = false;
+  final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
 
   @override
   Future<void> onLoad() async {
-    try {
-      sprite = await game.images.load('assetsPuc/person.png');
-    } catch (_) {
-      sprite = null;
+    for (final entry in _kFacingFiles.entries) {
+      try {
+        final image = await game.images.load('$_kPlayerSheetDir${entry.value}');
+        _animations[entry.key] = SpriteAnimation.fromFrameData(
+          image,
+          SpriteAnimationData.sequenced(
+            amount: kPlayerFrameCount,
+            stepTime: kPlayerStepTime,
+            textureSize: Vector2.all(kPlayerFrameSize),
+          ),
+        ).createTicker();
+      } catch (_) {}
     }
+  }
+
+  static Facing _facingFor(Vector2 dir, Facing current) {
+    if (dir.x.abs() < 0.01 && dir.y.abs() < 0.01) return current;
+    final x = dir.x.abs() < 0.3 ? 0 : dir.x.sign.toInt();
+    final y = dir.y.abs() < 0.3 ? 0 : dir.y.sign.toInt();
+    return switch ((x, y)) {
+      (0, -1) => Facing.north,
+      (1, -1) => Facing.northEast,
+      (1, 0) => Facing.east,
+      (1, 1) => Facing.southEast,
+      (0, 1) => Facing.south,
+      (-1, 1) => Facing.southWest,
+      (-1, 0) => Facing.west,
+      (-1, -1) => Facing.northWest,
+      _ => current,
+    };
   }
 
   @override
@@ -105,17 +161,30 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
     if (dir.length2 > 1) dir.normalize();
 
+    _moving = dir.length2 > 0.0001;
+    _facing = _facingFor(dir, _facing);
+
+    final anim = _animations[_facing];
+    if (anim != null) {
+      if (_moving) {
+        anim.update(dt);
+      } else {
+        anim.reset();
+      }
+    }
+
     position += dir * kPlayerSpeed * dt;
   }
 
   @override
   void render(Canvas canvas) {
+    final sprite = _animations[_facing]?.getSprite();
     if (sprite != null) {
-      canvas.drawImageRect(
-        sprite!,
-        Rect.fromLTWH(0, 0, sprite!.width.toDouble(), sprite!.height.toDouble()),
-        Rect.fromLTWH(0, 0, kPlayerW, kPlayerH),
-        Paint(),
+      sprite.render(
+        canvas,
+        position: Vector2(-(kPlayerDrawSize - kPlayerW) / 2, kPlayerH - kPlayerDrawSize + 8),
+        size: Vector2.all(kPlayerDrawSize),
+        overridePaint: _paint,
       );
     } else {
       canvas.drawRect(const Rect.fromLTWH(0, 0, kPlayerW, kPlayerH), Paint()..color = Colors.amber);
