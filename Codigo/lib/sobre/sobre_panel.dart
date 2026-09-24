@@ -251,6 +251,11 @@ class _SobrePanelState extends State<SobrePanel> {
     );
   }
 
+  /// Full names stay legible in narrow cards: every card then shrinks to
+  /// its longest word instead of its whole name.
+  static String _oneWordPerLine(String text) =>
+      text.toUpperCase().replaceAll(' ', '\n');
+
   Widget _memberCard(int index) {
     final s = _s;
     final member = integrantes[index];
@@ -311,18 +316,20 @@ class _SobrePanelState extends State<SobrePanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          member.nome.toUpperCase(),
+                          _oneWordPerLine(member.nome),
                           style: _textStyle(
                             math.max(12, 13 * s),
                             selected ? SobreColors.accent : SobreColors.text,
+                            height: 1.4,
                           ),
                         ),
                         SizedBox(height: math.max(8, 10 * s)),
                         Text(
-                          member.papel.toUpperCase(),
+                          _oneWordPerLine(member.papel),
                           style: _textStyle(
                             math.max(10, 10 * s),
                             SobreColors.accent,
+                            height: 1.4,
                           ),
                         ),
                       ],

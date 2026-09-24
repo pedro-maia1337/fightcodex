@@ -18,9 +18,9 @@ const String descricaoProjeto =
     'inserção, remoção, balanceamento e complexidade, e não só reflexo.';
 
 const List<Integrante> integrantes = [
-  Integrante(id: 'massara', nome: 'Massara', papel: 'Papel'),
-  Integrante(id: 'pedro', nome: 'Pedro', papel: 'Papel'),
-  Integrante(id: 'thiago', nome: 'Thiago', papel: 'Papel'),
-  Integrante(id: 'ferreira', nome: 'Ferreira', papel: 'Papel'),
-  Integrante(id: 'beloni', nome: 'Beloni', papel: 'Papel'),
+  Integrante(id: 'massara', nome: 'Gabriel Massara', papel: 'GameDev'),
+  Integrante(id: 'pedro', nome: 'Pedro Henrique', papel: 'Level Designer'),
+  Integrante(id: 'thiago', nome: 'Thiago Aurelio', papel: 'Game Designer'),
+  Integrante(id: 'ferreira', nome: 'Gabriel Ferreira', papel: 'Scrum Master'),
+  Integrante(id: 'beloni', nome: 'Gabriel Beloni', papel: 'GameDev'),
 ];
