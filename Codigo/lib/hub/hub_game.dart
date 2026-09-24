@@ -1,3 +1,4 @@
+import 'dart:math' show cos, pi, sin;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart' show EdgeInsets, Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+import 'collision_map.dart';
 import 'map_data.dart';
 import 'playable_fog.dart';
 
@@ -17,8 +19,10 @@ const double kMapScale = 0.3;
 const double kPlayerSpeed = 80;
 const double kPlayerW = 16;
 const double kPlayerH = 16;
-const int kStartTileX = 0;
-const int kStartTileY = 0;
+const double kFootW = 7;
+const double kFootH = 4;
+const double kStartTileX = 15;
+const double kStartTileY = -9;
 
 const double kRenderRadiusWorld = 720;
 
@@ -36,6 +40,7 @@ class HubGame extends FlameGame with KeyboardEvents {
   final Set<LogicalKeyboardKey> keysPressed = {};
 
   MapData? mapData;
+  CollisionMap? collision;
 
   @override
   Future<void> onLoad() async {
@@ -45,6 +50,7 @@ class HubGame extends FlameGame with KeyboardEvents {
 
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
+    collision = await CollisionMap.build(data);
 
     if (data.failedImages.isNotEmpty) {
       print('AVISO: nao carregou ${data.failedImages.length} imagem(ns): ${data.failedImages}');
@@ -52,8 +58,8 @@ class HubGame extends FlameGame with KeyboardEvents {
 
     player = PlayerComponent()
       ..position = Vector2(
-        (kStartTileX * data.tileWidth).toDouble(),
-        (kStartTileY * data.tileHeight).toDouble(),
+        kStartTileX * data.tileWidth * kMapScale - kPlayerW / 2,
+        kStartTileY * data.tileHeight * kMapScale - kPlayerH,
       );
 
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
@@ -118,6 +124,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final Map<Facing, SpriteAnimationTicker> _animations = {};
   Facing _facing = Facing.down;
   bool _moving = false;
+  bool _spawned = false;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
@@ -186,45 +193,68 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
       }
     }
 
+    if (!_spawned) {
+      _spawned = true;
+      snapToFree();
+    }
     _move(dir * kPlayerSpeed * dt);
   }
 
   /// Aplica o deslocamento respeitando o limite jogavel 
   void _move(Vector2 step) {
+    if (!isFree(position)) {
+      position.setFrom(_clampToMap(position + step));
+      return;
+    }
+    for (final d in [step, Vector2(step.x, 0), Vector2(0, step.y)]) {
+      final next = _clampToMap(position + d);
+      if (isFree(next)) {
+        position.setFrom(next);
+        return;
+      }
+    }
+  }
+
+  bool get _hasArea => game.mapData?.playable.isDefined ?? false;
+
+  Vector2 _clampToMap(Vector2 p) {
+    if (_hasArea) return p;
+    final tw = game.mapData?.tileWidth ?? 32;
+    final th = game.mapData?.tileHeight ?? 32;
+    return Vector2(
+      p.x.clamp(kMapMinTileX * tw * kMapScale, (kMapMaxTileX + 1) * tw * kMapScale - kPlayerW),
+      p.y.clamp(kMapMinTileY * th * kMapScale, (kMapMaxTileY + 1) * th * kMapScale - kPlayerH),
+    );
+  }
+
+  bool isFree(Vector2 p) {
     final data = game.mapData;
-    final tw = data?.tileWidth ?? 32;
-    final th = data?.tileHeight ?? 32;
-    final area = data?.playable;
-
-    if (area == null || !area.isDefined) {
-      position += step;
-      position.x = position.x.clamp(
-        kMapMinTileX * tw * kMapScale,
-        (kMapMaxTileX + 1) * tw * kMapScale - kPlayerW,
+    if (data != null && _hasArea) {
+      final inside = data.playable.isWalkable(
+        (p.x + kPlayerW / 2) / kMapScale / data.tileWidth,
+        (p.y + kPlayerH) / kMapScale / data.tileHeight,
       );
-      position.y = position.y.clamp(
-        kMapMinTileY * th * kMapScale,
-        (kMapMaxTileY + 1) * th * kMapScale - kPlayerH,
-      );
-      return;
+      if (!inside) return false;
     }
+    final collision = game.collision;
+    if (collision == null) return true;
+    final left = (p.x + (kPlayerW - kFootW) / 2) / kMapScale;
+    final top = (p.y + kPlayerH - kFootH) / kMapScale;
+    return !collision.blocksRect(left, top, left + kFootW / kMapScale, top + kFootH / kMapScale);
+  }
 
-    // O ponto testado sao os pes do personagem.
-    bool walkable(Vector2 p) => area.isWalkable(
-          (p.x + kPlayerW / 2) / kMapScale / tw,
-          (p.y + kPlayerH) / kMapScale / th,
-        );
-
-    if (!walkable(position)) {
-      position += step;
-      return;
-    }
-    if (walkable(position + step)) {
-      position += step;
-    } else if (walkable(position + Vector2(step.x, 0))) {
-      position.x += step.x;
-    } else if (walkable(position + Vector2(0, step.y))) {
-      position.y += step.y;
+  void snapToFree() {
+    if (isFree(position)) return;
+    final origin = position.clone();
+    for (var r = 2.0; r <= 200; r += 2) {
+      for (var i = 0; i < 16; i++) {
+        final a = i * 2 * pi / 16;
+        final p = origin + Vector2(cos(a), sin(a)) * r;
+        if (isFree(p)) {
+          position.setFrom(p);
+          return;
+        }
+      }
     }
   }
 
