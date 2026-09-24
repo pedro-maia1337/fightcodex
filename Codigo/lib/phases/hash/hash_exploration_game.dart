@@ -5,6 +5,10 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
+import '../../shared/fx/sprite_burst.dart';
+import '../../shared/physics/arena_wall.dart';
+import '../../shared/physics/static_platform.dart';
+import '../../shared/player/player.dart';
 import 'flat_ground.dart';
 import 'hash_scenery.dart';
 import 'fx/camera_director.dart';
@@ -12,7 +16,8 @@ import 'fx/fx_config.dart';
 import 'fx/parallax_backdrop.dart';
 import 'fx/purple_waterfalls.dart';
 
-class JogoExploracaoHash extends FlameGame with KeyboardEvents {
+class JogoExploracaoHash extends FlameGame
+    with KeyboardEvents, HasCollisionDetection {
   JogoExploracaoHash({this.aoSair});
   
   final void Function()? aoSair;
@@ -21,18 +26,14 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
   static const alturaArena = 941.0;
   static const alturaChao = 760.0;
   final Set<LogicalKeyboardKey> _teclas = {};
-  late final SpriteAnimationComponent personagem;
+  late final Player personagem;
   late final SpriteComponent chefe;
   late final CamadaParallax fundo;
   late final CascatasRoxas cascatas;
-  late final SpriteAnimation _animacaoDireita;
-  late final SpriteAnimation _animacaoEsquerda;
-  double _velocidadeVertical = 0;
-  int _pulos = 0;
 
   @override
   Future<void> onLoad() async {
-    images.prefix = 'assets/phases/hash/';
+    images.prefix = 'assets/';
     camera.viewfinder.visibleGameSize = Vector2(
       larguraArena / fatorAmpliacaoCamera,
       alturaArena / fatorAmpliacaoCamera,
@@ -45,7 +46,7 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
     fundo = await CamadaParallax.carregar(
       imagens: images,
       camera: camera,
-      caminhoImagem: 'background/hash-hive-purple.png',
+      caminhoImagem: 'phases/hash/background/hash-hive-purple.png',
       fatorParallax: fatorParallaxDistante,
       baseY: alturaArena,
       referenciaX: larguraArena / 2,
@@ -57,31 +58,41 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
     await world.add(cascatas);
     await world.add(ParticulasColmeia(camera: camera));
     await world.add(ChaoPlano(larguraChao: larguraArena, topo: alturaChao));
-    const escala = 110 / 230;
-    final dadosAnimacao = SpriteAnimationData.sequenced(
-      amount: 8,
-      stepTime: 0.1,
-      textureSize: Vector2.all(256),
-    );
-    _animacaoDireita = SpriteAnimation.fromFrameData(
-      await images.load('player/East.png'),
-      dadosAnimacao,
-    );
-    _animacaoEsquerda = SpriteAnimation.fromFrameData(
-      await images.load('player/West.png'),
-      dadosAnimacao,
-    );
-    personagem = SpriteAnimationComponent(
-      animation: _animacaoDireita,
-      position: Vector2(larguraArena / 2, alturaChao + 9 * escala),
-      size: Vector2.all(256 * escala),
-      anchor: Anchor.bottomCenter,
-      priority: 2,
-      playing: false,
+    final pontoInicial = Vector2(larguraArena / 2, alturaChao);
+    // Mesmo personagem da fase de arvore binaria: o jogador compartilhado.
+    personagem = Player(
+      position: pontoInicial.clone(),
+      getPressedKeys: () => _teclas,
+      deathZoneY: alturaArena + 200,
+      respawnPosition: pontoInicial.clone(),
+      onLanded: (posicaoPes, _) => _criarPoeiraPouso(posicaoPes),
     );
     await world.add(personagem);
+    await world.add(
+      StaticPlatform(
+        position: Vector2(0, alturaChao),
+        size: Vector2(larguraArena, 60),
+      ),
+    );
+    const espessuraParede = 80.0;
+    await world.add(
+      ArenaWall(
+        left: -espessuraParede,
+        top: 0,
+        height: alturaArena,
+        thickness: espessuraParede,
+      ),
+    );
+    await world.add(
+      ArenaWall(
+        left: larguraArena,
+        top: 0,
+        height: alturaArena,
+        thickness: espessuraParede,
+      ),
+    );
     chefe = SpriteComponent(
-      sprite: Sprite(await images.load('boss/hash-guardian.png')),
+      sprite: Sprite(await images.load('phases/hash/boss/hash-guardian.png')),
       position: Vector2(1190, alturaChao),
       size: Vector2(300, 200),
       anchor: Anchor.bottomCenter,
@@ -96,6 +107,10 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
         alturaMundo: alturaArena,
       ),
     );
+  }
+
+  Future<void> _criarPoeiraPouso(Vector2 posicaoPes) async {
+    await world.add(await SpriteBurst.dustPoof(posicaoPes));
   }
 
   /// Evita movimento continuo quando a janela perde o foco.
@@ -116,46 +131,11 @@ class JogoExploracaoHash extends FlameGame with KeyboardEvents {
     _teclas
       ..clear()
       ..addAll(teclasPressionadas);
-    if (isLoaded &&
-        evento is KeyDownEvent &&
-        (evento.logicalKey == LogicalKeyboardKey.space ||
-            evento.logicalKey == LogicalKeyboardKey.keyW ||
-            evento.logicalKey == LogicalKeyboardKey.arrowUp) &&
-        _pulos < 2) {
-      _velocidadeVertical = -580;
-      _pulos++;
-    }
     return KeyEventResult.handled;
   }
 
   @override
   void update(double intervalo) {
-    intervalo = matematica.min(intervalo, 0.05);
-    super.update(intervalo);
-    if (!isLoaded) return;
-    final esquerda =
-        _teclas.contains(LogicalKeyboardKey.keyA) ||
-        _teclas.contains(LogicalKeyboardKey.arrowLeft);
-    final direita =
-        _teclas.contains(LogicalKeyboardKey.keyD) ||
-        _teclas.contains(LogicalKeyboardKey.arrowRight);
-    final direcao = (direita ? 1 : 0) - (esquerda ? 1 : 0);
-    personagem.position.x = (personagem.position.x + direcao * 220 * intervalo)
-        .clamp(45.0, larguraArena - 45);
-    if (direcao != 0) {
-      // Alterna os quadros de caminhada conforme a direcao do personagem.
-      final animacao = direcao > 0 ? _animacaoDireita : _animacaoEsquerda;
-      if (personagem.animation != animacao) personagem.animation = animacao;
-    }
-    personagem.playing = direcao != 0 && _pulos == 0;
-    if (!personagem.playing) personagem.animationTicker?.reset();
-    _velocidadeVertical += 1160 * intervalo;
-    personagem.position.y += _velocidadeVertical * intervalo;
-    const alturaRepouso = alturaChao + 9 * (110 / 230);
-    if (personagem.position.y >= alturaRepouso) {
-      personagem.position.y = alturaRepouso;
-      _velocidadeVertical = 0;
-      _pulos = 0;
-    }
+    super.update(matematica.min(intervalo, 0.05));
   }
 }

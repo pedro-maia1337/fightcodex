@@ -8,7 +8,7 @@ import 'parallax_backdrop.dart';
 class CascatasRoxas extends Component with HasGameReference<FlameGame> {
   CascatasRoxas({required this.fundo}) : super(priority: fundo.priority + 1);
   final CamadaParallax fundo;
-  static const caminhoImagem = 'background/purple-waterfall-8frames.png';
+  static const caminhoImagem = 'phases/hash/background/purple-waterfall-8frames.png';
   static const colunas = 4;
   static const linhas = 2;
   static const duracaoQuadro = 0.1;

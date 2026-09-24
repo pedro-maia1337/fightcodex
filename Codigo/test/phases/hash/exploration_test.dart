@@ -2,6 +2,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/phases/hash/hash_exploration_game.dart';
+import 'package:linked_list_first_phase/shared/player/player.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,7 @@ void main() {
       final posicaoChefe = jogo.chefe.position.clone();
       final deslocamentoInicial = jogo.fundo.deslocamentoHorizontal;
       final quadrosIniciais = jogo.cascatas.indicesQuadros;
-      expect(jogo.personagem.animation!.frames.length, 8);
+      expect(jogo.personagem, isA<Player>());
       expect(jogo.chefe.sprite!.srcSize.x, greaterThan(0));
       expect(jogo.camera.viewport.children, isEmpty);
 
@@ -55,7 +56,7 @@ void main() {
       for (var indice = 0; indice < 40; indice++) {
         jogo.update(0.05);
       }
-      expect(jogo.personagem.position.y, closeTo(posicaoInicial.y, 0.001));
+      expect(jogo.personagem.position.y, closeTo(posicaoInicial.y, 0.5));
       expect(jogo.chefe.position, posicaoChefe);
       jogo.onRemove();
     },

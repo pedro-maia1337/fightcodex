@@ -6,7 +6,6 @@ import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
-import '../../shared/debug/debug_help_overlay.dart';
 import '../../shared/debug/debug_marker.dart';
 import '../../shared/debug/height_ruler.dart';
 import '../../shared/fx/camera_director.dart';
@@ -30,7 +29,6 @@ import 'fx/boss_rim_light.dart';
 import 'fx/linked_list_fx_config.dart';
 import 'fx/linked_list_particles.dart';
 import 'fx/wagon_fx_observer.dart';
-import 'linked_list_debug_keys.dart';
 import 'linked_list_phase.dart';
 import 'track/linear_track.dart';
 import 'wagon/chain_anchor.dart';
@@ -308,18 +306,9 @@ class VagoneiroArenaGame extends PhaseGame
     );
     await add(attackDirector);
 
-    // Módulo 12, item 1: subtle edge darkening. Also viewport-space, but at
-    // `fxPriorityVignette` (-10) — i.e. *below* the debug legend added just
-    // below at its default priority 0, which therefore keeps rendering on
-    // top of it, untouched and fully legible.
+    // Módulo 12, item 1: subtle edge darkening, pinned to the screen
+    // (viewport, not world).
     camera.viewport.add(Vignette(camera: camera));
-
-    // Pinned to the screen (viewport, not world) — see docs/boss-vagoneiro-
-    // design.md section 11 for the acceptance criteria this legend exists
-    // to make manually testable without touching code.
-    camera.viewport.add(
-      DebugHelpOverlay(position: Vector2(16, 16), lines: linkedListDebugLegend),
-    );
 
     _logLoadedArenaConfig();
   }
