@@ -82,14 +82,22 @@ class _SobrePanelState extends State<SobrePanel> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        // Drawn at scale 1 in a box 1/spriteScale the size and enlarged by
+        // FittedBox: paintImage rounds badly when centerSlice is combined
+        // with a fractional image scale.
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: const AssetImage(SobreAssets.panel),
-                centerSlice: const Rect.fromLTWH(32, 32, 128, 128),
-                scale: 1 / spriteScale,
-                filterQuality: FilterQuality.none,
+          child: LayoutBuilder(
+            builder: (context, box) => FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox(
+                width: box.maxWidth / spriteScale,
+                height: box.maxHeight / spriteScale,
+                child: Image.asset(
+                  SobreAssets.panel,
+                  centerSlice: const Rect.fromLTWH(32, 32, 128, 128),
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.none,
+                ),
               ),
             ),
           ),
