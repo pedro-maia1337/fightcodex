@@ -73,8 +73,20 @@ flutter:
     - assets/shared/effects/particles/
     - assets/shared/player/spritesheets/
     - assets/shared/player/effects/particles/
-    # Initial menu.
-    - assets/menu/
+    # Initial menu. Listed file by file so the reference images
+    # (menu-completo.png, preview-parallax.png) stay out of the build.
+    - assets/menu/camada-1-fundo.png
+    - assets/menu/camada-2-campus.png
+    - assets/menu/camada-3-frente.png
+    - assets/menu/camada-4-interface.png
+    - assets/menu/texto-titulo-fightcodex.png
+    - assets/menu/texto-jogar.png
+    - assets/menu/texto-como-jogar.png
+    - assets/menu/texto-sair.png
+    # "Sobre" screen. Folders do not include subfolders, so avatares/ is
+    # declared too. assets/mockups/ is reference only and never declared.
+    - assets/sobre/
+    - assets/sobre/avatares/
     # Phase: linked_list (Boss Vagoneiro). Each new phase adds its own block.
     - assets/phases/linked_list/background/
     - assets/phases/linked_list/boss/
