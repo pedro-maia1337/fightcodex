@@ -89,11 +89,56 @@ class LayerDef {
   }
 }
 
+/// Poligono do limite jogavel
+class PlayablePolygon {
+  final bool allow;
+  final List<ui.Offset> points;
+
+  const PlayablePolygon({required this.allow, required this.points});
+
+  factory PlayablePolygon.fromJson(Map<String, dynamic> j) => PlayablePolygon(
+        allow: j['mode'] != 'block',
+        points: (j['points'] as List)
+            .map((p) => ui.Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+            .toList(),
+      );
+
+  bool contains(double x, double y) {
+    var inside = false;
+    for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
+      final a = points[i];
+      final b = points[j];
+      if ((a.dy > y) != (b.dy > y) && x < (b.dx - a.dx) * (y - a.dy) / (b.dy - a.dy) + a.dx) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+}
+
+/// Onde o jogador pode andar
+class PlayableArea {
+  final List<PlayablePolygon> polygons;
+
+  const PlayableArea(this.polygons);
+
+  static const empty = PlayableArea([]);
+
+  bool get isDefined => polygons.any((p) => p.allow && p.points.length >= 3);
+
+  /// [x], [y] em unidades de tile.
+  bool isWalkable(double x, double y) {
+    if (polygons.any((p) => !p.allow && p.points.length >= 3 && p.contains(x, y))) return false;
+    return polygons.any((p) => p.allow && p.points.length >= 3 && p.contains(x, y));
+  }
+}
+
 class MapData {
   final int tileWidth;
   final int tileHeight;
   final List<TilesetDef> tilesets;
   final List<LayerDef> layers;
+  final PlayableArea playable;
   final Map<String, ui.Image> images = {};
   final List<String> failedImages = [];
 
@@ -102,6 +147,7 @@ class MapData {
     required this.tileHeight,
     required this.tilesets,
     required this.layers,
+    this.playable = PlayableArea.empty,
   });
 
   TilesetDef? findTileset(int gid) {
@@ -124,12 +170,20 @@ class MapData {
         .map((e) => LayerDef.fromJson(e as Map<String, dynamic>))
         .toList();
 
+    final playableJson = j['playable'] as Map<String, dynamic>?;
+    final playable = PlayableArea(
+      ((playableJson?['polygons'] as List?) ?? const [])
+          .map((e) => PlayablePolygon.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
     final mapJson = j['map'] as Map<String, dynamic>;
     final data = MapData(
       tileWidth: mapJson['tilewidth'] as int,
       tileHeight: mapJson['tileheight'] as int,
       tilesets: tilesets,
       layers: layers,
+      playable: playable,
     );
 
     final paths = tilesets.map((t) => t.image).toSet();

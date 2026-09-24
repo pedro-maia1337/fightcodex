@@ -58,7 +58,7 @@ class HubGame extends FlameGame with KeyboardEvents {
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
     world.add(TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0);
 
-    world.add(player..priority = 1);
+    world.add(player..priority = 100);
 
     var p = 2;
     for (final layer in data.layers.where((l) => l.id != '1')) {
@@ -90,7 +90,7 @@ class HubGame extends FlameGame with KeyboardEvents {
   }
 }
 
-enum Facing { north, northEast, east, southEast, south, southWest, west, northWest }
+enum Facing { up, upRight, right, downRight, down, downLeft, left, upLeft }
 
 const String _kPlayerSheetDir = 'assetsPuc/player/walk/';
 const double kPlayerFrameSize = 92;
@@ -99,19 +99,19 @@ const double kPlayerStepTime = 0.09;
 const double kPlayerDrawSize = 28;
 
 const Map<Facing, String> _kFacingFiles = {
-  Facing.north: 'north.png',
-  Facing.northEast: 'north-east.png',
-  Facing.east: 'east.png',
-  Facing.southEast: 'south-east.png',
-  Facing.south: 'south.png',
-  Facing.southWest: 'south-west.png',
-  Facing.west: 'west.png',
-  Facing.northWest: 'north-west.png',
+  Facing.up: 'up.png',
+  Facing.upRight: 'up-right.png',
+  Facing.right: 'right.png',
+  Facing.downRight: 'down-right.png',
+  Facing.down: 'down.png',
+  Facing.downLeft: 'down-left.png',
+  Facing.left: 'left.png',
+  Facing.upLeft: 'up-left.png',
 };
 
 class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final Map<Facing, SpriteAnimationTicker> _animations = {};
-  Facing _facing = Facing.south;
+  Facing _facing = Facing.down;
   bool _moving = false;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
@@ -139,14 +139,14 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     final x = dir.x.abs() < 0.3 ? 0 : dir.x.sign.toInt();
     final y = dir.y.abs() < 0.3 ? 0 : dir.y.sign.toInt();
     return switch ((x, y)) {
-      (0, -1) => Facing.north,
-      (1, -1) => Facing.northEast,
-      (1, 0) => Facing.east,
-      (1, 1) => Facing.southEast,
-      (0, 1) => Facing.south,
-      (-1, 1) => Facing.southWest,
-      (-1, 0) => Facing.west,
-      (-1, -1) => Facing.northWest,
+      (0, -1) => Facing.up,
+      (1, -1) => Facing.upRight,
+      (1, 0) => Facing.right,
+      (1, 1) => Facing.downRight,
+      (0, 1) => Facing.down,
+      (-1, 1) => Facing.downLeft,
+      (-1, 0) => Facing.left,
+      (-1, -1) => Facing.upLeft,
       _ => current,
     };
   }
@@ -181,18 +181,46 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
       }
     }
 
-    position += dir * kPlayerSpeed * dt;
+    _move(dir * kPlayerSpeed * dt);
+  }
 
-    final tw = game.mapData?.tileWidth ?? 32;
-    final th = game.mapData?.tileHeight ?? 32;
-    position.x = position.x.clamp(
-      kMapMinTileX * tw * kMapScale,
-      (kMapMaxTileX + 1) * tw * kMapScale - kPlayerW,
-    );
-    position.y = position.y.clamp(
-      kMapMinTileY * th * kMapScale,
-      (kMapMaxTileY + 1) * th * kMapScale - kPlayerH,
-    );
+  /// Aplica o deslocamento respeitando o limite jogavel 
+  void _move(Vector2 step) {
+    final data = game.mapData;
+    final tw = data?.tileWidth ?? 32;
+    final th = data?.tileHeight ?? 32;
+    final area = data?.playable;
+
+    if (area == null || !area.isDefined) {
+      position += step;
+      position.x = position.x.clamp(
+        kMapMinTileX * tw * kMapScale,
+        (kMapMaxTileX + 1) * tw * kMapScale - kPlayerW,
+      );
+      position.y = position.y.clamp(
+        kMapMinTileY * th * kMapScale,
+        (kMapMaxTileY + 1) * th * kMapScale - kPlayerH,
+      );
+      return;
+    }
+
+    // O ponto testado sao os pes do personagem.
+    bool walkable(Vector2 p) => area.isWalkable(
+          (p.x + kPlayerW / 2) / kMapScale / tw,
+          (p.y + kPlayerH) / kMapScale / th,
+        );
+
+    if (!walkable(position)) {
+      position += step;
+      return;
+    }
+    if (walkable(position + step)) {
+      position += step;
+    } else if (walkable(position + Vector2(step.x, 0))) {
+      position.x += step.x;
+    } else if (walkable(position + Vector2(0, step.y))) {
+      position.y += step.y;
+    }
   }
 
   @override
