@@ -3,18 +3,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../hub/hub_screen.dart';
+import '../sobre/sobre_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
 import 'menu_pixel_text.dart';
 
-class MenuScreen extends StatelessWidget {
+class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key, this.onPlay, this.onExit});
 
   final VoidCallback? onPlay;
   final VoidCallback? onExit;
 
+  @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends State<MenuScreen> {
+  final _aboutFocus = FocusNode(debugLabel: 'menu-about');
+
+  @override
+  void dispose() {
+    _aboutFocus.dispose();
+    super.dispose();
+  }
+
   void _play(BuildContext context) {
-    final callback = onPlay;
+    final callback = widget.onPlay;
     if (callback != null) {
       callback();
       return;
@@ -41,8 +55,14 @@ class MenuScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _showAbout(BuildContext context) async {
+    await Navigator.of(context).push(SobreScreen.route());
+    // Coming back from "Sobre" leaves the SOBRE item selected.
+    if (mounted) _aboutFocus.requestFocus();
+  }
+
   void _exit(BuildContext context) {
-    final callback = onExit;
+    final callback = widget.onExit;
     if (callback != null) {
       callback();
       return;
@@ -88,6 +108,13 @@ class MenuScreen extends StatelessWidget {
                   onTap: () => _showHowToPlay(context),
                 ),
                 _MenuButton(
+                  key: const Key('menu-about'),
+                  bounds: MenuLayout.aboutButton,
+                  semanticLabel: 'Sobre',
+                  focusNode: _aboutFocus,
+                  onTap: () => _showAbout(context),
+                ),
+                _MenuButton(
                   key: const Key('menu-exit'),
                   bounds: MenuLayout.exitButton,
                   semanticLabel: 'Sair',
@@ -108,10 +135,12 @@ class _MenuButton extends StatefulWidget {
     required this.bounds,
     required this.semanticLabel,
     required this.onTap,
+    this.focusNode,
   });
   final Rect bounds;
   final String semanticLabel;
   final VoidCallback onTap;
+  final FocusNode? focusNode;
   @override
   State<_MenuButton> createState() => _MenuButtonState();
 }
@@ -129,6 +158,7 @@ class _MenuButtonState extends State<_MenuButton> {
     final width = switch (label) {
       'JOGAR' => 140.0,
       'COMO JOGAR' => 280.0,
+      'SOBRE' => 140.0,
       _ => 112.0,
     };
     return Positioned.fromRect(
@@ -140,6 +170,7 @@ class _MenuButtonState extends State<_MenuButton> {
           color: Colors.transparent,
           child: InkWell(
             onTap: widget.onTap,
+            focusNode: widget.focusNode,
             onHover: (value) => setState(() => _hovered = value),
             onFocusChange: (value) => setState(() => _focused = value),
             mouseCursor: SystemMouseCursors.click,

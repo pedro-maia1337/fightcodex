@@ -6,5 +6,6 @@ abstract final class MenuLayout {
 
   static const playButton = Rect.fromLTWH(1100, 350, 400, 90);
   static const howToPlayButton = Rect.fromLTWH(1100, 455, 400, 90);
-  static const exitButton = Rect.fromLTWH(1100, 555, 400, 90);
+  static const aboutButton = Rect.fromLTWH(1100, 555, 400, 90);
+  static const exitButton = Rect.fromLTWH(1100, 655, 400, 90);
 }
