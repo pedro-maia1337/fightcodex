@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import 'map_data.dart';
+import 'playable_fog.dart';
 
 const double kZoom = 2.5;
 
@@ -64,6 +65,10 @@ class HubGame extends FlameGame with KeyboardEvents {
     for (final layer in data.layers.where((l) => l.id != '1')) {
       world.add(TileLayerComponent(layer: layer, mapData: data)..priority = p++);
     }
+
+    world.add(
+      PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000,
+    );
 
     camera.viewfinder.zoom = kZoom;
     camera.follow(player);
