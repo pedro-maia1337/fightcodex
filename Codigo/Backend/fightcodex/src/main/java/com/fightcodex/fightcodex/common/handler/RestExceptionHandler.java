@@ -3,7 +3,10 @@ package com.fightcodex.fightcodex.common.handler;
 import com.fightcodex.fightcodex.common.exception.ConflitoException;
 import com.fightcodex.fightcodex.common.exception.CredenciaisInvalidasException;
 import com.fightcodex.fightcodex.common.exception.NaoEncontradoException;
+import org.hibernate.query.sqm.PathElementException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -34,6 +37,17 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         problema.setProperty("erros", erros);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problema);
+    }
+
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    private ResponseEntity<String> usoInvalidoHandler(InvalidDataAccessApiUsageException exception) {
+        Throwable causa = exception.getMostSpecificCause();
+
+        if (causa instanceof PathElementException || causa instanceof PropertyReferenceException) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Parâmetro de ordenação inválido.");
+        }
+
+        throw exception;
     }
 
     @ExceptionHandler(NaoEncontradoException.class)
