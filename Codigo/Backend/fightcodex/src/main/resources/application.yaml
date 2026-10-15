@@ -5,3 +5,12 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/db_fightcodex}
     username: ${SPRING_DATASOURCE_USERNAME:fightcodex}
     password: ${SPRING_DATASOURCE_PASSWORD:fightcodex_dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:120}
