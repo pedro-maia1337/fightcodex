@@ -8,6 +8,8 @@ const int binaryTreePriorityTree = -5;
 const int binaryTreePriorityForeground = 50;
 const int binaryTreePriorityVignette = -10;
 
+const int binaryTreePriorityCinematicOverlay = 10;
+
 const double binaryTreeCameraZoomFactor = 3.0;
 
 const double binaryTreeVerticalLookahead = 100;

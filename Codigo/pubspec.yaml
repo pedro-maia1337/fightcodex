@@ -103,6 +103,7 @@ flutter:
     - assets/phases/binary_tree/level/
     - assets/phases/binary_tree/vignette/
     - assets/phases/binary_tree/boss/
+    - assets/phases/binary_tree/effects/
     - assets/hub/map_data.json
     - assets/hub/assetsPuc/
     - assets/hub/assetsPuc/tiles/Free/Tiles/

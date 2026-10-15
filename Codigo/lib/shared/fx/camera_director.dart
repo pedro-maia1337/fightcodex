@@ -45,6 +45,16 @@ class CameraDirector extends Component {
   double _shakeDuration = 0;
   double _shakeAmplitude = 0;
 
+  Vector2? _focusPoint;
+  double _focusWeight = 0;
+  double _focusWeightTarget = 0;
+  double _zoomFactor = 1;
+  double _zoomFactorTarget = 1;
+  double _kickRemaining = 0;
+  double _kickDuration = 0;
+  double _kickAmount = 0;
+  bool _zoomEngaged = false;
+
   CameraDirector({
     required this.camera,
     required this.target,
@@ -70,9 +80,36 @@ class CameraDirector extends Component {
     _shakeRemaining = duration;
   }
 
+  void frame({required Vector2 focus, double weight = 1, double zoom = 1}) {
+    _focusPoint = focus.clone();
+    _focusWeightTarget = weight.clamp(0.0, 1.0);
+    _zoomFactorTarget = zoom;
+  }
+
+  void releaseFrame() {
+    _focusWeightTarget = 0;
+    _zoomFactorTarget = 1;
+  }
+
+  void kickZoom({required double amount, required double duration}) {
+    _kickAmount = amount;
+    _kickDuration = duration;
+    _kickRemaining = duration;
+  }
+
+  Vector2? get baseVisibleWorldSize {
+    final base = _baseZoom();
+    if (base == null) {
+      return null;
+    }
+    return camera.viewport.size / base;
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
+
+    _updateCinematic(dt);
 
     final desired = _clampedTarget();
 
@@ -106,6 +143,45 @@ class CameraDirector extends Component {
     );
   }
 
+  void _updateCinematic(double dt) {
+    final t = 1 - math.exp(-cameraCinematicStiffness * dt);
+    _focusWeight += (_focusWeightTarget - _focusWeight) * t;
+    if ((_focusWeight - _focusWeightTarget).abs() < 0.001) {
+      _focusWeight = _focusWeightTarget;
+    }
+    _zoomFactor += (_zoomFactorTarget - _zoomFactor) * t;
+    if ((_zoomFactor - _zoomFactorTarget).abs() < 0.0005) {
+      _zoomFactor = _zoomFactorTarget;
+    }
+
+    var kick = 0.0;
+    if (_kickRemaining > 0) {
+      _kickRemaining = math.max(0, _kickRemaining - dt);
+      final decay = _kickDuration <= 0 ? 0.0 : _kickRemaining / _kickDuration;
+      kick = _kickAmount * decay * decay;
+    }
+
+    final multiplier = _zoomFactor * (1 + kick);
+    if (multiplier == 1 && !_zoomEngaged) {
+      return;
+    }
+    final base = _baseZoom();
+    if (base == null) {
+      return;
+    }
+    camera.viewfinder.zoom = base * multiplier;
+    _zoomEngaged = multiplier != 1;
+  }
+
+  double? _baseZoom() {
+    final visible = camera.viewfinder.visibleGameSize;
+    final viewport = camera.viewport.size;
+    if (visible == null || viewport.x <= 0 || viewport.y <= 0) {
+      return null;
+    }
+    return math.min(viewport.x / visible.x, viewport.y / visible.y);
+  }
+
   /// Where the camera would sit with no easing and no shake.
   ///
   /// Horizontal: centred on the player. Vertical: pinned as low as the
@@ -117,12 +193,19 @@ class CameraDirector extends Component {
     final halfWidth = visible.width / 2;
     final halfHeight = visible.height / 2;
 
-    final verticalTarget = followVertical
+    var horizontalTarget = target.position.x;
+    var verticalTarget = followVertical
         ? target.position.y - verticalLookahead
         : worldHeight - halfHeight;
 
+    final focus = _focusPoint;
+    if (focus != null && _focusWeight > 0) {
+      horizontalTarget += (focus.x - horizontalTarget) * _focusWeight;
+      verticalTarget += (focus.y - verticalTarget) * _focusWeight;
+    }
+
     return Vector2(
-      _clampAxis(target.position.x, halfWidth, worldWidth),
+      _clampAxis(horizontalTarget, halfWidth, worldWidth),
       _clampAxis(verticalTarget, halfHeight, worldHeight),
     );
   }

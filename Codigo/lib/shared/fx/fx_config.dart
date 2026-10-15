@@ -137,6 +137,8 @@ const double cameraFollowStiffness = 3.4;
 const double cameraShakeAmplitude = 6;
 const double cameraShakeDuration = 0.35;
 
+const double cameraCinematicStiffness = 3.0;
+
 // ---------------------------------------------------------------------------
 // Combat feedback.
 // ---------------------------------------------------------------------------

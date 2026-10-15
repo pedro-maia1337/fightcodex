@@ -4,7 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:flutter/widgets.dart' show KeyEventResult, Rect;
 
 import '../../shared/debug/debug_marker.dart';
 import '../../shared/fx/camera_director.dart';
@@ -20,7 +20,12 @@ import 'binary_tree_assets.dart';
 import 'binary_tree_fx_config.dart';
 import 'binary_tree_phase.dart';
 import 'boss/binary_tree_boss.dart';
+import 'boss/root_strike_director.dart';
+import 'boss/strike_priorities.dart';
 import 'config/tree_layout_config.dart';
+import 'fx/arena_dim.dart';
+import 'fx/cinematic_overlay.dart';
+import 'fx/cinematic_time.dart';
 
 class BinaryTreeGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection {
@@ -41,6 +46,9 @@ class BinaryTreeGame extends PhaseGame
   late final Player player;
   late final BinaryTreeBoss boss;
   late final CameraDirector cameraDirector;
+  late final RootStrikeDirector strikeDirector;
+
+  final CinematicTime cinematicTime = CinematicTime();
 
   final List<StaticPlatform> nodePlatforms = [];
   late final StaticPlatform floorPlatform;
@@ -97,6 +105,8 @@ class BinaryTreeGame extends PhaseGame
       verticalLookahead: binaryTreeVerticalLookahead,
     );
     await add(cameraDirector);
+
+    await _addRootStrike();
 
     await _addDebugMarkers();
 
@@ -223,6 +233,42 @@ class BinaryTreeGame extends PhaseGame
     await world.add(boss);
   }
 
+  Future<void> _addRootStrike() async {
+    final arenaDim = ArenaDim(
+      bounds: Rect.fromLTWH(
+        -layout.canvas.width,
+        -layout.canvas.height,
+        layout.canvas.width * 3,
+        layout.canvas.height * 3,
+      ),
+      priority: rootStrikePriorityDim,
+    );
+    await world.add(arenaDim);
+
+    final overlay = CinematicOverlay(
+      camera: camera,
+      priority: binaryTreePriorityCinematicOverlay,
+    );
+    await camera.viewport.add(overlay);
+
+    strikeDirector = RootStrikeDirector(
+      world: world,
+      boss: boss,
+      player: player,
+      layout: layout,
+      cameraDirector: cameraDirector,
+      overlay: overlay,
+      dim: arenaDim,
+      time: cinematicTime,
+    );
+    await add(strikeDirector);
+  }
+
+  @override
+  void update(double dt) {
+    super.update(cinematicTime.scale(dt));
+  }
+
   Future<void> _addForeground() async {
     final image = await Flame.images.load(binaryTreeForegroundFrameAssetPath);
     await world.add(
@@ -304,6 +350,11 @@ class BinaryTreeGame extends PhaseGame
 
     if (event.logicalKey == LogicalKeyboardKey.keyM) {
       _toggleDebugMarkers();
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.keyB) {
+      strikeDirector.triggerNow();
       return KeyEventResult.handled;
     }
 
