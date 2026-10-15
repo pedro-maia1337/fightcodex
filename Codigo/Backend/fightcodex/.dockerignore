@@ -1,0 +1,9 @@
+target/
+.idea/
+.vscode/
+.git/
+.env
+*.iml
+*.log
+HELP.md
+Dockerfile
