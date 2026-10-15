@@ -1,2 +1,45 @@
+# Divulgacao
 Divulgacao/trailer-arvore-binaria/
-Codigo/tools/map_editor/
+
+# Codigo/Game (Flutter)
+Codigo/Game/tools/map_editor/
+Codigo/Game/.dart_tool/
+Codigo/Game/.flutter-plugins
+Codigo/Game/.flutter-plugins-dependencies
+Codigo/Game/.packages
+Codigo/Game/.pub-cache/
+Codigo/Game/.pub/
+Codigo/Game/build/
+Codigo/Game/coverage/
+Codigo/Game/pubspec_overrides.yaml
+Codigo/Game/android/.gradle/
+Codigo/Game/android/local.properties
+Codigo/Game/android/key.properties
+Codigo/Game/android/app/debug/
+Codigo/Game/android/app/profile/
+Codigo/Game/android/app/release/
+Codigo/Game/ios/Flutter/ephemeral/
+Codigo/Game/macos/Flutter/ephemeral/
+Codigo/Game/windows/flutter/ephemeral/
+Codigo/Game/linux/flutter/ephemeral/
+
+# Codigo/Backend (Spring Boot / Maven)
+Codigo/Backend/**/target/
+Codigo/Backend/**/HELP.md
+Codigo/Backend/**/.mvn/wrapper/maven-wrapper.jar
+Codigo/Backend/**/application-local.y*ml
+Codigo/Backend/**/application-local.properties
+Codigo/Backend/**/.env
+Codigo/Backend/**/*.log
+
+# IA_Boss_Dataset (Python)
+IA_Boss_Dataset/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
