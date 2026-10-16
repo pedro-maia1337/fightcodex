@@ -21,6 +21,8 @@ class EmberWisp extends PositionComponent with CollisionCallbacks {
     required this.bounds,
     required this.floorY,
     required this.canAttack,
+    this.onAim,
+    this.onDive,
   }) : super(position: position, priority: furyPriorityWisp);
 
   final SpriteAnimation animation;
@@ -28,6 +30,8 @@ class EmberWisp extends PositionComponent with CollisionCallbacks {
   final Rect bounds;
   final double floorY;
   final bool Function() canAttack;
+  final void Function()? onAim;
+  final void Function()? onDive;
 
   final math.Random _random = math.Random();
   final Vector2 velocity = Vector2.zero();
@@ -156,6 +160,7 @@ class EmberWisp extends PositionComponent with CollisionCallbacks {
           _stage = WispStage.aiming;
           _t = 0;
           _target.setFrom(_bodyCenter);
+          onAim?.call();
         }
       case WispStage.aiming:
         velocity.scale(math.exp(-8 * dt));
@@ -168,6 +173,7 @@ class EmberWisp extends PositionComponent with CollisionCallbacks {
           velocity.setFrom(toTarget.normalized() * furyWispDiveSpeed);
           _stage = WispStage.diving;
           _t = 0;
+          onDive?.call();
         }
       case WispStage.diving:
         _diveLeft -= velocity.length * dt;

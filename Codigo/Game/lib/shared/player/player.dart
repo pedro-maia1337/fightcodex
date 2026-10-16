@@ -162,6 +162,12 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// `AttackDirector.resolvePlayerAttack`, i.e. `boss.takeDamage`).
   final void Function(PositionComponent target)? onSwordContact;
 
+  final void Function(bool airJump)? onJumped;
+
+  final void Function()? onDashStarted;
+
+  final void Function(SwordSwing swing)? onSwing;
+
   final double displayScale;
 
   late final SpriteAnimationComponent _visual;
@@ -228,6 +234,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     this.onSupportLost,
     this.onDamaged,
     this.onSwordContact,
+    this.onJumped,
+    this.onDashStarted,
+    this.onSwing,
     this.displayScale = 1,
   }) : super(position: position, anchor: Anchor.bottomCenter);
 
@@ -468,6 +477,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       // sibling, so it stays where the jump happened.
       parent?.add(_fx.doubleJumpBurst(position.clone()));
     }
+    onJumped?.call(isAirJump);
   }
 
   /// Starts a dash towards [direction] (-1/1), or the facing direction.
@@ -487,6 +497,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (!_isOnGround) {
       _verticalVelocity = 0;
     }
+    onDashStarted?.call();
     return true;
   }
 
@@ -499,6 +510,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   }
 
   void _onSwingStarted(SwordSwing swing) {
+    onSwing?.call(swing);
     final row = swing == SwordSwing.first ? 0 : 1;
     final activeFrames = AttackController.activeFramesOf(swing);
     final sheet = AttackController.sheetOf(swing);

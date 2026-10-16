@@ -8,6 +8,7 @@ import 'package:flame/components.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/player/player.dart';
+import '../audio/binary_tree_audio.dart';
 import '../boss/binary_tree_boss.dart';
 import '../boss/root_strike_config.dart';
 import '../boss/root_strike_director.dart';
@@ -40,6 +41,7 @@ class FuryDirector extends Component {
     required this.dim,
     required this.time,
     required this.hud,
+    required this.audio,
   });
 
   final World world;
@@ -52,6 +54,7 @@ class FuryDirector extends Component {
   final ArenaDim dim;
   final CinematicTime time;
   final FuryHud hud;
+  final BinaryTreeAudio audio;
 
   late final FurySprites _sprites;
   late final StrikeCollision _collision;
@@ -115,6 +118,7 @@ class FuryDirector extends Component {
       return;
     }
     target.kill();
+    audio.swordHit();
     time.hitStop(0.05);
     cameraDirector.shake(amplitude: 4, duration: 0.2);
     _clip('node_burst', target.position, rootStrikePriorityBurst);
@@ -197,6 +201,7 @@ class FuryDirector extends Component {
     _eruptionTimer = (act.eruptionEvery ?? 0) * 0.6;
     strike.cooldown = act.strikeCooldown;
     _ambient.intensity = index / (furyActs.length - 1);
+    audio.act(index);
 
     _stage = FuryStage.cinematic;
     _stageTimer = furyActCinematicDuration;
@@ -264,6 +269,9 @@ class FuryDirector extends Component {
       n.ignite();
       _clip('node_struck', Vector2(n.node.x, n.node.y), rootStrikePriorityNode);
     }
+    audio
+      ..nodeWarning()
+      ..announce();
     final names = picks.map((n) => '${n.node.index}').join(' E ');
     hud.announce(
       picks.length == 1 ? 'nó $names em chamas!' : 'nós $names em chamas!',
@@ -271,6 +279,7 @@ class FuryDirector extends Component {
   }
 
   void _onNodeIgnite(BurningNode n) {
+    audio.nodeIgnite();
     _clip('node_burst', Vector2(n.node.x, n.node.y), rootStrikePriorityBurst);
     cameraDirector.shake(amplitude: 3, duration: 0.25);
   }
@@ -291,10 +300,14 @@ class FuryDirector extends Component {
       bounds: Rect.fromLTRB(60, 120, _width - 60, _floorY - 60),
       floorY: _floorY,
       canAttack: () => _stage == FuryStage.playing && !strike.isActive,
+      onAim: audio.wispAim,
+      onDive: audio.wispDive,
     );
     _wisps.add(wisp);
     world.add(wisp);
+    audio.wispSpawn();
     if (alive == 0) {
+      audio.announce();
       hud.announce('ponteiro selvagem!');
     }
   }
@@ -312,12 +325,16 @@ class FuryDirector extends Component {
     );
     _eruptions.add(eruption);
     world.add(eruption);
+    audio
+      ..eruptionRumble()
+      ..announce();
     hud.announce('raízes irrompem · pule!');
     cameraDirector.shake(amplitude: 2, duration: furyEruptionTelegraph);
   }
 
   void _onErupt(double x) {
     final near = (x - player.position.x).abs() < 300;
+    audio.eruptionBurst(near: near);
     cameraDirector.shake(amplitude: near ? 6 : 2.5, duration: 0.2);
     _clip('scorch', Vector2(x, _floorY), rootStrikePriorityScorch);
   }
@@ -377,6 +394,7 @@ class FuryDirector extends Component {
     _clearHazards();
     _stage = FuryStage.defeated;
     _stageTimer = furyDefeatDuration;
+    audio.defeat();
     overlay
       ..letterbox = true
       ..mode = CinematicTextMode.card
@@ -401,6 +419,7 @@ class FuryDirector extends Component {
   void _victory() {
     _stage = FuryStage.victory;
     strike.hold = true;
+    audio.victory();
     _clearHazards();
     _ambient.intensity = 0;
     overlay

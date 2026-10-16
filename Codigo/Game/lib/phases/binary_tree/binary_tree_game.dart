@@ -16,6 +16,7 @@ import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
+import 'audio/binary_tree_audio.dart';
 import 'binary_tree_assets.dart';
 import 'binary_tree_fx_config.dart';
 import 'binary_tree_phase.dart';
@@ -52,6 +53,7 @@ class BinaryTreeGame extends PhaseGame
   late final CinematicOverlay cinematicOverlay;
   late final ArenaDim arenaDim;
   late final FuryDirector fury;
+  final BinaryTreeAudio audio = BinaryTreeAudio();
 
   final CinematicTime cinematicTime = CinematicTime();
 
@@ -71,6 +73,7 @@ class BinaryTreeGame extends PhaseGame
   Future<void> onLoad() async {
     images.prefix = 'assets/';
     layout = await TreeLayoutConfig.load();
+    await audio.load();
 
     camera.viewfinder.visibleGameSize = Vector2(
       layout.canvas.width / binaryTreeCameraZoomFactor,
@@ -93,7 +96,14 @@ class BinaryTreeGame extends PhaseGame
       getPressedKeys: () => _pressedKeys,
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
-      onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+      onLanded: (footPosition, impactSpeed) {
+        _spawnLandingDust(footPosition);
+        audio.land(impactSpeed);
+      },
+      onDamaged: (_, _) => audio.playerHurt(),
+      onJumped: (air) => audio.jump(air: air),
+      onDashStarted: audio.dash,
+      onSwing: audio.swing,
       onSwordContact: (target) => fury.onSwordContact(target),
       displayScale: binaryTreePlayerDisplayScale,
     );
@@ -267,6 +277,7 @@ class BinaryTreeGame extends PhaseGame
       overlay: cinematicOverlay,
       dim: arenaDim,
       time: cinematicTime,
+      audio: audio,
     );
     await add(strikeDirector);
   }
@@ -289,6 +300,7 @@ class BinaryTreeGame extends PhaseGame
       dim: arenaDim,
       time: cinematicTime,
       hud: hud,
+      audio: audio,
     );
     await camera.viewport.add(hud);
     await add(fury);
@@ -297,6 +309,24 @@ class BinaryTreeGame extends PhaseGame
   @override
   void update(double dt) {
     super.update(cinematicTime.scale(dt));
+  }
+
+  @override
+  void pauseEngine() {
+    super.pauseEngine();
+    audio.pause();
+  }
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    audio.resume();
+  }
+
+  @override
+  void onRemove() {
+    audio.dispose();
+    super.onRemove();
   }
 
   Future<void> _addForeground() async {

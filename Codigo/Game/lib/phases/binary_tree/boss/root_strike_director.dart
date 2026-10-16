@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/player/player.dart';
+import '../audio/binary_tree_audio.dart';
 import '../binary_tree_assets.dart';
 import '../config/tree_layout_config.dart';
 import '../fx/arena_dim.dart';
@@ -36,6 +37,7 @@ class RootStrikeDirector extends Component {
     required this.overlay,
     required this.dim,
     required this.time,
+    required this.audio,
   });
 
   final World world;
@@ -46,6 +48,7 @@ class RootStrikeDirector extends Component {
   final CinematicOverlay overlay;
   final ArenaDim dim;
   final CinematicTime time;
+  final BinaryTreeAudio audio;
 
   late final StrikeClips _clips;
   late final StrikeSprites _sprites;
@@ -164,7 +167,8 @@ class RootStrikeDirector extends Component {
     final route = _route!;
     while (_nextStrike < route.nodes.length &&
         _sinceRelease >= route.nodes[_nextStrike].strike!) {
-      _onNodeReached(route.nodes[_nextStrike++]);
+      final depth = _nextStrike++;
+      _onNodeReached(route.nodes[depth], depth);
     }
     if (_sinceRelease >= route.arrival) {
       _onArrived(route.impact);
@@ -206,6 +210,13 @@ class RootStrikeDirector extends Component {
     );
     _telegraph.begin(route, leaf);
     _feedback.begin();
+    audio.strikeCharge();
+    for (var depth = 0; depth < route.nodes.length; depth++) {
+      _scheduler.after(
+        route.nodes[depth].reveal,
+        () => audio.strikeReveal(depth),
+      );
+    }
 
     _stage = RootStrikeStage.gaze;
     _timer = rootStrikeGazeDuration;
@@ -217,6 +228,7 @@ class RootStrikeDirector extends Component {
       return;
     }
     _feedback.release();
+    audio.strikeRelease();
 
     final slam = Vector2(boss.position.x, boss.baseY);
     _sprites
@@ -230,8 +242,9 @@ class RootStrikeDirector extends Component {
     _stage = RootStrikeStage.travel;
   }
 
-  void _onNodeReached(StrikeNodeData node) {
+  void _onNodeReached(StrikeNodeData node, int depth) {
     _feedback.nodeReached();
+    audio.strikeNode(depth);
     _sprites
       ..play('node_struck', at: node.top, priority: rootStrikePriorityNode)
       ..play('node_burst', at: node.top, priority: rootStrikePriorityBurst);
@@ -239,6 +252,7 @@ class RootStrikeDirector extends Component {
 
   void _onArrived(Vector2 impact) {
     _feedback.impact();
+    audio.strikeImpact();
     _sprites
       ..play('scorch', at: impact, priority: rootStrikePriorityScorch)
       ..play('impact', at: impact, priority: rootStrikePriorityBurst)
