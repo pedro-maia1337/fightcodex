@@ -19,6 +19,11 @@ const double playerInvulnerabilityDuration = 1.0;
 const double playerStaggerDuration = 0.45;
 const double playerStaggerPushback = 34;
 
+const double playerKnockbackControlLock = 0.5;
+const double playerKnockbackAirDrag = 1.2;
+const double playerKnockbackGroundDrag = 9;
+const double playerKnockbackStopSpeed = 20;
+
 /// Damage of one sword swing on a boss (Módulo 15). Same 1 as every other
 /// damage source until a balancing decision says otherwise.
 const int playerAttackDamage = 1;

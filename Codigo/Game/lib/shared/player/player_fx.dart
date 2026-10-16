@@ -14,7 +14,17 @@ class PlayerFx {
   final SpriteAnimation _doubleJumpBurst;
   final Map<(PlayerFacing, int), SpriteAnimation> _slashArc;
 
-  PlayerFx._(this._dashTrail, this._doubleJumpBurst, this._slashArc);
+  final double scale;
+
+  final double slashScale;
+
+  PlayerFx._(
+    this._dashTrail,
+    this._doubleJumpBurst,
+    this._slashArc,
+    this.scale,
+    this.slashScale,
+  );
 
   /// Dash trail frame time — 6 frames fading out over ~0.18s.
   static const double dashTrailStepTime = 0.03;
@@ -52,7 +62,11 @@ class PlayerFx {
   /// head down to the feet.
   static const List<double> slashArcBladeY = [-63, -50];
 
-  static Future<PlayerFx> load() async {
+  static Future<PlayerFx> load({
+    double scale = 1,
+    double slashScale = 1,
+    double slashSpeed = 1,
+  }) async {
     Future<SpriteSheet> sheet(String path, Vector2 cell) async =>
         SpriteSheet(image: await Flame.images.load(path), srcSize: cell);
 
@@ -75,7 +89,7 @@ class PlayerFx {
       for (var row = 0; row < playerSlashArcRows; row++) {
         slashArc[(facing, row)] = arcSheet.createAnimation(
           row: row,
-          stepTime: slashArcStepTime,
+          stepTime: slashArcStepTime / slashSpeed,
           to: playerSlashArcColumns,
           loop: false,
         );
@@ -91,7 +105,7 @@ class PlayerFx {
       loop: false,
     );
 
-    return PlayerFx._(dashTrail, burst, slashArc);
+    return PlayerFx._(dashTrail, burst, slashArc, scale, slashScale);
   }
 
   /// One puff of trail, centred at [position] (world space).
@@ -100,7 +114,7 @@ class PlayerFx {
         kind: PlayerFxKind.dashTrail,
         animation: _dashTrail[facing]!,
         position: position,
-        size: Vector2(64, 32) * dashTrailScale,
+        size: Vector2(64, 32) * (dashTrailScale * scale),
         anchor: Anchor.center,
       );
 
@@ -109,7 +123,7 @@ class PlayerFx {
         kind: PlayerFxKind.doubleJumpBurst,
         animation: _doubleJumpBurst,
         position: footPosition,
-        size: Vector2.all(96 * doubleJumpBurstScale),
+        size: Vector2.all(96 * doubleJumpBurstScale * scale),
         anchor: doubleJumpBurstAnchor,
       );
 
@@ -120,7 +134,7 @@ class PlayerFx {
         kind: PlayerFxKind.slashArc,
         animation: _slashArc[(facing, row)]!,
         position: position,
-        size: Vector2.all(playerSlashArcFrameSize * slashArcScale),
+        size: Vector2.all(playerSlashArcFrameSize * slashArcScale * slashScale),
         anchor: Anchor.center,
         // Above the player's own art (a sibling child at priority 0).
         priority: 1,

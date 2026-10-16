@@ -170,6 +170,11 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   final double displayScale;
 
+  final SwordTuning sword;
+
+  double get swordReach =>
+      playerAttackReach * displayScale * sword.reachFactor;
+
   late final SpriteAnimationComponent _visual;
   late final RectangleHitbox _feetHitbox;
   late final SwordHitbox _swordHitbox;
@@ -188,7 +193,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   final List<PlayerState> stateHistory = [];
 
   final DashController dash = DashController();
-  final AttackController attack = AttackController();
+  final AttackController attack;
 
   /// Vertical velocity only — horizontal movement is applied directly as a
   /// position delta.
@@ -238,7 +243,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     this.onDashStarted,
     this.onSwing,
     this.displayScale = 1,
-  }) : super(position: position, anchor: Anchor.bottomCenter);
+    this.sword = const SwordTuning(),
+  }) : attack = AttackController(tuning: sword),
+       super(position: position, anchor: Anchor.bottomCenter);
 
   // ---------------------------------------------------------------------------
   // Módulo 14 — combat state
@@ -258,6 +265,9 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   double _staggerRemaining = 0;
   bool get isStaggered => _staggerRemaining > 0;
+
+  double _knockbackVelocityX = 0;
+  bool get isKnockedBack => _knockbackVelocityX != 0;
 
   int _currentSlotIndex = 0;
   int get currentSlotIndex => _currentSlotIndex;
@@ -280,9 +290,11 @@ class Player extends PositionComponent with CollisionCallbacks {
           image: await Flame.images.load(spec.assetPath(facing)),
           srcSize: frameSize,
         );
+        final isSwing =
+            state == PlayerState.attack1 || state == PlayerState.attack2;
         _animations[(state, facing)] = sheet.createAnimation(
           row: 0,
-          stepTime: spec.stepTime,
+          stepTime: isSwing ? spec.stepTime / sword.speed : spec.stepTime,
           to: spec.frameCount,
           loop: spec.loop,
         );
@@ -313,13 +325,17 @@ class Player extends PositionComponent with CollisionCallbacks {
     await add(_contactShadow);
 
     _swordHitbox = SwordHitbox(
-      reach: playerAttackReach,
-      height: playerAttackHitboxHeight,
+      reach: swordReach,
+      height: playerAttackHitboxHeight * displayScale * sword.heightFactor,
       onContact: (target) => onSwordContact?.call(target),
     );
     await add(_swordHitbox);
 
-    _fx = await PlayerFx.load();
+    _fx = await PlayerFx.load(
+      scale: displayScale,
+      slashScale: displayScale * sword.reachFactor,
+      slashSpeed: sword.speed,
+    );
 
     attack.onSwingStarted = _onSwingStarted;
   }
@@ -378,9 +394,14 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (dashJustPressed) {
       requestDash(direction: horizontalInput == 0 ? null : horizontalInput);
     }
+    if (jumpJustPressed &&
+        jumpsRemaining > 0 &&
+        sword.recoveryCancel &&
+        attack.inRecovery) {
+      attack.cancel();
+    }
 
-    // Losing the floor ends a grounded swing (attacks are ground-only).
-    if (attack.isAttacking && !_isOnGround) {
+    if (attack.isAttacking && !_isOnGround && !sword.airAttack) {
       attack.cancel();
     }
     attack.tick(dt);
@@ -396,20 +417,33 @@ class Player extends PositionComponent with CollisionCallbacks {
     // still holds the player's height instead of applying gravity.
     final airDash = dashing && !dash.startedGrounded;
 
-    if (!dashing && !attacking) {
+    if (!dashing) {
+      final moveFactor = !attacking
+          ? 1.0
+          : (_isOnGround ? sword.groundMoveFactor : sword.airMoveFactor);
       if (horizontalInput != 0) {
-        position.x += playerMoveSpeed * dt * horizontalInput;
+        position.x += playerMoveSpeed * dt * horizontalInput * moveFactor;
         // Facing follows the input in the air too. It used to switch only
         // while grounded, so a mid-jump reversal moved the player the new
         // way while the art kept facing the old one until landing — which
         // read as the reversal lagging.
-        _setFacing(horizontalInput < 0 ? PlayerFacing.west : PlayerFacing.east);
+        if (!attacking || (sword.turnDuringWindup && attack.inWindup)) {
+          _setFacing(
+            horizontalInput < 0 ? PlayerFacing.west : PlayerFacing.east,
+          );
+        }
       }
 
       // One jump per *press*, up to [jumpsRemaining] between landings.
-      if (jumpJustPressed && jumpsRemaining > 0) {
+      if (!attacking && jumpJustPressed && jumpsRemaining > 0) {
         _jump();
       }
+    }
+
+    final swing = attack.swing;
+    if (swing != null && sword.lunge > 0 && attack.inWindup) {
+      final dir = _facing == PlayerFacing.west ? -1 : 1;
+      position.x += dir * sword.lunge / attack.windupOf(swing) * dt;
     }
 
     // Dash movement. Horizontal only; a grounded dash ends the moment the
@@ -424,6 +458,8 @@ class Player extends PositionComponent with CollisionCallbacks {
     } else {
       dash.tick(dt);
     }
+
+    _applyKnockback(dt);
 
     if (_doubleJumpRemaining > 0) {
       _doubleJumpRemaining = math.max(0, _doubleJumpRemaining - dt);
@@ -443,7 +479,11 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (airDash) {
       _verticalVelocity = 0;
     } else {
-      _verticalVelocity += playerGravityFor(_verticalVelocity) * dt;
+      var gravity = playerGravityFor(_verticalVelocity);
+      if (attacking && !_isOnGround && _verticalVelocity >= 0) {
+        gravity *= sword.airAttackGravityFactor;
+      }
+      _verticalVelocity += gravity * dt;
       position.y += _verticalVelocity * dt;
     }
 
@@ -484,12 +524,18 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// Returns whether it started. Ignored mid-swing and while a scripted
   /// move owns the player.
   bool requestDash({int? direction}) {
-    if (_tweenActive || attack.isAttacking || isStaggered) {
+    final cutsSwing = attack.isAttacking;
+    if (_tweenActive ||
+        isStaggered ||
+        (cutsSwing && !(sword.recoveryCancel && attack.inRecovery))) {
       return false;
     }
     final dir = direction ?? (_facing == PlayerFacing.west ? -1 : 1);
     if (!dash.tryStart(direction: dir, grounded: _isOnGround)) {
       return false;
+    }
+    if (cutsSwing) {
+      attack.cancel();
     }
     _setFacing(dir < 0 ? PlayerFacing.west : PlayerFacing.east);
     _doubleJumpRemaining = 0;
@@ -501,7 +547,6 @@ class Player extends PositionComponent with CollisionCallbacks {
     return true;
   }
 
-  /// One press of the attack key. Ground-only; ignored mid-dash.
   bool requestAttack() {
     if (_tweenActive || dash.isDashing || isStaggered) {
       return false;
@@ -511,30 +556,33 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   void _onSwingStarted(SwordSwing swing) {
     onSwing?.call(swing);
+    if (!_isOnGround && _verticalVelocity > 0) {
+      _verticalVelocity *= sword.airAttackFallDamping;
+    }
     final row = swing == SwordSwing.first ? 0 : 1;
-    final activeFrames = AttackController.activeFramesOf(swing);
-    final sheet = AttackController.sheetOf(swing);
-    final dir = _facing == PlayerFacing.west ? -1.0 : 1.0;
-    // Over the blade: half-way along the reach, with the arc's *drawn*
-    // content (not its cell) centred on the blade height.
-    final arc = _fx.slashArc(
-      _facing,
-      row,
-      Vector2(
-        dir * playerAttackReach * 0.5,
-        PlayerFx.slashArcBladeY[row] - PlayerFx.slashArcContentOffsetY[row],
-      ),
-    );
-    // Hidden until the first live frame, then plays across the peak.
+    final slashScale = displayScale * sword.reachFactor;
     final swingId = attack.swingId;
     add(
       TimerComponent(
-        period: activeFrames.first * sheet.stepTime,
+        period: attack.windupOf(swing),
         removeOnFinish: true,
         onTick: () {
-          if (attack.isAttacking && attack.swingId == swingId) {
-            add(arc);
+          if (!attack.isAttacking || attack.swingId != swingId) {
+            return;
           }
+          final dir = _facing == PlayerFacing.west ? -1.0 : 1.0;
+          add(
+            _fx.slashArc(
+              _facing,
+              row,
+              Vector2(
+                dir * swordReach * 0.5,
+                (PlayerFx.slashArcBladeY[row] -
+                        PlayerFx.slashArcContentOffsetY[row]) *
+                    slashScale,
+              ),
+            ),
+          );
         },
       ),
     );
@@ -546,8 +594,10 @@ class Player extends PositionComponent with CollisionCallbacks {
       return;
     }
     _dashTrailTimer = playerDashTrailInterval;
-    final behind = dash.direction * -30.0;
-    parent?.add(_fx.dashTrail(_facing, position + Vector2(behind, -45)));
+    final behind = dash.direction * -30.0 * displayScale;
+    parent?.add(
+      _fx.dashTrail(_facing, position + Vector2(behind, -45 * displayScale)),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -692,6 +742,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     jumpsRemaining = playerMaxJumps;
     _jumpKeyWasDown = false;
     _doubleJumpRemaining = 0;
+    _knockbackVelocityX = 0;
     dash.reset();
     attack.cancel();
   }
@@ -748,6 +799,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       position.x = math.max(position.x, rect.right + half);
     }
     dash.cancel(DashCancelReason.wall);
+    _knockbackVelocityX = 0;
   }
 
   /// Squash + dust on touchdown, gated on a real vertical impact.
@@ -819,6 +871,39 @@ class Player extends PositionComponent with CollisionCallbacks {
     _staggerRemaining = playerStaggerDuration;
     position.x += playerStaggerPushback * direction;
     _startSquash(playerLandSquashFactor, playerStaggerDuration);
+  }
+
+  void knockback({
+    required double direction,
+    required double speedX,
+    required double speedY,
+    double controlLock = playerKnockbackControlLock,
+  }) {
+    dash.cancel(DashCancelReason.interrupted);
+    attack.cancel();
+    final dir = direction < 0 ? -1.0 : 1.0;
+    _knockbackVelocityX = dir * speedX.abs();
+    _verticalVelocity = -speedY.abs();
+    _isOnGround = false;
+    _supportingPlatform = null;
+    _doubleJumpRemaining = 0;
+    _staggerRemaining = math.max(_staggerRemaining, controlLock);
+    _setFacing(dir < 0 ? PlayerFacing.east : PlayerFacing.west);
+    _startSquash(playerJumpStretchFactor, playerJumpStretchDuration);
+  }
+
+  void _applyKnockback(double dt) {
+    if (_knockbackVelocityX == 0) {
+      return;
+    }
+    position.x += _knockbackVelocityX * dt;
+    final drag = _isOnGround
+        ? playerKnockbackGroundDrag
+        : playerKnockbackAirDrag;
+    _knockbackVelocityX *= math.exp(-drag * dt);
+    if (_knockbackVelocityX.abs() < playerKnockbackStopSpeed) {
+      _knockbackVelocityX = 0;
+    }
   }
 
   /// Carries the player to [target] over [duration], then hands control

@@ -36,6 +36,29 @@ class BinaryTreeAudio {
   void swordHit() =>
       _audio.play(btSfxSwordHit, volume: btVolSwordHit, minGap: _sameFrame);
 
+  void bossHit({required bool heavy}) {
+    swordHit();
+    if (heavy) {
+      _audio.play(
+        btSfxNodeHit(btTreeLevels - 1),
+        volume: btVolBossHeavy,
+        minGap: _sameFrame,
+      );
+    }
+  }
+
+  void swordDeflect() => _audio.play(
+    btSfxSwordHit,
+    volume: btVolSwordDeflect,
+    minGap: _sameFrame,
+  );
+
+  void bossExposed() =>
+      _audio.play(btSfxTelegraphPing(0), volume: btVolBossExposed);
+
+  void bossBreak() =>
+      _audio.play(btSfxStrikeImpact, volume: btVolBossBreak);
+
   void playerHurt() =>
       _audio.play(btSfxPlayerHurt, volume: btVolPlayerHurt, minGap: _sameFrame);
 

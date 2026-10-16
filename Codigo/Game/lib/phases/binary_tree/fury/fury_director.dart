@@ -1,4 +1,4 @@
-// Conduz a Fúria da Árvore: atos, perigos, dano no jogador, derrota e vitória.
+// Conduz a Fúria da Árvore: atos, perigos, derrota e vitória.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -14,6 +14,9 @@ import '../boss/root_strike_config.dart';
 import '../boss/root_strike_director.dart';
 import '../boss/strike_collision.dart';
 import '../boss/strike_priorities.dart';
+import '../combat/boss_health.dart';
+import '../combat/tree_combat_config.dart';
+import '../combat/tree_sword_combat.dart';
 import '../config/tree_layout_config.dart';
 import '../fx/arena_dim.dart';
 import '../fx/cinematic_overlay.dart';
@@ -56,9 +59,12 @@ class FuryDirector extends Component {
   final FuryHud hud;
   final BinaryTreeAudio audio;
 
+  final BossHealth health = BossHealth();
+
   late final FurySprites _sprites;
   late final StrikeCollision _collision;
   late final FuryAmbient _ambient;
+  late final TreeSwordCombat _sword;
   final List<BurningNode> _nodes = [];
   final List<EmberWisp> _wisps = [];
   final List<RootEruption> _eruptions = [];
@@ -67,7 +73,7 @@ class FuryDirector extends Component {
   FuryStage _stage = FuryStage.cinematic;
   bool _started = false;
   int _act = 0;
-  double _actTime = 0;
+  bool _wasExposed = false;
   double _stageTimer = 0;
   double _burnTimer = 0;
   double _wispTimer = 0;
@@ -77,8 +83,6 @@ class FuryDirector extends Component {
   bool get isVictory => _stage == FuryStage.victory;
   FuryAct get act => furyActs[_act];
   String get actLabel => '${act.numeral} · ${act.name}';
-  double get actProgress =>
-      isVictory ? 1 : (_actTime / act.duration).clamp(0.0, 1.0);
 
   double get _floorY => layout.floor.hitbox.y;
   double get _width => layout.canvas.width;
@@ -104,26 +108,32 @@ class FuryDirector extends Component {
     await world.add(_ambient);
     strike
       ..onPlayerDefeated = _onDefeated
+      ..onStrikeBegin = health.cover
+      ..onImpact = _onStrikeImpact
       ..hold = true;
+    _sword = TreeSwordCombat(
+      world: world,
+      player: player,
+      boss: boss,
+      health: health,
+      cameraDirector: cameraDirector,
+      overlay: overlay,
+      time: time,
+      hud: hud,
+      audio: audio,
+      clip: _clip,
+      canHit: () => _stage == FuryStage.playing,
+    )..onActBroken = _onActBroken;
   }
 
   void skipAct() {
     if (_stage == FuryStage.playing) {
-      _actTime = act.duration;
+      health.breakAct();
+      _onActBroken();
     }
   }
 
-  void onSwordContact(PositionComponent target) {
-    if (target is! EmberWisp || !target.isDangerous) {
-      return;
-    }
-    target.kill();
-    audio.swordHit();
-    time.hitStop(0.05);
-    cameraDirector.shake(amplitude: 4, duration: 0.2);
-    _clip('node_burst', target.position, rootStrikePriorityBurst);
-    world.add(CombatFlash.hit(target.position.clone()));
-  }
+  void onSwordContact(PositionComponent target) => _sword.onContact(target);
 
   @override
   void update(double dt) {
@@ -137,6 +147,10 @@ class FuryDirector extends Component {
     }
     _wisps.removeWhere((w) => w.isRemoved);
     _eruptions.removeWhere((e) => e.isRemoved);
+    _sword.update(dt);
+    health.tick(dt);
+    boss.exposed = health.isExposed;
+    strike.guardRoot = _stage == FuryStage.playing;
 
     switch (_stage) {
       case FuryStage.cinematic:
@@ -157,9 +171,17 @@ class FuryDirector extends Component {
   }
 
   void _updatePlaying(double dt) {
-    _actTime += dt;
-    final actOver = _actTime >= act.duration;
-    strike.hold = actOver;
+    if (health.isDefeated) {
+      _victory();
+      return;
+    }
+    final actOver = health.actBroken;
+    final exposed = health.isExposed;
+    if (_wasExposed && !exposed && !actOver) {
+      strike.postpone(treeBossRecoverDelay);
+    }
+    _wasExposed = exposed;
+    strike.hold = actOver || exposed;
     if (actOver && !strike.isActive) {
       _advance();
       return;
@@ -195,7 +217,8 @@ class FuryDirector extends Component {
 
   void _beginAct(int index) {
     _act = index;
-    _actTime = 0;
+    health.beginAct(index);
+    _wasExposed = false;
     _burnTimer = act.burnEvery * 0.5;
     _wispTimer = (act.wispEvery ?? 0) * 0.4;
     _eruptionTimer = (act.eruptionEvery ?? 0) * 0.6;
@@ -241,6 +264,25 @@ class FuryDirector extends Component {
     cameraDirector.releaseFrame();
     strike.hold = false;
     _stage = FuryStage.playing;
+  }
+
+  void _onStrikeImpact(Vector2 impact) {
+    if (_stage != FuryStage.playing || health.actBroken) {
+      return;
+    }
+    health.expose(treeBossExposedDuration);
+    audio.bossExposed();
+    hud.announce('núcleo exposto · ataque!');
+    _clip('boss_glow', boss.position, rootStrikePriorityBossGlow);
+  }
+
+  void _onActBroken() {
+    if (health.isDefeated) {
+      _victory();
+      return;
+    }
+    strike.hold = true;
+    hud.announce('a árvore enfurece!');
   }
 
   void _advance() {
@@ -411,14 +453,22 @@ class FuryDirector extends Component {
   }
 
   void _restart() {
+    health.reset();
     player.resetCombat();
     cameraDirector.releaseFrame();
     _beginAct(0);
   }
 
   void _victory() {
+    if (_stage == FuryStage.victory) {
+      return;
+    }
     _stage = FuryStage.victory;
-    strike.hold = true;
+    strike
+      ..abort()
+      ..hold = true;
+    health.cover();
+    boss.collapse();
     audio.victory();
     _clearHazards();
     _ambient.intensity = 0;

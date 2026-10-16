@@ -570,6 +570,87 @@ void main() {
     });
   });
 
+  group('SwordTuning — opt-in sword extras', () {
+    test('speed scales the whole swing', () {
+      final c = AttackController(tuning: const SwordTuning(speed: 2));
+      expect(
+        c.durationOf(SwordSwing.first),
+        closeTo(playerAttack1Sheet.duration / 2, 1e-9),
+      );
+      c.press(grounded: true);
+      c.tick(playerAttack1Sheet.duration / 2 + 1e-6);
+      expect(c.isAttacking, isFalse);
+    });
+
+    test('air attack swings only when enabled', () {
+      final c = AttackController(tuning: const SwordTuning(airAttack: true));
+      expect(c.press(grounded: false), isTrue);
+      expect(c.swing, SwordSwing.first);
+    });
+
+    test('a wind-up press is buffered into golpe 2', () {
+      final c = AttackController(
+        tuning: const SwordTuning(inputBuffer: 0.25),
+      );
+      c.press(grounded: true);
+      expect(c.press(grounded: true), isTrue, reason: 'buffered');
+      while (c.swing == SwordSwing.first) {
+        c.tick(1 / 120);
+      }
+      expect(c.swing, SwordSwing.second);
+    });
+
+    test('a press buffered during the finisher restarts the combo', () {
+      final c = AttackController(
+        tuning: const SwordTuning(inputBuffer: 0.25),
+      );
+      c.press(grounded: true);
+      c.press(grounded: true);
+      while (c.swing != SwordSwing.second) {
+        c.tick(1 / 120);
+      }
+      while (!c.inRecovery) {
+        c.tick(1 / 120);
+      }
+      expect(c.press(grounded: true), isTrue);
+      while (c.swing == SwordSwing.second) {
+        c.tick(1 / 120);
+      }
+      expect(c.swing, SwordSwing.first);
+    });
+
+    test('a stale buffered press expires', () {
+      final c = AttackController(
+        tuning: const SwordTuning(inputBuffer: 0.05),
+      );
+      c.press(grounded: true);
+      while (c.swing != SwordSwing.second) {
+        c.press(grounded: true);
+        c.tick(1 / 120);
+      }
+      c.press(grounded: true);
+      c.tick(0.06);
+      while (c.isAttacking) {
+        c.tick(1 / 120);
+      }
+      expect(c.isAttacking, isFalse);
+    });
+
+    test('wind-up / recovery bracket the live frames', () {
+      final c = AttackController();
+      c.press(grounded: true);
+      expect(c.inWindup, isTrue);
+      while (!c.isHitboxActive) {
+        c.tick(1 / 240);
+      }
+      expect(c.inWindup || c.inRecovery, isFalse);
+      while (!c.inRecovery) {
+        c.tick(1 / 240);
+      }
+      expect(c.frameIndex, greaterThan(playerAttack1ActiveFrames.last));
+    });
+  });
+
   group('Frente 4 — sword vs boss', () {
     /// Stands the player on slot 0 facing the boss.
     Future<VagoneiroArenaGame> bootFacingBoss() async {

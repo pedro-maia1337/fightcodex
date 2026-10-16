@@ -9,7 +9,6 @@ class FuryAct {
     required this.numeral,
     required this.name,
     required this.tagline,
-    required this.duration,
     required this.strikeCooldown,
     required this.burnEvery,
     required this.burnCount,
@@ -21,7 +20,6 @@ class FuryAct {
   final String numeral;
   final String name;
   final String tagline;
-  final double duration;
   final double strikeCooldown;
   final double burnEvery;
   final int burnCount;
@@ -35,7 +33,6 @@ const List<FuryAct> furyActs = [
     numeral: 'ATO I',
     name: 'DESPERTAR',
     tagline: 'os nós da árvore começam a arder',
-    duration: 40,
     strikeCooldown: 5.0,
     burnEvery: 6.5,
     burnCount: 1,
@@ -44,7 +41,6 @@ const List<FuryAct> furyActs = [
     numeral: 'ATO II',
     name: 'FURIA',
     tagline: 'ponteiros selvagens à solta',
-    duration: 45,
     strikeCooldown: 4.3,
     burnEvery: 5.5,
     burnCount: 2,
@@ -55,7 +51,6 @@ const List<FuryAct> furyActs = [
     numeral: 'ATO III',
     name: 'COLAPSO',
     tagline: 'as raízes irrompem do chão',
-    duration: 50,
     strikeCooldown: 3.6,
     burnEvery: 5.0,
     burnCount: 2,

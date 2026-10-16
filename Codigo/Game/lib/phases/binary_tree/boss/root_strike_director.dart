@@ -1,6 +1,9 @@
 // Conduz as etapas do Golpe da Raiz, da espera até a explosão.
 
+import 'dart:math' as math;
+
 import 'package:flame/components.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
@@ -17,6 +20,7 @@ import 'ai/cart_tree.dart';
 import 'ai/strike_route_ai.dart';
 import 'binary_tree_boss.dart';
 import 'root_strike_config.dart';
+import 'slam_zone.dart';
 import 'strike_camera_framing.dart';
 import 'strike_collision.dart';
 import 'strike_feedback.dart';
@@ -57,6 +61,7 @@ class RootStrikeDirector extends Component {
   late final StrikeCameraFraming _framing;
   late final StrikeCollision _collision;
   late final StrikeRouteAi _routeAi;
+  late final SlamZone _slamZone;
   final StrikeScheduler _scheduler = StrikeScheduler();
 
   double? _lastPlayerX;
@@ -70,6 +75,16 @@ class RootStrikeDirector extends Component {
   bool hold = false;
   double cooldown = rootStrikeCooldown;
   void Function()? onPlayerDefeated;
+
+  void Function()? onStrikeBegin;
+
+  void Function(Vector2 impact)? onImpact;
+
+  bool guardRoot = false;
+  double _guardTimer = 0;
+
+  @visibleForTesting
+  bool debugDisableGuard = false;
 
   StrikeClips get clips => _clips;
 
@@ -105,11 +120,21 @@ class RootStrikeDirector extends Component {
       model: await CartTree.load(binaryTreeStrikeCartPath),
       layout: layout,
     );
+    _slamZone = SlamZone(at: _slamPoint);
+    await world.add(_slamZone);
   }
+
+  Vector2 get _slamPoint => Vector2(boss.position.x, boss.baseY);
 
   void triggerNow() {
     if (_stage == RootStrikeStage.waiting) {
       _timer = 0;
+    }
+  }
+
+  void postpone(double seconds) {
+    if (_stage == RootStrikeStage.waiting) {
+      _timer = math.max(_timer, seconds);
     }
   }
 
@@ -132,7 +157,7 @@ class RootStrikeDirector extends Component {
     switch (_stage) {
       case RootStrikeStage.waiting:
         _timer -= dt;
-        if (_timer <= 0 && !player.isDefeated && !hold) {
+        if (_timer <= 0 && !player.isDefeated && !hold && !boss.isPunching) {
           _beginStrike();
         }
       case RootStrikeStage.gaze:
@@ -154,12 +179,61 @@ class RootStrikeDirector extends Component {
     }
 
     _updateExplosionHit(dt);
+    _updateGuard(dt);
 
     if (_stage == RootStrikeStage.gaze ||
         _stage == RootStrikeStage.windup ||
         _stage == RootStrikeStage.travel) {
       _framing.frame(_route!);
     }
+  }
+
+  bool get _playerOnBossPlatform {
+    if (!player.isOnGround) {
+      return false;
+    }
+    final root = layout.tree.nodes.firstWhere((n) => n.index == 0);
+    return (player.position.x - root.x).abs() <=
+            root.halfWidth + rootGuardEdgeMargin &&
+        (player.position.y - root.y).abs() < 2;
+  }
+
+  void _updateGuard(double dt) {
+    if (!guardRoot ||
+        debugDisableGuard ||
+        player.isDefeated ||
+        !_playerOnBossPlatform) {
+      _guardTimer = 0;
+      return;
+    }
+    _guardTimer += dt;
+    if (_guardTimer < rootGuardDelay) {
+      return;
+    }
+    _guardTimer = 0;
+
+    final frame = boss.punchFrame;
+    if (frame >= 0 && frame < bossPunchReleaseFrame) {
+      boss.rushPunch(rootGuardPunchFrame);
+      return;
+    }
+    if (_stage == RootStrikeStage.gaze) {
+      _stage = RootStrikeStage.windup;
+      boss.playPunch(onRelease: _release, fromFrame: rootGuardPunchFrame);
+      return;
+    }
+    boss.playPunch(onRelease: _guardRelease, fromFrame: rootGuardPunchFrame);
+  }
+
+  void _guardRelease() {
+    _feedback.release();
+    audio.strikeImpact();
+    final slam = _slamPoint;
+    _slamZone.burst();
+    _sprites
+      ..play('release_burst', at: slam, priority: rootStrikePriorityBurst)
+      ..play('release_light', at: slam, priority: rootStrikePriorityLight);
+    _slamShockwave(slam);
   }
 
   void _updateTravel(double dt) {
@@ -220,6 +294,7 @@ class RootStrikeDirector extends Component {
 
     _stage = RootStrikeStage.gaze;
     _timer = rootStrikeGazeDuration;
+    onStrikeBegin?.call();
   }
 
   void _release() {
@@ -230,7 +305,12 @@ class RootStrikeDirector extends Component {
     _feedback.release();
     audio.strikeRelease();
 
-    final slam = Vector2(boss.position.x, boss.baseY);
+    final slam = _slamPoint;
+    _slamZone.burst();
+    _slamShockwave(slam);
+    if (_stage != RootStrikeStage.windup) {
+      return;
+    }
     _sprites
       ..play('release_burst', at: slam, priority: rootStrikePriorityBurst)
       ..play('release_light', at: slam, priority: rootStrikePriorityLight)
@@ -268,14 +348,44 @@ class RootStrikeDirector extends Component {
       ..after(rootStrikeOutroDelay, _feedback.end);
     _stage = RootStrikeStage.aftermath;
     _timer = rootStrikeOutroDelay + 0.4;
+    onImpact?.call(impact);
   }
 
-  void _hitPlayer({required Vector2 from}) {
-    if (!player.takeCombatDamage(rootStrikeDamage, reason: 'Golpe da Raiz')) {
+  void _slamShockwave(Vector2 slam) {
+    if (player.isDefeated || !SlamZone.reaches(slam, player.position)) {
       return;
     }
-    final direction = player.position.x >= from.x ? 1.0 : -1.0;
-    player.stagger(direction: direction);
+    final dx = player.position.x - slam.x;
+    final direction = dx.abs() > 1
+        ? dx.sign
+        : (player.facing == PlayerFacing.west ? 1.0 : -1.0);
+    player.knockback(
+      direction: direction,
+      speedX: rootSlamKnockbackX,
+      speedY: rootSlamKnockbackY,
+      controlLock: rootSlamControlLock,
+    );
+    _hitPlayer(
+      from: slam,
+      damage: rootSlamDamage,
+      reason: 'Onda de choque',
+      stagger: false,
+    );
+  }
+
+  void _hitPlayer({
+    required Vector2 from,
+    int damage = rootStrikeDamage,
+    String reason = 'Golpe da Raiz',
+    bool stagger = true,
+  }) {
+    if (!player.takeCombatDamage(damage, reason: reason)) {
+      return;
+    }
+    if (stagger) {
+      final direction = player.position.x >= from.x ? 1.0 : -1.0;
+      player.stagger(direction: direction);
+    }
     world.add(
       CombatFlash.hit(
         player.position - Vector2(0, rootStrikePlayerBodyHeight / 2),

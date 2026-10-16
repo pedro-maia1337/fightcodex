@@ -7,6 +7,8 @@
 /// same `boss.takeDamage()` path every other damage source uses.
 library;
 
+import 'dart:math' as math;
+
 import 'player_animations.dart';
 
 /// Frames (0-based) where the blade is at full extension and the hitbox is
@@ -29,10 +31,53 @@ const double playerAttackComboWindow = 0.35;
 
 enum SwordSwing { first, second }
 
-class AttackController {
+class SwordTuning {
+  const SwordTuning({
+    this.speed = 1,
+    this.comboWindow = playerAttackComboWindow,
+    this.airAttack = false,
+    this.inputBuffer = 0,
+    this.recoveryCancel = false,
+    this.turnDuringWindup = false,
+    this.groundMoveFactor = 0,
+    this.airMoveFactor = 0,
+    this.airAttackFallDamping = 1,
+    this.airAttackGravityFactor = 1,
+    this.lunge = 0,
+    this.reachFactor = 1,
+    this.heightFactor = 1,
+  });
+
+  final double speed;
+
   final double comboWindow;
 
-  AttackController({this.comboWindow = playerAttackComboWindow});
+  final bool airAttack;
+
+  final double inputBuffer;
+
+  final bool recoveryCancel;
+
+  final bool turnDuringWindup;
+
+  final double groundMoveFactor;
+  final double airMoveFactor;
+
+  final double airAttackFallDamping;
+  final double airAttackGravityFactor;
+
+  final double lunge;
+
+  final double reachFactor;
+  final double heightFactor;
+}
+
+class AttackController {
+  final double comboWindow;
+  final SwordTuning tuning;
+
+  AttackController({double? comboWindow, this.tuning = const SwordTuning()})
+    : comboWindow = comboWindow ?? tuning.comboWindow;
 
   SwordSwing? _swing;
   SwordSwing? get swing => _swing;
@@ -45,6 +90,9 @@ class AttackController {
   bool get comboWindowOpen => _comboRemaining > 0;
 
   bool _comboQueued = false;
+
+  double _bufferRemaining = 0;
+  bool get hasBufferedPress => _bufferRemaining > 0;
 
   /// Bumped every time a swing starts, so the hitbox can remember which
   /// swing already dealt its damage (one hit per swing).
@@ -65,13 +113,23 @@ class AttackController {
           ? playerAttack1ActiveFrames
           : playerAttack2ActiveFrames;
 
+  double stepTimeOf(SwordSwing swing) =>
+      sheetOf(swing).stepTime / tuning.speed;
+
+  double durationOf(SwordSwing swing) =>
+      sheetOf(swing).frameCount * stepTimeOf(swing);
+
+  double windupOf(SwordSwing swing) =>
+      activeFramesOf(swing).first * stepTimeOf(swing);
+
   int get frameIndex {
     final swing = _swing;
     if (swing == null) {
       return -1;
     }
-    final sheet = sheetOf(swing);
-    return (_elapsed / sheet.stepTime).floor().clamp(0, sheet.frameCount - 1);
+    return (_elapsed / stepTimeOf(swing))
+        .floor()
+        .clamp(0, sheetOf(swing).frameCount - 1);
   }
 
   /// True only on the peak frames of the current swing.
@@ -80,10 +138,18 @@ class AttackController {
     return swing != null && activeFramesOf(swing).contains(frameIndex);
   }
 
-  /// Handles one press of the attack key. [grounded] = false is ignored
-  /// (attack_air is reserved). Returns whether the press did anything.
+  bool get inWindup {
+    final swing = _swing;
+    return swing != null && frameIndex < activeFramesOf(swing).first;
+  }
+
+  bool get inRecovery {
+    final swing = _swing;
+    return swing != null && frameIndex > activeFramesOf(swing).last;
+  }
+
   bool press({required bool grounded}) {
-    if (!grounded) {
+    if (!grounded && !tuning.airAttack) {
       return false;
     }
     final swing = _swing;
@@ -91,11 +157,13 @@ class AttackController {
       _start(comboWindowOpen ? SwordSwing.second : SwordSwing.first);
       return true;
     }
-    // Mid-swing: only golpe 1's recovery (past its first live frame) can
-    // queue the follow-up. Golpe 2 is the finisher and ignores presses.
     if (swing == SwordSwing.first &&
         frameIndex >= playerAttack1ActiveFrames.first) {
       _comboQueued = true;
+      return true;
+    }
+    if (tuning.inputBuffer > 0) {
+      _bufferRemaining = tuning.inputBuffer;
       return true;
     }
     return false;
@@ -103,17 +171,23 @@ class AttackController {
 
   void tick(double dt) {
     if (_comboRemaining > 0) {
-      _comboRemaining -= dt;
-      if (_comboRemaining < 0) {
-        _comboRemaining = 0;
-      }
+      _comboRemaining = math.max(0, _comboRemaining - dt);
+    }
+    if (_bufferRemaining > 0) {
+      _bufferRemaining = math.max(0, _bufferRemaining - dt);
     }
     final swing = _swing;
     if (swing == null) {
       return;
     }
     _elapsed += dt;
-    if (_elapsed < sheetOf(swing).duration) {
+    if (swing == SwordSwing.first &&
+        _bufferRemaining > 0 &&
+        frameIndex >= playerAttack1ActiveFrames.first) {
+      _comboQueued = true;
+      _bufferRemaining = 0;
+    }
+    if (_elapsed < durationOf(swing)) {
       return;
     }
 
@@ -125,6 +199,10 @@ class AttackController {
       }
       _comboRemaining = comboWindow;
     } else {
+      if (_bufferRemaining > 0) {
+        _start(SwordSwing.first);
+        return;
+      }
       _comboRemaining = 0;
     }
     onFinished?.call();
@@ -136,6 +214,7 @@ class AttackController {
     _swing = null;
     _comboQueued = false;
     _comboRemaining = 0;
+    _bufferRemaining = 0;
     _elapsed = 0;
   }
 
@@ -144,6 +223,7 @@ class AttackController {
     _elapsed = 0;
     _comboQueued = false;
     _comboRemaining = 0;
+    _bufferRemaining = 0;
     _swingId++;
     onSwingStarted?.call(swing);
   }

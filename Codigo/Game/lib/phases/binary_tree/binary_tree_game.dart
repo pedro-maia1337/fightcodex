@@ -23,6 +23,7 @@ import 'binary_tree_phase.dart';
 import 'boss/binary_tree_boss.dart';
 import 'boss/root_strike_director.dart';
 import 'boss/strike_priorities.dart';
+import 'combat/tree_combat_config.dart';
 import 'config/tree_layout_config.dart';
 import 'fx/arena_dim.dart';
 import 'fx/cinematic_overlay.dart';
@@ -106,6 +107,7 @@ class BinaryTreeGame extends PhaseGame
       onSwing: audio.swing,
       onSwordContact: (target) => fury.onSwordContact(target),
       displayScale: binaryTreePlayerDisplayScale,
+      sword: treeSwordTuning,
     );
     world.add(player);
 
@@ -286,7 +288,10 @@ class BinaryTreeGame extends PhaseGame
     final hud = FuryHud(
       playerHp: () => player.hp,
       actLabel: () => fury.actLabel,
-      actProgress: () => fury.actProgress,
+      bossName: treeBossName,
+      bossHp: () => fury.health.fraction,
+      bossThresholds: () => fury.health.thresholds,
+      bossExposed: () => fury.health.exposedFraction,
       hidden: () => cinematicOverlay.isActive,
     );
     fury = FuryDirector(

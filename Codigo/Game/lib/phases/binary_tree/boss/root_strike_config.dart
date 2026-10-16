@@ -85,6 +85,20 @@ const Color rootStrikeCore = Color(0xFFFFF2FF);
 
 const int rootStrikeDamage = 1;
 
+const int rootSlamDamage = 1;
+const double rootSlamRadiusX = 125;
+const double rootSlamReachUp = 110;
+const double rootSlamReachDown = 30;
+const double rootSlamKnockbackX = 560;
+const double rootSlamKnockbackY = 430;
+const double rootSlamControlLock = 0.6;
+const double rootSlamWaveDuration = 0.45;
+
+const double rootGuardDelay = 0.15;
+const int rootGuardPunchFrame = bossPunchReleaseFrame - 1;
+
+const double rootGuardEdgeMargin = 6;
+
 const double rootFireballHitRadius = 15;
 
 const double rootExplosionHitRadiusX = 100;

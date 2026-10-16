@@ -108,3 +108,7 @@ const double btVolEruptionRumble = 0.8;
 const double btVolEruptionBurstNear = 0.7;
 const double btVolEruptionBurstFar = 0.35;
 const double btVolAnnounce = 0.3;
+const double btVolBossHeavy = 0.55;
+const double btVolSwordDeflect = 0.3;
+const double btVolBossExposed = 0.7;
+const double btVolBossBreak = 0.8;

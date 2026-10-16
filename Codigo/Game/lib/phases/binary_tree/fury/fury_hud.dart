@@ -1,4 +1,4 @@
-// Vida do jogador, ato atual com o progresso e os avisos dos perigos.
+// HUD da Fúria: vida do jogador, vida do boss e avisos.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -13,13 +13,22 @@ class FuryHud extends PositionComponent {
   FuryHud({
     required this.playerHp,
     required this.actLabel,
-    required this.actProgress,
+    required this.bossName,
+    required this.bossHp,
+    required this.bossThresholds,
+    required this.bossExposed,
     required this.hidden,
   }) : super(priority: furyPriorityHud);
 
   final int Function() playerHp;
   final String Function() actLabel;
-  final double Function() actProgress;
+  final String bossName;
+
+  final double Function() bossHp;
+
+  final List<double> Function() bossThresholds;
+
+  final double Function() bossExposed;
   final bool Function() hidden;
 
   Vector2 _screen = Vector2(1280, 720);
@@ -32,6 +41,12 @@ class FuryHud extends PositionComponent {
   int _lastHp = playerMaxHp;
   double _hpShake = 0;
   double _alpha = 1;
+
+  double _bossLag = 1;
+  double _bossLagHold = 0;
+  double _lastBossHp = 1;
+  double _bossShake = 0;
+  double _clock = 0;
 
   void announce(String text) {
     _callout = text;
@@ -87,6 +102,7 @@ class FuryHud extends PositionComponent {
     }
     _lastHp = hp;
     _hpShake = math.max(0, _hpShake - dt);
+    _updateBoss(dt);
     final target = hidden() ? 0.0 : 1.0;
     _alpha += (target - _alpha) * (1 - math.exp(-8 * dt));
   }
@@ -98,8 +114,26 @@ class FuryHud extends PositionComponent {
     }
     final unit = (_screen.y / 720).clamp(0.8, 2.0);
     _renderLife(canvas, unit);
-    _renderAct(canvas, unit);
+    _renderBoss(canvas, unit);
     _renderCallout(canvas, unit);
+  }
+
+  void _updateBoss(double dt) {
+    _clock += dt;
+    final hp = bossHp().clamp(0.0, 1.0);
+    if (hp < _lastBossHp) {
+      _bossShake = 0.25;
+      _bossLagHold = 0.45;
+    } else if (hp > _lastBossHp) {
+      _bossLag = hp;
+    }
+    _lastBossHp = hp;
+    _bossShake = math.max(0, _bossShake - dt);
+    if (_bossLagHold > 0) {
+      _bossLagHold -= dt;
+    } else if (_bossLag > hp) {
+      _bossLag = math.max(hp, _bossLag - dt * 0.6);
+    }
   }
 
   void _renderLife(Canvas canvas, double unit) {
@@ -126,10 +160,11 @@ class FuryHud extends PositionComponent {
     }
   }
 
-  void _renderAct(Canvas canvas, double unit) {
-    final width = 260 * unit;
-    final left = (_screen.x - width) / 2;
-    final top = 24 * unit;
+  void _renderBoss(Canvas canvas, double unit) {
+    final width = 340 * unit;
+    final shake = _bossShake > 0 ? math.sin(_bossShake * 90) * 3 * unit : 0.0;
+    final left = (_screen.x - width) / 2 + shake;
+    final top = 22 * unit;
     _write(
       canvas,
       actLabel(),
@@ -138,19 +173,78 @@ class FuryHud extends PositionComponent {
       10 * unit,
       anchor: Anchor.topCenter,
     );
-    final barTop = top + 16 * unit;
+
+    final barTop = top + 17 * unit;
+    final barHeight = 9 * unit;
+    final hp = bossHp().clamp(0.0, 1.0);
+    final exposed = bossExposed().clamp(0.0, 1.0);
+    final pulse = 0.5 + 0.5 * math.sin(_clock * 9);
+
+    final frame = Rect.fromLTWH(
+      left - 2 * unit,
+      barTop - 2 * unit,
+      width + 4 * unit,
+      barHeight + 4 * unit,
+    );
+    _paint.color = const Color(0xFF07020D).withValues(alpha: 0.8 * _alpha);
+    canvas.drawRect(frame, _paint);
     _paint.color = furyHudDim.withValues(alpha: _alpha);
-    canvas.drawRect(Rect.fromLTWH(left, barTop, width, 4 * unit), _paint);
-    _paint.color = furyEmberViolet.withValues(alpha: _alpha);
+    canvas.drawRect(Rect.fromLTWH(left, barTop, width, barHeight), _paint);
+
+    _paint.color = furyHudText.withValues(alpha: 0.85 * _alpha);
     canvas.drawRect(
-      Rect.fromLTWH(
-        left,
-        barTop,
-        width * actProgress().clamp(0.0, 1.0),
-        4 * unit,
-      ),
+      Rect.fromLTWH(left, barTop, width * _bossLag, barHeight),
       _paint,
     );
+
+    final fill = exposed > 0
+        ? Color.lerp(furyEmberViolet, furyHudLife, pulse)!
+        : furyEmberViolet;
+    _paint.color = fill.withValues(alpha: _alpha);
+    canvas.drawRect(
+      Rect.fromLTWH(left, barTop, width * hp, barHeight),
+      _paint,
+    );
+    _paint.color = const Color(0xFFFFFFFF).withValues(alpha: 0.18 * _alpha);
+    canvas.drawRect(
+      Rect.fromLTWH(left, barTop, width * hp, barHeight * 0.35),
+      _paint,
+    );
+
+    _paint.color = const Color(0xFF07020D).withValues(alpha: _alpha);
+    for (final t in bossThresholds()) {
+      canvas.drawRect(
+        Rect.fromLTWH(left + width * t - unit, barTop, 2 * unit, barHeight),
+        _paint,
+      );
+    }
+
+    final labelTop = barTop + barHeight + 6 * unit;
+    _write(
+      canvas,
+      bossName,
+      Vector2(left, labelTop),
+      furyHudText,
+      7 * unit,
+      alpha: 0.8,
+    );
+    if (exposed > 0) {
+      _write(
+        canvas,
+        'NUCLEO EXPOSTO',
+        Vector2(left + width, labelTop),
+        furyHudLife,
+        7 * unit,
+        alpha: 0.6 + 0.4 * pulse,
+        anchor: Anchor.topRight,
+      );
+      _paint.color = furyHudLife.withValues(alpha: 0.9 * _alpha);
+      canvas.drawRect(
+        Rect.fromLTWH(left, barTop + barHeight + 2 * unit, width * exposed,
+            2 * unit),
+        _paint,
+      );
+    }
   }
 
   void _renderCallout(Canvas canvas, double unit) {
