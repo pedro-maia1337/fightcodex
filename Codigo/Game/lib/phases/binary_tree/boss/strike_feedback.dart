@@ -22,6 +22,7 @@ class StrikeFeedback {
   void begin() {
     overlay
       ..letterbox = true
+      ..mode = CinematicTextMode.banner
       ..title = rootStrikeTitle
       ..caption = '';
     dim.target = 1;

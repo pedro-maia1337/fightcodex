@@ -51,7 +51,7 @@ const double rootStrikeMaxVisibleHeight = 900;
 const String rootStrikeTitle = 'GOLPE DA RAIZ';
 const String rootStrikeCaptionPrefix = 'busca binária: ';
 
-const double cinematicLetterboxFraction = 0.085;
+const double cinematicLetterboxFraction = 0.05;
 const double cinematicLetterboxStiffness = 6;
 
 const double rootStrikeDimAmount = 0.42;

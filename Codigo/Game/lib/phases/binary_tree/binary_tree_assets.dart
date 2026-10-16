@@ -8,6 +8,11 @@ const String binaryTreeLevelConfigPath =
 const String binaryTreeStrikeCartPath =
     'assets/${binaryTreeAssetRoot}ai/arvore_cart.json';
 
+const String binaryTreeFuryFireAssetPath =
+    '${binaryTreeAssetRoot}fury/fire_column.png';
+const String binaryTreeFuryWispAssetPath =
+    '${binaryTreeAssetRoot}fury/ember_wisp.png';
+
 const String binaryTreeSkyFarAssetPath =
     '${binaryTreeAssetRoot}background/sky-far.png';
 const String binaryTreeCastlesMidAssetPath =

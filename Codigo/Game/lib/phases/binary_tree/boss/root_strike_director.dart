@@ -61,7 +61,14 @@ class RootStrikeDirector extends Component {
 
   RootStrikeStage _stage = RootStrikeStage.waiting;
   RootStrikeStage get stage => _stage;
+  bool get isActive => _stage != RootStrikeStage.waiting;
   double _timer = rootStrikeFirstDelay;
+
+  bool hold = false;
+  double cooldown = rootStrikeCooldown;
+  void Function()? onPlayerDefeated;
+
+  StrikeClips get clips => _clips;
 
   StrikeRouteData? _route;
   double _sinceRelease = 0;
@@ -122,7 +129,7 @@ class RootStrikeDirector extends Component {
     switch (_stage) {
       case RootStrikeStage.waiting:
         _timer -= dt;
-        if (_timer <= 0 && !player.isDefeated) {
+        if (_timer <= 0 && !player.isDefeated && !hold) {
           _beginStrike();
         }
       case RootStrikeStage.gaze:
@@ -139,7 +146,7 @@ class RootStrikeDirector extends Component {
         _timer -= dt;
         if (_timer <= 0) {
           _stage = RootStrikeStage.waiting;
-          _timer = rootStrikeCooldown;
+          _timer = cooldown;
         }
     }
 
@@ -263,11 +270,17 @@ class RootStrikeDirector extends Component {
     _feedback.playerHit();
 
     if (player.isDefeated) {
-      _onPlayerDefeated();
+      abort();
+      final defeated = onPlayerDefeated;
+      if (defeated != null) {
+        defeated();
+      } else {
+        player.resetCombat();
+      }
     }
   }
 
-  void _onPlayerDefeated() {
+  void abort() {
     _sprites.fadeAll(rootTelegraphFadeDuration);
     _explosionHitRemaining = 0;
     _scheduler.clear();
@@ -275,7 +288,6 @@ class RootStrikeDirector extends Component {
     _feedback
       ..releaseCamera()
       ..end();
-    player.resetCombat();
     _stage = RootStrikeStage.waiting;
     _timer = rootStrikeFirstDelay;
   }

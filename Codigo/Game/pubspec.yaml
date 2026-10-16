@@ -105,6 +105,7 @@ flutter:
     - assets/phases/binary_tree/boss/
     - assets/phases/binary_tree/effects/
     - assets/phases/binary_tree/ai/
+    - assets/phases/binary_tree/fury/
     - assets/hub/map_data.json
     - assets/hub/assetsPuc/
     - assets/hub/assetsPuc/tiles/Free/Tiles/

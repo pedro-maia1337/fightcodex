@@ -12,7 +12,7 @@ class StrikeCollision {
 
   final Player player;
 
-  Rect get _body => Rect.fromLTWH(
+  Rect get body => Rect.fromLTWH(
     player.position.x - rootStrikePlayerBodyWidth / 2,
     player.position.y - rootStrikePlayerBodyHeight,
     rootStrikePlayerBodyWidth,
@@ -20,14 +20,12 @@ class StrikeCollision {
   );
 
   bool hitByCircle(Vector2 center, double radius) {
-    final body = _body;
     final dx = center.x - center.x.clamp(body.left, body.right);
     final dy = center.y - center.y.clamp(body.top, body.bottom);
     return dx * dx + dy * dy <= radius * radius;
   }
 
   bool hitByExplosion(Vector2 impact) {
-    final body = _body;
     final cx = impact.x;
     final cy = impact.y - rootExplosionHitRadiusY * 0.5;
     final nx =

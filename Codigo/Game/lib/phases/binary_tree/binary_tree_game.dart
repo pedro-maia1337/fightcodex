@@ -26,6 +26,8 @@ import 'config/tree_layout_config.dart';
 import 'fx/arena_dim.dart';
 import 'fx/cinematic_overlay.dart';
 import 'fx/cinematic_time.dart';
+import 'fury/fury_director.dart';
+import 'fury/fury_hud.dart';
 
 class BinaryTreeGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection {
@@ -40,13 +42,16 @@ class BinaryTreeGame extends PhaseGame
   late final Vector2 _spawnPoint;
 
   @override
-  bool get isCompleted => false;
+  bool get isCompleted => fury.isVictory;
 
   late final TreeLayoutConfig layout;
   late final Player player;
   late final BinaryTreeBoss boss;
   late final CameraDirector cameraDirector;
   late final RootStrikeDirector strikeDirector;
+  late final CinematicOverlay cinematicOverlay;
+  late final ArenaDim arenaDim;
+  late final FuryDirector fury;
 
   final CinematicTime cinematicTime = CinematicTime();
 
@@ -89,6 +94,7 @@ class BinaryTreeGame extends PhaseGame
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
       onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+      onSwordContact: (target) => fury.onSwordContact(target),
       displayScale: binaryTreePlayerDisplayScale,
     );
     world.add(player);
@@ -107,6 +113,7 @@ class BinaryTreeGame extends PhaseGame
     await add(cameraDirector);
 
     await _addRootStrike();
+    await _addFury();
 
     await _addDebugMarkers();
 
@@ -234,7 +241,7 @@ class BinaryTreeGame extends PhaseGame
   }
 
   Future<void> _addRootStrike() async {
-    final arenaDim = ArenaDim(
+    arenaDim = ArenaDim(
       bounds: Rect.fromLTWH(
         -layout.canvas.width,
         -layout.canvas.height,
@@ -245,11 +252,11 @@ class BinaryTreeGame extends PhaseGame
     );
     await world.add(arenaDim);
 
-    final overlay = CinematicOverlay(
+    cinematicOverlay = CinematicOverlay(
       camera: camera,
       priority: binaryTreePriorityCinematicOverlay,
     );
-    await camera.viewport.add(overlay);
+    await camera.viewport.add(cinematicOverlay);
 
     strikeDirector = RootStrikeDirector(
       world: world,
@@ -257,11 +264,34 @@ class BinaryTreeGame extends PhaseGame
       player: player,
       layout: layout,
       cameraDirector: cameraDirector,
-      overlay: overlay,
+      overlay: cinematicOverlay,
       dim: arenaDim,
       time: cinematicTime,
     );
     await add(strikeDirector);
+  }
+
+  Future<void> _addFury() async {
+    final hud = FuryHud(
+      playerHp: () => player.hp,
+      actLabel: () => fury.actLabel,
+      actProgress: () => fury.actProgress,
+      hidden: () => cinematicOverlay.isActive,
+    );
+    fury = FuryDirector(
+      world: world,
+      player: player,
+      boss: boss,
+      layout: layout,
+      strike: strikeDirector,
+      cameraDirector: cameraDirector,
+      overlay: cinematicOverlay,
+      dim: arenaDim,
+      time: cinematicTime,
+      hud: hud,
+    );
+    await camera.viewport.add(hud);
+    await add(fury);
   }
 
   @override
@@ -355,6 +385,11 @@ class BinaryTreeGame extends PhaseGame
 
     if (event.logicalKey == LogicalKeyboardKey.keyB) {
       strikeDirector.triggerNow();
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.keyN) {
+      fury.skipAct();
       return KeyEventResult.handled;
     }
 
