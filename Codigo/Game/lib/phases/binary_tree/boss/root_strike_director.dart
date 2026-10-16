@@ -5,19 +5,21 @@ import 'package:flame/components.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/player/player.dart';
+import '../binary_tree_assets.dart';
 import '../config/tree_layout_config.dart';
 import '../fx/arena_dim.dart';
 import '../fx/cinematic_overlay.dart';
 import '../fx/cinematic_time.dart';
 import '../fx/strike_clips.dart';
 import '../fx/strike_route_data.dart';
+import 'ai/cart_tree.dart';
+import 'ai/strike_route_ai.dart';
 import 'binary_tree_boss.dart';
 import 'root_strike_config.dart';
 import 'strike_camera_framing.dart';
 import 'strike_collision.dart';
 import 'strike_feedback.dart';
 import 'strike_priorities.dart';
-import 'strike_route_search.dart';
 import 'strike_scheduler.dart';
 import 'strike_sprites.dart';
 import 'strike_telegraph.dart';
@@ -51,7 +53,11 @@ class RootStrikeDirector extends Component {
   late final StrikeFeedback _feedback;
   late final StrikeCameraFraming _framing;
   late final StrikeCollision _collision;
+  late final StrikeRouteAi _routeAi;
   final StrikeScheduler _scheduler = StrikeScheduler();
+
+  double? _lastPlayerX;
+  double _playerVelocityX = 0;
 
   RootStrikeStage _stage = RootStrikeStage.waiting;
   RootStrikeStage get stage => _stage;
@@ -85,6 +91,10 @@ class RootStrikeDirector extends Component {
       cameraDirector: cameraDirector,
     );
     _collision = StrikeCollision(player);
+    _routeAi = StrikeRouteAi(
+      model: await CartTree.load(binaryTreeStrikeCartPath),
+      layout: layout,
+    );
   }
 
   void triggerNow() {
@@ -99,6 +109,12 @@ class RootStrikeDirector extends Component {
     if (dt <= 0) {
       return;
     }
+
+    final playerX = player.position.x;
+    _playerVelocityX = _lastPlayerX == null
+        ? 0
+        : (playerX - _lastPlayerX!) / dt;
+    _lastPlayerX = playerX;
 
     _telegraph.update(dt);
     _scheduler.update(dt);
@@ -166,7 +182,10 @@ class RootStrikeDirector extends Component {
   }
 
   void _beginStrike() {
-    final leaf = searchLeafIndex(layout.tree.nodes, player.position.x);
+    final leaf = _routeAi.chooseLeaf(
+      _clips.routes,
+      StrikePlayerState.of(player, velocityX: _playerVelocityX),
+    );
     final route = _clips.routes[leaf]!;
     _route = route;
     _sinceRelease = 0;

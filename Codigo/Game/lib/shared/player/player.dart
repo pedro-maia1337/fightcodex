@@ -191,6 +191,9 @@ class Player extends PositionComponent with CollisionCallbacks {
   bool _isOnGround = false;
   bool get isOnGround => _isOnGround;
 
+  int _horizontalInput = 0;
+  int get horizontalInput => _horizontalInput;
+
   /// Jumps left before the player has to touch the ground again.
   int jumpsRemaining = playerMaxJumps;
 
@@ -358,6 +361,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     final horizontalInput = movingLeft == movingRight
         ? 0
         : (movingLeft ? -1 : 1);
+    _horizontalInput = horizontalInput;
 
     if (attackJustPressed) {
       requestAttack();

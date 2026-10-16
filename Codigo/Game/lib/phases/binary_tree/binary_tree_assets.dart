@@ -5,6 +5,9 @@ const String binaryTreeAssetRoot = 'phases/binary_tree/';
 const String binaryTreeLevelConfigPath =
     'assets/${binaryTreeAssetRoot}level/tree_config.json';
 
+const String binaryTreeStrikeCartPath =
+    'assets/${binaryTreeAssetRoot}ai/arvore_cart.json';
+
 const String binaryTreeSkyFarAssetPath =
     '${binaryTreeAssetRoot}background/sky-far.png';
 const String binaryTreeCastlesMidAssetPath =
