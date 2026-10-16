@@ -2,6 +2,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../phases/binary_tree/binary_tree_game.dart';
+import '../settings/settings_overlay.dart';
+import '../settings/settings_widgets.dart';
+import '../shared/settings/game_settings.dart';
+import '../shared/settings/key_labels.dart';
 import '../phases/hash/hash_screen.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
 import 'hub_game.dart';
@@ -57,27 +61,33 @@ class _HubScreenState extends State<HubScreen> {
     if (_phase == 3) return TelaHash(aoSair: _backToHub);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
+      body: GameSettingsHost(
+        key: ObjectKey(_game),
+        game: _game,
         children: [
-          Positioned.fill(
-            child: GameWidget(key: ObjectKey(_game), game: _game),
-          ),
           Positioned(
-            top: 16,
-            right: 16,
+            top: 28,
+            right: 76,
             child: SafeArea(
               child: IgnorePointer(
-                child: Text(
-                  switch (_phase) {
-                    0 => 'E — Lista encadeada',
-                    1 => 'E — Árvore binária',
-                    _ => 'E — Hash',
+                child: ListenableBuilder(
+                  listenable: GameSettings.instance,
+                  builder: (context, _) {
+                    final key = keysLabel(
+                      GameSettings.instance.keysFor(GameAction.interact),
+                    );
+                    return Text(
+                      switch (_phase) {
+                        0 => '$key - LISTA ENCADEADA',
+                        1 => '$key - ÁRVORE BINÁRIA',
+                        _ => '$key - HASH',
+                      },
+                      style: pixelText(
+                        12,
+                        SettingsColors.text,
+                      ).copyWith(backgroundColor: Colors.black87),
+                    );
                   },
-                  style: const TextStyle(
-                    color: Colors.white,
-                    backgroundColor: Colors.black87,
-                    fontSize: 16,
-                  ),
                 ),
               ),
             ),

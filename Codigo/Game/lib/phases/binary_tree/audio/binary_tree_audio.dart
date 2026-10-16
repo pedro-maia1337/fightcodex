@@ -81,7 +81,12 @@ class BinaryTreeAudio {
       _audio.play(btSfxStrikeImpact, volume: btVolStrikeImpact);
 
   void act(int index) {
-    _audio.playChannel(_stinger, btStingerAct, volume: btStingerVolume);
+    _audio.playChannel(
+      _stinger,
+      btStingerAct,
+      volume: btStingerVolume,
+      music: true,
+    );
     _audio.crossfadeMusic(
       btMusicActs[index.clamp(0, btMusicActs.length - 1)],
       volume: btMusicVolume,
@@ -123,14 +128,24 @@ class BinaryTreeAudio {
   void defeat() {
     _audio
       ..stopMusic(fadeOut: 0.4)
-      ..playChannel(_stinger, btStingerDefeat, volume: btStingerVolume);
+      ..playChannel(
+        _stinger,
+        btStingerDefeat,
+        volume: btStingerVolume,
+        music: true,
+      );
     _setAmbience(btAmbienceBase * 0.5);
   }
 
   void victory() {
     _audio
       ..stopMusic(fadeOut: 1.0)
-      ..playChannel(_stinger, btStingerVictory, volume: btStingerVolume)
+      ..playChannel(
+        _stinger,
+        btStingerVictory,
+        volume: btStingerVolume,
+        music: true,
+      )
       ..stopChannel(_ambience, fadeOut: 3.0);
   }
 

@@ -1,20 +1,21 @@
-import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../../settings/settings_overlay.dart';
+import '../../shared/settings/game_settings.dart';
 import 'binary_tree_game.dart';
 
 /// Starts the binary tree phase directly for development.
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await GameSettings.instance.load();
+  final game = BinaryTreeGame();
   runApp(
     MaterialApp(
       title: 'FightCodex - Árvore Binária',
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.black,
-        body: GameWidget<BinaryTreeGame>.controlled(
-          gameFactory: BinaryTreeGame.new,
-        ),
+        body: GameSettingsHost(game: game),
       ),
     ),
   );

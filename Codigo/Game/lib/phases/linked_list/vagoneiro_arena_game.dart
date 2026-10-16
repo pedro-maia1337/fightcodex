@@ -19,6 +19,8 @@ import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/player/player.dart';
+import '../../shared/settings/game_settings.dart';
+import '../../shared/settings/held_keys.dart';
 import 'boss/attack_director.dart';
 import 'boss/boss_combat.dart';
 import 'boss/vagoneiro_boss.dart';
@@ -60,7 +62,8 @@ final Map<LogicalKeyboardKey, int> _debugSlotKeys = {
 /// with gravity/jump landing on wagons via Flame's own collision engine
 /// ([HasCollisionDetection] — no hand-rolled overlap detection).
 class VagoneiroArenaGame extends PhaseGame
-    with KeyboardEvents, HasCollisionDetection {
+    with KeyboardEvents, HasCollisionDetection
+    implements HeldKeysOwner {
   VagoneiroArenaGame({this.onNextPhase});
 
   final void Function()? onNextPhase;
@@ -122,6 +125,9 @@ class VagoneiroArenaGame extends PhaseGame
   /// Test/debug hook: replaces the whole held-key set, for inputs other
   /// than the jump (dash `C`, attack `J`, directions). Same set the real
   /// key handler writes.
+  @override
+  void releaseHeldKeys() => _pressedKeys = {};
+
   void debugSetPressedKeysForTest(Set<LogicalKeyboardKey> keys) {
     _pressedKeys = Set.of(keys);
   }
@@ -601,8 +607,13 @@ class VagoneiroArenaGame extends PhaseGame
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
+    // O Esc sobe para a tela, que abre as configurações.
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    final settings = GameSettings.instance;
     if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.keyE &&
+        settings.matches(GameAction.interact, event.logicalKey) &&
         onNextPhase != null) {
       _pressedKeys = {};
       onNextPhase!();
@@ -614,7 +625,9 @@ class VagoneiroArenaGame extends PhaseGame
     // KeyDownEvent handling below for the debug slot/marker controls.
     _pressedKeys = keysPressed;
 
-    if (event is! KeyDownEvent) {
+    // Módulo 15: ataque, dash e as outras teclas de controle são lidas
+    // pelo player em [_pressedKeys] e nunca disparam atalho de debug.
+    if (event is! KeyDownEvent || settings.isBound(event.logicalKey)) {
       return KeyEventResult.handled;
     }
 
@@ -645,15 +658,6 @@ class VagoneiroArenaGame extends PhaseGame
     // (Módulo 5), not a separate reset code path.
     if (event.logicalKey == LogicalKeyboardKey.keyR) {
       player.onPlayerDeath();
-      return KeyEventResult.handled;
-    }
-
-    // Módulo 15: `J` (attack) and `C` (dash) are no longer handled here.
-    // They are held-key inputs the player polls from [_pressedKeys], like
-    // movement and jump — `J` now starts a real swing whose hitbox, not
-    // the key, decides whether the boss is hit.
-    if (playerAttackKeys.contains(event.logicalKey) ||
-        playerDashKeys.contains(event.logicalKey)) {
       return KeyEventResult.handled;
     }
 

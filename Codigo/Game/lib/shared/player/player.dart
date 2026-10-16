@@ -14,6 +14,7 @@ import '../fx/fx_config.dart';
 import '../fx/game_curves.dart';
 import '../physics/arena_wall.dart';
 import '../physics/player_platform.dart';
+import '../settings/game_settings.dart';
 import 'attack_controller.dart';
 import 'dash_controller.dart';
 import 'player_animations.dart';
@@ -108,17 +109,12 @@ const double playerDoubleJumpVelocityFactor = 1.0;
 const double playerHitboxWidth = 50;
 const double playerHitboxHeight = 10;
 
-/// Input bindings (Módulo 15). The dash has its own button rather than a
-/// direction double-tap: C sits under the left hand next to A/D/W, and a
-/// double-tap would make every quick left-right correction a dash.
-final Set<LogicalKeyboardKey> playerDashKeys = {LogicalKeyboardKey.keyC};
-final Set<LogicalKeyboardKey> playerAttackKeys = {LogicalKeyboardKey.keyJ};
-
 /// Seconds between trail puffs while dashing.
 const double playerDashTrailInterval = 0.03;
 
-/// The player: horizontal movement (arrows/A-D), jump + double jump
-/// (Space/W/ArrowUp), dash (C) and a two-hit sword combo (J).
+/// The player: horizontal movement, jump + double jump, dash and a two-hit
+/// sword combo. Keys come from [GameSettings] (defaults: A-D/arrows,
+/// Space/W/ArrowUp, C and J).
 ///
 /// Structured like a phase platform (e.g. the linked_list `Vagao`): a plain (zero-size) [PositionComponent]
 /// wrapper anchored at the feet, holding *sibling* children — the visual
@@ -352,19 +348,17 @@ class Player extends PositionComponent with CollisionCallbacks {
       return;
     }
 
+    // Teclas vindas das configurações (Módulo 15: o dash tem botão
+    // próprio em vez de toque duplo na direção).
     final keys = getPressedKeys();
-    var movingLeft =
-        keys.contains(LogicalKeyboardKey.arrowLeft) ||
-        keys.contains(LogicalKeyboardKey.keyA);
-    var movingRight =
-        keys.contains(LogicalKeyboardKey.arrowRight) ||
-        keys.contains(LogicalKeyboardKey.keyD);
+    final bindings = GameSettings.instance;
+    var movingLeft = bindings.isPressed(GameAction.moveLeft, keys);
+    var movingRight = bindings.isPressed(GameAction.moveRight, keys);
     var jumpPressed =
-        keys.contains(LogicalKeyboardKey.space) ||
-        keys.contains(LogicalKeyboardKey.arrowUp) ||
-        keys.contains(LogicalKeyboardKey.keyW);
-    var dashPressed = keys.any(playerDashKeys.contains);
-    var attackPressed = keys.any(playerAttackKeys.contains);
+        bindings.isPressed(GameAction.jump, keys) ||
+        bindings.isPressed(GameAction.moveUp, keys);
+    var dashPressed = bindings.isPressed(GameAction.dash, keys);
+    var attackPressed = bindings.isPressed(GameAction.attack, keys);
 
     // Módulo 14: a stagger is a brief loss of control, not a freeze.
     if (isStaggered) {

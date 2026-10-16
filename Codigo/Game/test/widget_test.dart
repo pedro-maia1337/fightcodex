@@ -14,6 +14,7 @@ void main() {
     expect(find.byType(MenuScreen), findsOneWidget);
     expect(find.byKey(const Key('menu-play')), findsOneWidget);
     expect(find.byKey(const Key('menu-how-to-play')), findsOneWidget);
+    expect(find.byKey(const Key('menu-settings')), findsOneWidget);
     expect(find.byKey(const Key('menu-about')), findsOneWidget);
     expect(find.byKey(const Key('menu-exit')), findsOneWidget);
   });

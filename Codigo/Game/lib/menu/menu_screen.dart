@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../hub/hub_screen.dart';
+import '../settings/settings_screen.dart';
+import '../shared/audio/ui_sounds.dart';
+import '../shared/settings/game_settings.dart';
+import '../shared/settings/key_labels.dart';
 import '../sobre/sobre_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
@@ -20,10 +24,12 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   final _aboutFocus = FocusNode(debugLabel: 'menu-about');
+  final _settingsFocus = FocusNode(debugLabel: 'menu-settings');
 
   @override
   void dispose() {
     _aboutFocus.dispose();
+    _settingsFocus.dispose();
     super.dispose();
   }
 
@@ -37,12 +43,20 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   void _showHowToPlay(BuildContext context) {
+    final settings = GameSettings.instance;
+    String keys(GameAction action) => keysLabel(settings.keysFor(action));
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Como jogar'),
-        content: const Text(
-          'Use W, A, S e D ou as setas para se movimentar pelo mapa. '
+        content: Text(
+          'Mover: ${keys(GameAction.moveUp)}, ${keys(GameAction.moveLeft)}, '
+          '${keys(GameAction.moveDown)} e ${keys(GameAction.moveRight)}. '
+          'Pular: ${keys(GameAction.jump)}. '
+          'Dash: ${keys(GameAction.dash)}. '
+          'Ataque: ${keys(GameAction.attack)}. '
+          'Interagir: ${keys(GameAction.interact)}.\n'
+          'Troque as teclas em Configurações (Esc durante o jogo). '
           'No celular, use o controle exibido na tela.',
         ),
         actions: [
@@ -53,6 +67,11 @@ class _MenuScreenState extends State<MenuScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _showSettings(BuildContext context) async {
+    await Navigator.of(context).push(SettingsScreen.route());
+    if (mounted) _settingsFocus.requestFocus();
   }
 
   Future<void> _showAbout(BuildContext context) async {
@@ -108,6 +127,15 @@ class _MenuScreenState extends State<MenuScreen> {
                   onTap: () => _showHowToPlay(context),
                 ),
                 _MenuButton(
+                  key: const Key('menu-settings'),
+                  bounds: MenuLayout.settingsButton,
+                  semanticLabel: 'Configurações',
+                  focusNode: _settingsFocus,
+                  // A tela de configurações toca o próprio som de abrir.
+                  tapSound: null,
+                  onTap: () => _showSettings(context),
+                ),
+                _MenuButton(
                   key: const Key('menu-about'),
                   bounds: MenuLayout.aboutButton,
                   semanticLabel: 'Sobre',
@@ -136,11 +164,13 @@ class _MenuButton extends StatefulWidget {
     required this.semanticLabel,
     required this.onTap,
     this.focusNode,
+    this.tapSound = UiSound.select,
   });
   final Rect bounds;
   final String semanticLabel;
   final VoidCallback onTap;
   final FocusNode? focusNode;
+  final UiSound? tapSound;
   @override
   State<_MenuButton> createState() => _MenuButtonState();
 }
@@ -148,6 +178,22 @@ class _MenuButton extends StatefulWidget {
 class _MenuButtonState extends State<_MenuButton> {
   bool _hovered = false;
   bool _focused = false;
+
+  void _tap() {
+    final sound = widget.tapSound;
+    if (sound != null) UiSounds.instance.play(sound);
+    widget.onTap();
+  }
+
+  void _highlight({bool? hovered, bool? focused}) {
+    final before = _hovered || _focused;
+    setState(() {
+      _hovered = hovered ?? _hovered;
+      _focused = focused ?? _focused;
+    });
+    if (!before && (_hovered || _focused)) UiSounds.instance.play(UiSound.move);
+  }
+
   @override
   Widget build(BuildContext context) {
     final highlighted = _hovered || _focused;
@@ -155,12 +201,8 @@ class _MenuButtonState extends State<_MenuButton> {
         ? const Color(0xFF00E5F5)
         : const Color(0xFFF4F7FA);
     final label = widget.semanticLabel.toUpperCase();
-    final width = switch (label) {
-      'JOGAR' => 140.0,
-      'COMO JOGAR' => 280.0,
-      'SOBRE' => 140.0,
-      _ => 112.0,
-    };
+    // PressStart2P is monospaced: 28 px per character at this size.
+    final width = label.length * 28.0;
     return Positioned.fromRect(
       rect: widget.bounds,
       child: Semantics(
@@ -169,10 +211,10 @@ class _MenuButtonState extends State<_MenuButton> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: widget.onTap,
+            onTap: _tap,
             focusNode: widget.focusNode,
-            onHover: (value) => setState(() => _hovered = value),
-            onFocusChange: (value) => setState(() => _focused = value),
+            onHover: (value) => _highlight(hovered: value),
+            onFocusChange: (value) => _highlight(focused: value),
             mouseCursor: SystemMouseCursors.click,
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             child: ExcludeSemantics(

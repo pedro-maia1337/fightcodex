@@ -16,6 +16,8 @@ import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
+import '../../shared/settings/game_settings.dart';
+import '../../shared/settings/held_keys.dart';
 import 'audio/binary_tree_audio.dart';
 import 'binary_tree_assets.dart';
 import 'binary_tree_fx_config.dart';
@@ -32,7 +34,8 @@ import 'fury/fury_director.dart';
 import 'fury/fury_hud.dart';
 
 class BinaryTreeGame extends PhaseGame
-    with KeyboardEvents, HasCollisionDetection {
+    with KeyboardEvents, HasCollisionDetection
+    implements HeldKeysOwner {
   BinaryTreeGame({this.onNextPhase});
 
   final void Function()? onNextPhase;
@@ -69,6 +72,9 @@ class BinaryTreeGame extends PhaseGame
   void debugSetPressedKeysForTest(Set<LogicalKeyboardKey> keys) {
     _pressedKeys = Set.of(keys);
   }
+
+  @override
+  void releaseHeldKeys() => _pressedKeys = {};
 
   @override
   Future<void> onLoad() async {
@@ -402,14 +408,21 @@ class BinaryTreeGame extends PhaseGame
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE && onNextPhase != null) {
+    // O Esc sobe para a telae abre as configurações.
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    final settings = GameSettings.instance;
+    if (event is KeyDownEvent &&
+        settings.matches(GameAction.interact, event.logicalKey) &&
+        onNextPhase != null) {
       _pressedKeys = {};
       onNextPhase!();
       return KeyEventResult.handled;
     }
     _pressedKeys = keysPressed;
 
-    if (event is! KeyDownEvent) {
+    if (event is! KeyDownEvent || settings.isBound(event.logicalKey)) {
       return KeyEventResult.handled;
     }
 

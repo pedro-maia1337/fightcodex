@@ -9,6 +9,7 @@ import '../../shared/fx/sprite_burst.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
+import '../../shared/settings/game_settings.dart';
 import 'flat_ground.dart';
 import 'hash_scenery.dart';
 import 'fx/camera_director.dart';
@@ -122,7 +123,10 @@ class JogoExploracaoHash extends FlameGame
     Set<LogicalKeyboardKey> teclasPressionadas,
   ) {
     if (evento is KeyDownEvent &&
-        evento.logicalKey == LogicalKeyboardKey.keyE &&
+        GameSettings.instance.matches(
+          GameAction.interact,
+          evento.logicalKey,
+        ) &&
         aoSair != null) {
       _teclas.clear();
       aoSair!();

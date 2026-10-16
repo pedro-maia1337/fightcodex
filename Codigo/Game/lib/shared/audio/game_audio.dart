@@ -8,14 +8,20 @@ import 'package:flame_audio/flame_audio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show MissingPluginException;
 
+import '../settings/game_settings.dart';
+
 bool get _runningUnderFlutterTest =>
     !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
 class GameAudio {
-  GameAudio({required this.prefix, bool? enabled})
-    : _enabled = enabled ?? !_runningUnderFlutterTest;
+  GameAudio({required this.prefix, bool? enabled, GameSettings? settings})
+    : _enabled = enabled ?? !_runningUnderFlutterTest,
+      _settings = settings ?? GameSettings.instance {
+    _settings.addListener(_applyGains);
+  }
 
   final String prefix;
+  final GameSettings _settings;
   bool _enabled;
   bool _disposed = false;
   bool _paused = false;
@@ -67,7 +73,8 @@ class GameAudio {
   }
 
   void play(String file, {double volume = 1, Duration? minGap}) {
-    if (!isEnabled || _paused || volume <= 0) {
+    final gain = volume * _settings.sfxGain;
+    if (!isEnabled || _paused || gain <= 0) {
       return;
     }
     final pool = _pools[file];
@@ -82,7 +89,7 @@ class GameAudio {
       }
       _lastPlay[file] = now;
     }
-    _guard(() => pool.start(volume: volume.clamp(0.0, 1.0)));
+    _guard(() => pool.start(volume: gain.clamp(0.0, 1.0)));
   }
 
   Future<void> playChannel(
@@ -91,11 +98,12 @@ class GameAudio {
     double volume = 1,
     bool loop = false,
     double fadeIn = 0,
+    bool music = false,
   }) async {
     if (!isEnabled) {
       return;
     }
-    final ch = _channels.putIfAbsent(channel, _Channel.new);
+    final ch = _channels.putIfAbsent(channel, _Channel.new)..music = music;
     await _guard(() async {
       final player = await ch.ensurePlayer(_cache);
       await player.stop();
@@ -107,7 +115,7 @@ class GameAudio {
         ..rate = fadeIn > 0 ? volume / fadeIn : 0
         ..stopAtTarget = false;
       await player.setSource(AssetSource(file));
-      await player.setVolume(ch.volume);
+      await player.setVolume(_gained(ch));
       if (!_paused && !_disposed) {
         await player.resume();
       }
@@ -163,6 +171,7 @@ class GameAudio {
       volume: volume,
       loop: true,
       fadeIn: fadeIn,
+      music: true,
     );
   }
 
@@ -200,6 +209,7 @@ class GameAudio {
       return;
     }
     _disposed = true;
+    _settings.removeListener(_applyGains);
     _fadeTicker?.cancel();
     final pools = List.of(_pools.values);
     final channels = List.of(_channels.values);
@@ -213,6 +223,25 @@ class GameAudio {
     }
     for (final ch in channels) {
       _guard(() async => ch.player?.dispose());
+    }
+  }
+
+  /// Volume do canal com o ajuste do jogador (geral x música/efeitos).
+  double _gained(_Channel ch) =>
+      (ch.volume * (ch.music ? _settings.musicGain : _settings.sfxGain))
+          .clamp(0.0, 1.0);
+
+  /// Aplica na hora a mudança feita na tela de configurações.
+  void _applyGains() {
+    if (!isEnabled) {
+      return;
+    }
+    for (final ch in _channels.values) {
+      final player = ch.player;
+      if (player != null && ch.file != null) {
+        final v = _gained(ch);
+        _guard(() => player.setVolume(v));
+      }
     }
   }
 
@@ -243,7 +272,7 @@ class GameAudio {
         ch.volume = ch.volume < ch.target
             ? (ch.volume + step).clamp(0.0, ch.target)
             : (ch.volume - step).clamp(ch.target, 1.0);
-        final v = ch.volume;
+        final v = _gained(ch);
         _guard(() => player.setVolume(v));
       }
       if (ch.volume == ch.target) {
@@ -282,6 +311,7 @@ class GameAudio {
 class _Channel {
   AudioPlayer? player;
   String? file;
+  bool music = false;
   double volume = 0;
   double target = 0;
   double rate = 0;

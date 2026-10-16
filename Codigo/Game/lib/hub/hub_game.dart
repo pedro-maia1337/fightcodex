@@ -9,6 +9,8 @@ import 'package:flutter/material.dart' show EdgeInsets, Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+import '../shared/settings/game_settings.dart';
+import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'map_data.dart';
 import 'playable_fog.dart';
@@ -31,7 +33,7 @@ const int kMapMaxTileX = 277;
 const int kMapMinTileY = -99;
 const int kMapMaxTileY = 142;
 
-class HubGame extends FlameGame with KeyboardEvents {
+class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
   HubGame({this.onNextPhase});
 
   final void Function()? onNextPhase;
@@ -88,8 +90,17 @@ class HubGame extends FlameGame with KeyboardEvents {
   }
 
   @override
+  void releaseHeldKeys() => keysPressed.clear();
+
+  @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE && onNextPhase != null) {
+    // O Esc sobe para a tela, que abre as configurações.
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent &&
+        GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
+        onNextPhase != null) {
       this.keysPressed.clear();
       onNextPhase!();
       return KeyEventResult.handled;
@@ -174,10 +185,11 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     }
 
     final keys = game.keysPressed;
-    if (keys.contains(LogicalKeyboardKey.arrowLeft) || keys.contains(LogicalKeyboardKey.keyA)) dir.x -= 1;
-    if (keys.contains(LogicalKeyboardKey.arrowRight) || keys.contains(LogicalKeyboardKey.keyD)) dir.x += 1;
-    if (keys.contains(LogicalKeyboardKey.arrowUp) || keys.contains(LogicalKeyboardKey.keyW)) dir.y -= 1;
-    if (keys.contains(LogicalKeyboardKey.arrowDown) || keys.contains(LogicalKeyboardKey.keyS)) dir.y += 1;
+    final bindings = GameSettings.instance;
+    if (bindings.isPressed(GameAction.moveLeft, keys)) dir.x -= 1;
+    if (bindings.isPressed(GameAction.moveRight, keys)) dir.x += 1;
+    if (bindings.isPressed(GameAction.moveUp, keys)) dir.y -= 1;
+    if (bindings.isPressed(GameAction.moveDown, keys)) dir.y += 1;
 
     if (dir.length2 > 1) dir.normalize();
 
