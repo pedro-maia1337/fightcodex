@@ -4,11 +4,15 @@ import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:flutter/widgets.dart' show KeyEventResult, Rect;
 
 import '../../shared/debug/debug_marker.dart';
 import '../../shared/debug/height_ruler.dart';
 import '../../shared/fx/camera_director.dart';
+import '../../shared/fx/cinematic/arena_dim.dart';
+import '../../shared/fx/cinematic/cinematic_overlay.dart';
+import '../../shared/fx/cinematic/cinematic_time.dart';
+import '../../shared/hud/boss_hud.dart';
 import '../../shared/fx/contact_shadow.dart';
 import '../../shared/fx/fx_config.dart';
 import '../../shared/fx/glow_light.dart';
@@ -21,18 +25,27 @@ import '../../shared/physics/arena_wall.dart';
 import '../../shared/player/player.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
+import 'audio/linked_list_audio.dart';
 import 'boss/attack_director.dart';
 import 'boss/boss_combat.dart';
 import 'boss/vagoneiro_boss.dart';
 import 'config/arena_config.dart';
 import 'fx/ambient_light.dart';
+import 'fx/arena_cinematics.dart';
 import 'fx/boss_dock.dart';
+import 'fx/lava_floor.dart';
+import 'fx/overhead_rail.dart';
+import 'fx/boss_overheat_fx.dart';
 import 'fx/boss_rim_light.dart';
+import 'fx/linked_list_effects.dart';
 import 'fx/linked_list_fx_config.dart';
+import 'fx/list_plaques.dart';
 import 'fx/linked_list_particles.dart';
 import 'fx/wagon_fx_observer.dart';
 import 'linked_list_phase.dart';
+import 'player_tuning.dart';
 import 'track/linear_track.dart';
+import 'track/slot.dart';
 import 'wagon/chain_anchor.dart';
 import 'wagon/chain_segment.dart';
 import 'wagon/vagao.dart';
@@ -50,6 +63,33 @@ final Map<LogicalKeyboardKey, int> _debugSlotKeys = {
   LogicalKeyboardKey.digit6: 6,
   LogicalKeyboardKey.digit7: 7,
 };
+
+/// Width of the reference screen the camera frames (Módulo 16): the
+/// original single-screen canvas width. Height is the canvas height, which
+/// did not change.
+const double arenaViewWidth = 1672;
+
+/// Módulo 16: how close to the top of the view the player may get before
+/// the (otherwise bottom-pinned) camera rises to keep him in frame.
+const double cameraKeepPlayerBelowTop = 190;
+
+/// Render order of the Módulo 16 layers.
+const int linkedListPriorityDim = 1;
+const int linkedListPriorityHud = 6;
+const int linkedListPriorityCinematic = 12;
+
+/// The fight HUD in the phase's lava/brass palette.
+const BossHudPalette linkedListHudPalette = BossHudPalette(
+  text: Color(0xFFFFF0DC),
+  life: Color(0xFFFFB347),
+  dim: Color(0xFF3A2A30),
+  bossFill: Color(0xFFFF6A28),
+  danger: Color(0xFFFF4A3D),
+);
+
+/// How far above the chosen wagon a respawned player appears; gravity
+/// drops them onto it, the same way the very first spawn works.
+const double respawnDropHeight = 150;
 
 /// Initial arena for the boss "O Vagoneiro".
 ///
@@ -96,12 +136,28 @@ class VagoneiroArenaGame extends PhaseGame
   late final CombatHud combatHud;
   late final AttackDirector attackDirector;
 
+  /// Módulo 16 — the cinematic toolkit shared with binary_tree: the game
+  /// clock (hit-stop / slow motion), the screen overlay (letterbox, cards,
+  /// banners, flash), the arena dim, and the director that plays them.
+  final CinematicTime cinematicTime = CinematicTime();
+  late final CinematicOverlay cinematicOverlay;
+  late final ArenaDim arenaDim;
+  late final ArenaCinematics cinematics;
+
+  /// Módulo 16: the dock, kept so the exposed window can heat it up.
+  late final BossDock bossDock;
+
+  /// Trilha, ambiente e efeitos sonoros da fase.
+  final LinkedListAudio audio = LinkedListAudio();
+
   /// Every decorative chain segment in the arena, kept so phase 2 can turn
   /// them all gold in one call (Módulo 14, section 4.2 ④). The list is
   /// write-once at load and read-only afterwards.
   final List<ChainSegment> _chainSegments = [];
 
-  bool _debugMarkersVisible = true;
+  /// Off by default: the markers are a calibration aid, not part of the
+  /// scene. `M` toggles them.
+  bool _debugMarkersVisible = false;
   final List<DebugMarker> _debugMarkers = [];
 
   bool _heightRulersVisible = false;
@@ -136,13 +192,18 @@ class VagoneiroArenaGame extends PhaseGame
   Future<void> onLoad() async {
     images.prefix = 'assets/';
     arenaConfig = await ArenaConfig.load();
+    await audio.load();
 
-    // Módulo 12, item 5 ("leve zoom"): frame `canvas / cameraZoomFactor`
-    // instead of the whole canvas. Kept as `visibleGameSize` rather than a
-    // raw `zoom` value so Flame keeps recomputing the right zoom on every
-    // window resize, exactly as it did before.
+    // Módulo 12, item 5 ("leve zoom"): frame `view / cameraZoomFactor`.
+    // Kept as `visibleGameSize` rather than a raw `zoom` value so Flame
+    // keeps recomputing the right zoom on every window resize.
+    //
+    // Módulo 16: the view is a fixed reference screen, no longer the
+    // canvas — with the arena 2960px wide, `canvas / zoom` would have
+    // framed 2277px at once and shrunk everything back down. The camera
+    // now pans across the arena instead.
     camera.viewfinder.visibleGameSize = Vector2(
-      arenaConfig.canvas.width / cameraZoomFactor,
+      arenaViewWidth / cameraZoomFactor,
       arenaConfig.canvas.height / cameraZoomFactor,
     );
     camera.viewfinder.position =
@@ -156,12 +217,18 @@ class VagoneiroArenaGame extends PhaseGame
     // Viewport-space, like the debug legend and the vignette.
     combatHud = CombatHud(
       bossHp: () => boss.hp,
-      bossExposed: () => boss.isExposed,
+      bossExposedFraction: () => boss.exposedFraction,
       playerHp: () => player.hp,
       bossName: 'O VAGONEIRO',
       bossMaxHp: bossMaxHp,
       phaseThresholds: const [bossPhase1LowerBound, bossPhase2LowerBound],
       phaseLabel: () => boss.phase.label,
+      palette: linkedListHudPalette,
+      exposedLabel: 'CALDEIRA EXPOSTA',
+      // Out of the way whenever the letterbox is up (cards and banners),
+      // exactly like binary_tree's HUD.
+      hidden: () => cinematicOverlay.isActive,
+      priority: linkedListPriorityHud,
     );
     await camera.viewport.add(combatHud);
 
@@ -169,7 +236,7 @@ class VagoneiroArenaGame extends PhaseGame
     track.debugLogTraversal();
 
     boss = VagoneiroBoss(
-      position: Vector2(arenaConfig.boss.x, arenaConfig.boss.y),
+      position: _bossPosition(),
       facing: arenaConfig.boss.facing,
       track: track,
       container: world,
@@ -177,7 +244,11 @@ class VagoneiroArenaGame extends PhaseGame
       // the HUD, so `occupySlot(3)` / `slot[7].next = null` are things the
       // player reads while they happen.
       onOperation: (operation) => combatHud.showOperation(operation),
-      onPhaseChanged: (phase) => attackDirector.onPhaseChanged(phase),
+      onPhaseChanged: (phase) {
+        audio.phase(phase);
+        attackDirector.onPhaseChanged(phase);
+        cinematics.phaseChange(phase, bossFocus: _bossFocus());
+      },
       onDefeated: _onBossDefeated,
     );
     world.add(boss);
@@ -191,6 +262,7 @@ class VagoneiroArenaGame extends PhaseGame
     await _addLanternGlows();
 
     await _addChainSegments();
+    await _addRailAndLava();
 
     // DEBUG-ONLY: occupies every slot at once so multi-slot jump sequences
     // can be tested before Módulo 5 implements real progressive spawn/fall
@@ -200,21 +272,30 @@ class VagoneiroArenaGame extends PhaseGame
 
     await _addDebugMarkers();
 
-    // Fixed test position for this etapa: above slot 0's wagon, so gravity
-    // pulls the player down onto it immediately, near the track's y-range
-    // (a meaningful spot to test landing/jumping now that gravity exists).
-    final respawnPosition = Vector2(arenaConfig.slots[0].x, 400);
+    // Módulo 16: the player starts at the **tail** of the list (the last
+    // wagon) and has to travel the `next`s up to the head, where the boss
+    // is — the fight opens with the structure's own rule. Dropped from
+    // above so gravity lands him on the wagon.
+    final tail = arenaConfig.slots.last;
+    final respawnPosition = Vector2(tail.x, tail.y - respawnDropHeight);
     _spawnPoint = respawnPosition.clone();
     player = Player(
       position: respawnPosition.clone(),
       getPressedKeys: () => _pressedKeys,
       deathZoneY: arenaConfig.deathZone.y,
       respawnPosition: respawnPosition,
+      respawnPointProvider: _safeRespawnPoint,
       platformIndexOf: _slotIndexOf,
       // Módulo 12, item 4: dust on landing, at the foot contact point the
       // player itself reports (the anchor recalculated in Módulo 11) —
       // this game class never re-derives that point.
-      onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+      onLanded: (footPosition, impactSpeed) {
+        _spawnLandingDust(footPosition);
+        audio.land(impactSpeed);
+      },
+      onJumped: (air) => audio.jump(air: air),
+      onDashStarted: audio.dash,
+      onSwing: audio.swing,
       // Módulo 14/15, RemoverNo — the removal is not cosmetic. Two
       // separate moments, both charged as combat damage and both protected
       // from double-charging by the player's own invulnerability window:
@@ -226,7 +307,10 @@ class VagoneiroArenaGame extends PhaseGame
         combatHud.showCaption('Nó removido: suporte perdido.');
         player.takeCombatDamage(removerNoDamage, reason: 'RemoverNo');
       },
-      onDeath: () => player.takeCombatDamage(quedaDamage, reason: 'queda'),
+      onDeath: () {
+        _spawnLavaSplash(player.position.x);
+        player.takeCombatDamage(quedaDamage, reason: 'queda');
+      },
       // Deliberately the ticker and not the caption: the caption is where
       // the *lesson* goes ("Nó removido.", "Fim da linha."), and a generic
       // damage notice firing a frame later would overwrite it every time.
@@ -237,6 +321,10 @@ class VagoneiroArenaGame extends PhaseGame
       // source that actually lands (chain, phantom wagon, head-push,
       // fall), so no source can reach 0 HP without the fight noticing.
       onDamaged: (reason, hp) {
+        audio.playerHurt();
+        boss.taunt();
+        cinematics.playerHurt();
+        cameraDirector.shake(amplitude: 6, duration: 0.25);
         combatHud
             .showOperation('-1 HP ($reason) — maquinista $hp/$playerMaxHp');
         _checkPlayerDefeat();
@@ -245,6 +333,10 @@ class VagoneiroArenaGame extends PhaseGame
       // Only the boss is a valid target, and the hit is resolved by the
       // same `resolvePlayerAttack` -> `boss.takeDamage()` path as before —
       // no second damage route exists.
+      // Módulo 16: same body-relative speed, jump and sword feel as
+      // binary_tree (see player_tuning.dart for the why and the numbers).
+      movement: linkedListMovement,
+      sword: linkedListSword,
       onSwordContact: (target) {
         if (target is VagoneiroBoss) {
           attackDirector.resolvePlayerAttack();
@@ -265,8 +357,13 @@ class VagoneiroArenaGame extends PhaseGame
       target: player,
       worldWidth: arenaConfig.canvas.width,
       worldHeight: arenaConfig.canvas.height,
+      // Módulo 16: the camera stays pinned low (track + lava in frame) but
+      // rises when a bigger jump would take the player off the top.
+      keepTargetBelowTop: cameraKeepPlayerBelowTop,
     );
     await add(cameraDirector);
+
+    await _addCinematics();
 
     // Módulo 12, item 4: watches wagon states from the outside and plays
     // the tremor/falling juice. Adds nothing to, and reads nothing private
@@ -275,7 +372,9 @@ class VagoneiroArenaGame extends PhaseGame
       WagonFxObserver(
         track: track,
         effectsParent: world,
-        onWagonEnteredFalling: () => cameraDirector.shake(),
+        onWagonEnteredFalling: _onWagonFalling,
+        onWagonEnteredTremor: (_) => audio.wagonTremor(),
+        onWagonSpawned: (_) => audio.wagonSpawn(),
       ),
     );
 
@@ -309,14 +408,187 @@ class VagoneiroArenaGame extends PhaseGame
       // uses, so the push's dust and a jump's dust are one effect with one
       // owner rather than two that drift apart.
       spawnDust: _spawnLandingDust,
+      audio: audio,
+      cinematics: cinematics,
     );
     await add(attackDirector);
+
+    // HEAD/NULL acompanhando a lista e o vapor da caldeira na janela
+    // `exposed` — os dois só leem o estado da luta.
+    await world.add(ListPlaques(track: track));
+    await add(
+      BossOverheatFx(
+        boss: boss,
+        effectsParent: world,
+        onOverheat: audio.bossExposed,
+        dock: bossDock,
+      ),
+    );
 
     // Módulo 12, item 1: subtle edge darkening, pinned to the screen
     // (viewport, not world).
     camera.viewport.add(Vignette(camera: camera));
 
     _logLoadedArenaConfig();
+
+    audio.start();
+    cinematics.intro(
+      tailFocus: Vector2(tail.x + 120, tail.y - 200),
+      bossFocus: _bossFocus(),
+      onBossReveal: () {
+        boss.taunt();
+        audio.whistle();
+      },
+    );
+  }
+
+  /// Módulo 16: hit-stop and slow motion scale the whole game clock, the
+  /// same way binary_tree does it.
+  @override
+  void update(double dt) {
+    super.update(cinematicTime.scale(dt));
+  }
+
+  Future<void> _addCinematics() async {
+    arenaDim = ArenaDim(
+      bounds: Rect.fromLTWH(
+        -arenaConfig.canvas.width,
+        -arenaConfig.canvas.height,
+        arenaConfig.canvas.width * 3,
+        arenaConfig.canvas.height * 3,
+      ),
+      // Over the scenery and the wagons, under the player, boss and fx:
+      // the arena darkens around the two of them.
+      priority: linkedListPriorityDim,
+    );
+    await world.add(arenaDim);
+
+    cinematicOverlay = CinematicOverlay(
+      camera: camera,
+      priority: linkedListPriorityCinematic,
+      accent: cinematicAccent,
+      accentHot: cinematicAccentHot,
+      captionColor: cinematicCaption,
+    );
+    await camera.viewport.add(cinematicOverlay);
+
+    cinematics = ArenaCinematics(
+      overlay: cinematicOverlay,
+      dim: arenaDim,
+      time: cinematicTime,
+      camera: cameraDirector,
+    );
+    await add(cinematics);
+  }
+
+  /// A point framing the boss on his deck, a little towards the track.
+  Vector2 _bossFocus() =>
+      Vector2(boss.position.x - 160, boss.visibleFootY - 150);
+
+  @override
+  void pauseEngine() {
+    super.pauseEngine();
+    audio.pause();
+  }
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    audio.resume();
+  }
+
+  @override
+  void onRemove() {
+    audio.dispose();
+    super.onRemove();
+  }
+
+  /// The boss's world position. Módulo 16 configs give the boss's
+  /// **visible foot** (the dock's deck line); the component itself is
+  /// anchored at its frame's bottom edge, which sits
+  /// [bossFrameBottomPadNative] native px lower.
+  Vector2 _bossPosition() {
+    final config = arenaConfig.boss;
+    final footToFrameBottom = config.anchor == 'visible_foot'
+        ? bossFrameBottomPadNative * bossDisplayScale
+        : 0.0;
+    return Vector2(config.x, config.y + footToFrameBottom);
+  }
+
+  /// Módulo 16: the beam the wagons hang from, and the lava under the
+  /// arena. Both optional in the config.
+  Future<void> _addRailAndLava() async {
+    final rail = arenaConfig.overheadRail;
+    if (rail != null) {
+      await world.add(
+        OverheadRail(
+          track: track,
+          fromX: rail.fromX,
+          toX: rail.toX,
+          bottomY: rail.bottomY,
+        ),
+      );
+    }
+    final lavaBottom = arenaConfig.lavaBottomY;
+    if (lavaBottom != null) {
+      await world.add(
+        LavaFloor(
+          fromX: -200,
+          toX: arenaConfig.canvas.width + 200,
+          bottomY: lavaBottom,
+        ),
+      );
+    }
+  }
+
+  /// Respawn above the solid wagon nearest to where the player fell, so a
+  /// fall never drops them into the same hole again.
+  Vector2? _safeRespawnPoint() {
+    final x = player.position.x;
+    Slot? best;
+    for (final slot in track.slots) {
+      final vagao = slot.vagao;
+      if (vagao == null || !vagao.isSolid || vagao.state == VagaoState.tremor) {
+        continue;
+      }
+      if (best == null || (slot.x - x).abs() < (best.x - x).abs()) {
+        best = slot;
+      }
+    }
+    if (best == null) {
+      return null;
+    }
+    return Vector2(best.x, best.y - respawnDropHeight);
+  }
+
+  /// Vagão entrou em `falling`: tremor de tela (Módulo 12), o elo que
+  /// prende o vagão estilhaçando e o estalo + queda no áudio.
+  void _onWagonFalling(Vagao vagao) {
+    cameraDirector.shake();
+    audio.wagonFalls();
+    _addEffect(
+      chainShatterBurst(
+        Vector2(
+          vagao.position.x,
+          vagao.position.y - arenaConfig.chainConnections.attachHeightAboveGround,
+        ),
+      ),
+    );
+  }
+
+  /// O player caiu na lava: respingo na borda de baixo da tela (a linha de
+  /// morte fica abaixo do que a câmera mostra), som e um tremor curto.
+  void _spawnLavaSplash(double x) {
+    final visibleBottom = camera.visibleWorldRect.bottom;
+    final surfaceY = math.min(arenaConfig.deathZone.y, visibleBottom - 2);
+    _addEffect(lavaSplashBurst(Vector2(x, surfaceY)));
+    audio.lavaSplash();
+    cameraDirector.shake(amplitude: 5, duration: 0.3);
+  }
+
+  Future<void> _addEffect(Future<Component> effect) async {
+    final component = await effect;
+    await world.add(component);
   }
 
   Future<void> _addArenaWalls() async {
@@ -378,12 +650,19 @@ class VagoneiroArenaGame extends PhaseGame
   /// `fx/fx_config.dart`) rather than sharing priority 0 the way the old
   /// single background sprite did.
   Future<void> _addChainSegments() async {
-    for (final connection in arenaConfig.chainConnections.connections) {
+    final connections = arenaConfig.chainConnections.connections;
+    final endChains = arenaConfig.chainConnections.endAnchors
+        .where((a) => a.chainToSlot != null && a.toAnchor != null)
+        .length;
+    final segmentCount = connections.length + endChains;
+    for (final (listIndex, connection) in connections.indexed) {
       final segment = ChainSegment(
         fromAnchor: Vector2(connection.fromAnchor.x, connection.fromAnchor.y),
         toAnchor: Vector2(connection.toAnchor.x, connection.toAnchor.y),
         segmentDistance: connection.distance,
         farSlot: track.slotAt(connection.to),
+        listIndex: listIndex,
+        segmentCount: segmentCount,
       );
       _chainSegments.add(segment);
       await world.add(segment);
@@ -404,8 +683,8 @@ class VagoneiroArenaGame extends PhaseGame
   /// gap between the boss's boots, his shadow and the plating by
   /// construction.
   Future<void> _addBossDock() async {
-    final dock = await BossDock.under(boss);
-    await world.add(dock);
+    bossDock = await BossDock.under(boss);
+    await world.add(bossDock);
 
     final shadow = ContactShadow(
       width: bossContactShadowWidth,
@@ -419,7 +698,10 @@ class VagoneiroArenaGame extends PhaseGame
 
   void _onBossDefeated() {
     attackDirector.finish();
-    combatHud.showCaption('VAGONEIRO DERROTADO', duration: 4);
+    audio.victory();
+    // Módulo 16: slow motion, title card and the camera held on the boss
+    // while the defeat sheet plays out.
+    cinematics.bossDefeated(bossFocus: _bossFocus());
     combatHud.showOperation('lista estabilizada');
     cameraDirector.shake(amplitude: 12, duration: 0.8);
   }
@@ -432,9 +714,13 @@ class VagoneiroArenaGame extends PhaseGame
     if (!player.isDefeated) {
       return;
     }
-    combatHud.showCaption('MAQUINISTA CAIU — reiniciando', duration: 2.5);
-    boss.resetCombat();
+    audio.defeat();
+    cinematics.playerDefeated();
+    // The attack in flight is cancelled first, so it cannot land on the
+    // restored track; then every hole the last fight left is refilled.
     attackDirector.restart();
+    boss.resetCombat();
+    boss.restoreFullTrack();
     player.resetCombat();
   }
 
@@ -481,6 +767,8 @@ class VagoneiroArenaGame extends PhaseGame
         // chain breaks along with the one on its other side when the
         // end wagon falls.
         farSlot: track.slotAt(slotIndex),
+        listIndex: arenaConfig.chainConnections.connections.length,
+        segmentCount: arenaConfig.chainConnections.connections.length + 1,
       );
       // Registered like every other segment, so the phase-2 gold repaint
       // does not leave the track's end chain the one iron link in a gold
@@ -499,21 +787,26 @@ class VagoneiroArenaGame extends PhaseGame
   /// touches its two anchor points instead of floating or overshooting.
   /// Toggle with the `M` key.
   Future<void> _addDebugMarkers() async {
+    void addMarker(DebugMarker marker) {
+      _debugMarkers.add(marker);
+      if (_debugMarkersVisible) {
+        world.add(marker);
+      }
+    }
+
     for (final slot in track.slots) {
       final marker = DebugMarker(
         position: Vector2(slot.x, slot.y),
         color: const Color(0xFF00E5FF),
       );
-      _debugMarkers.add(marker);
-      await world.add(marker);
+      addMarker(marker);
     }
 
     final bossMarker = DebugMarker(
       position: Vector2(arenaConfig.boss.x, arenaConfig.boss.y),
       color: const Color(0xFFFFEB3B),
     );
-    _debugMarkers.add(bossMarker);
-    await world.add(bossMarker);
+    addMarker(bossMarker);
 
     final seenAnchors = <String>{};
     for (final connection in arenaConfig.chainConnections.connections) {
@@ -530,8 +823,7 @@ class VagoneiroArenaGame extends PhaseGame
           color: const Color(0xFFFF00FF),
           radius: 4,
         );
-        _debugMarkers.add(marker);
-        await world.add(marker);
+        addMarker(marker);
       }
     }
   }
@@ -612,6 +904,12 @@ class VagoneiroArenaGame extends PhaseGame
       return KeyEventResult.ignored;
     }
     final settings = GameSettings.instance;
+    // Módulo 16: any gameplay key skips the opening sequence.
+    if (event is KeyDownEvent &&
+        cinematics.introPlaying &&
+        settings.isBound(event.logicalKey)) {
+      cinematics.skipIntro();
+    }
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
         onNextPhase != null) {

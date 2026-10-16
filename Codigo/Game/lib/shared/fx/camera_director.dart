@@ -34,6 +34,11 @@ class CameraDirector extends Component {
   final bool followVertical;
   final double verticalLookahead;
 
+  /// Optional, for a bottom-pinned camera (`followVertical == false`): the
+  /// camera rises just enough to keep the target at least this many px
+  /// below the top of the view. Null = never rise (the old behaviour).
+  final double? keepTargetBelowTop;
+
   final math.Random _random = math.Random();
 
   /// Eased, un-shaken camera position. Kept separate from
@@ -62,6 +67,7 @@ class CameraDirector extends Component {
     required this.worldHeight,
     this.followVertical = false,
     this.verticalLookahead = 0,
+    this.keepTargetBelowTop,
   });
 
   /// Fires a decaying positional shake. Repeated triggers take the stronger
@@ -197,6 +203,13 @@ class CameraDirector extends Component {
     var verticalTarget = followVertical
         ? target.position.y - verticalLookahead
         : worldHeight - halfHeight;
+    final keep = keepTargetBelowTop;
+    if (!followVertical && keep != null) {
+      final wantedTop = target.position.y - keep;
+      if (wantedTop < verticalTarget - halfHeight) {
+        verticalTarget = wantedTop + halfHeight;
+      }
+    }
 
     final focus = _focusPoint;
     if (focus != null && _focusWeight > 0) {

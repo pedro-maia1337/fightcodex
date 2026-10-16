@@ -27,3 +27,8 @@ const double playerKnockbackStopSpeed = 20;
 /// Damage of one sword swing on a boss (Módulo 15). Same 1 as every other
 /// damage source until a balancing decision says otherwise.
 const int playerAttackDamage = 1;
+
+/// [Player.launchTo]: how far above the higher end the shove arc peaks,
+/// and how long control stays locked after touching down.
+const double playerLaunchRise = 70;
+const double playerLaunchRecovery = 0.12;

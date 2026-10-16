@@ -98,6 +98,8 @@ flutter:
     - assets/phases/linked_list/wagons/spritesheets/
     - assets/phases/linked_list/wagons/decorative/
     - assets/phases/linked_list/level/
+    - assets/phases/linked_list/audio/music/
+    - assets/phases/linked_list/audio/sfx/
     - assets/phases/binary_tree/background/
     - assets/phases/binary_tree/foreground/
     - assets/phases/binary_tree/ground/

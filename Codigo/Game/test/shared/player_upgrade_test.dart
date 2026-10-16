@@ -310,7 +310,12 @@ void main() {
         expect(player.position.y, start.y, reason: 'no vertical motion');
       }
       expect(player.jumpsRemaining, jumpsBefore);
-      expect(player.position.x - start.x, closeTo(playerDashDistance, 1e-3));
+      // The phase's MovementTuning scales the dash (linked_list: x1.8,
+      // Módulo 16); the controller travels exactly that distance.
+      expect(
+        player.position.x - start.x,
+        closeTo(player.movement.dashDistance, 1e-2),
+      );
       expect(
         game.world.children
             .whereType<PlayerFxSprite>()
@@ -397,7 +402,7 @@ void main() {
       expect(playerFallGravityMultiplier, greaterThan(1));
     });
 
-    test('in-game apex of a single jump is ~145px', () async {
+    test('in-game apex of a single jump matches the phase tuning', () async {
       final game = await bootGrounded();
       final startY = game.player.position.y;
       var minY = startY;
@@ -407,7 +412,13 @@ void main() {
         if (game.player.position.y < minY) minY = game.player.position.y;
         if (i == 0) game.debugHoldJumpForTest(false);
       }
-      expect(startY - minY, closeTo(145, 2));
+      // Base apex 145px, scaled by the phase's jump factor (linked_list:
+      // x1.6 -> 232px, Módulo 16).
+      expect(startY - minY, closeTo(game.player.movement.jumpApex, 3));
+      expect(
+        game.player.movement.jumpApex,
+        closeTo(145 * game.player.movement.jumpFactor, 0.5),
+      );
     });
 
     test('jumpRise -> jumpFall -> doubleJump -> jumpFall -> idle, with burst',
@@ -443,7 +454,8 @@ void main() {
       expect(burst, hasLength(1));
       // Anchored on the feet at the moment of activation (two frames ago).
       expect((burst.single.position.x - player.position.x).abs(), lessThan(1));
-      expect((burst.single.position.y - player.position.y).abs(), lessThan(25));
+      // Two frames of a (faster, Módulo 16) double jump: a few px more.
+      expect((burst.single.position.y - player.position.y).abs(), lessThan(40));
 
       for (var i = 0; i < 300 && !player.isOnGround; i++) {
         await pump(game, 1);
@@ -652,9 +664,14 @@ void main() {
   });
 
   group('Frente 4 — sword vs boss', () {
-    /// Stands the player on slot 0 facing the boss.
+    /// Stands the player on slot 0 facing the boss. (Módulo 16: the fight
+    /// starts at the tail, so the test carries him to the head first.)
     Future<VagoneiroArenaGame> bootFacingBoss() async {
       final game = await bootGrounded();
+      final head = game.track.slotAt(0);
+      game.player.position.setValues(head.x, head.y - 150);
+      await pump(game, 60);
+      expect(game.player.isOnGround, isTrue);
       expect(game.player.facing, PlayerFacing.east);
       expect(game.boss.position.x - game.player.position.x,
           lessThan(playerAttackReach));
@@ -775,12 +792,16 @@ void main() {
       expect(game.attackDirector.lastOutcome, isNull);
     });
 
-    test('no attack in the air', () async {
+    test('air attacks follow the phase sword tuning', () async {
+      // Módulo 16: linked_list uses the binary_tree sword feel, air attack
+      // included; the default tuning still forbids it (see the
+      // SwordTuning group for the controller-level rule).
       final game = await bootGrounded();
       game.player.position.setValues(900, 300);
       await pump(game, 2);
-      expect(game.player.requestAttack(), isFalse);
-      expect(game.player.attack.isAttacking, isFalse);
+      expect(game.player.sword.airAttack, isTrue);
+      expect(game.player.requestAttack(), isTrue);
+      expect(game.player.attack.isAttacking, isTrue);
     });
   });
 

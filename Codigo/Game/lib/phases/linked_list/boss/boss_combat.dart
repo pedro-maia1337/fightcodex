@@ -86,10 +86,14 @@ const int quedaDamage = 1;
 /// fell off the far end of the line.
 const int inserirNoDamage = 1;
 
-/// How long the boss stays vulnerable after the push (Mudança 1 (b):
-/// "Boss fica `exposed` 1.5s no slot 0 novo" — the rule the module keeps
-/// verbatim from Módulo 14).
-const double bossExposedAfterInsercao = 1.5;
+/// How long the boss stays vulnerable after the push.
+///
+/// Was 1.5s (Módulo 14). Playtest: the push that opens the window is the
+/// same push that carries a player standing on slot 0 one slot *away* from
+/// the boss, so 1.5s barely covered the jump back — the only damage window
+/// in the fight was mostly spent travelling. 2.5s leaves ~1s of actual
+/// swinging after the return jump.
+const double bossExposedAfterInsercao = 2.5;
 
 /// How long the boss stays vulnerable after being hit while already
 /// exposed — the stagger that lets a player chain a couple of hits inside
@@ -104,6 +108,15 @@ const double bossExposedAfterHit = 0.6;
 // reader comparing two [PhaseCadence]s should be able to say "faster, and
 // more of the same" and nothing else.
 // ---------------------------------------------------------------------------
+
+/// Seconds of breathing room between one combo's recovery window closing
+/// and the next combo's telegraph (phase 1; later phases scale it).
+///
+/// Módulo 16: was 4.2s between single attacks with no window in between.
+/// Now every combo ends in a punish window, so the idle gap is shorter —
+/// the fight alternates "boss attacks / player's turn" instead of long
+/// stretches of waiting.
+const double baseAttackInterval = 2.4;
 
 /// How one phase paces the two primitives.
 class PhaseCadence {
@@ -149,7 +162,7 @@ class PhaseCadence {
 const PhaseCadence cadenceFase1 = PhaseCadence(
   telegraphMin: 1.2,
   telegraphMax: 1.5,
-  interval: 4.2,
+  interval: baseAttackInterval,
   maxSimultaneousHoles: 1,
   maxChainedInsertions: 1,
   canChainRemoveThenInsert: false,
@@ -165,7 +178,7 @@ const double phase2SpeedFactor = 0.7;
 const PhaseCadence cadenceFase2 = PhaseCadence(
   telegraphMin: 1.2 * phase2SpeedFactor,
   telegraphMax: 1.5 * phase2SpeedFactor,
-  interval: 4.2 * phase2SpeedFactor,
+  interval: baseAttackInterval * phase2SpeedFactor,
   maxSimultaneousHoles: 2,
   maxChainedInsertions: 2,
   canChainRemoveThenInsert: false,
@@ -181,7 +194,7 @@ const double phase3SpeedFactor = 0.55;
 const PhaseCadence cadenceFase3 = PhaseCadence(
   telegraphMin: 1.2 * phase3SpeedFactor,
   telegraphMax: 1.5 * phase3SpeedFactor,
-  interval: 4.2 * phase3SpeedFactor,
+  interval: baseAttackInterval * phase3SpeedFactor,
   maxSimultaneousHoles: 2,
   maxChainedInsertions: 2,
   canChainRemoveThenInsert: true,
@@ -215,4 +228,121 @@ enum AttackOutcome {
   /// The boss was not exposed. Cuphead rule: outside the punish window the
   /// boss simply does not take damage.
   missInvulnerable,
+}
+
+// ---------------------------------------------------------------------------
+// Combos (Módulo 16)
+// ---------------------------------------------------------------------------
+
+/// The boss's attack *sequences*, built only from the two primitives.
+///
+/// Módulo 15 cut the roster to [BossAttack.removerNo] and
+/// [BossAttack.inserirNo] and the type system keeps it that way. What made
+/// the fight feel flat was not the roster but the rhythm: a strict
+/// remove/insert alternation at a fixed interval, and a single punish
+/// window that only opened after an insertion. Combos fix the rhythm:
+///
+/// * each one is a short, readable sequence with a name the HUD shows;
+/// * **each one ends in a recovery window** (the boiler overheats) sized to
+///   how much the combo asked of the player — so the fight is a loop of
+///   "survive the combo, then punish";
+/// * which combos a phase can draw is derived from its [PhaseCadence]
+///   (how many holes at once, whether insertions or remove+insert may
+///   chain), so phases still differ only in cadence and combination.
+enum BossCombo {
+  /// One removal, aimed at the player's wagon.
+  corte([BossAttack.removerNo], 1.4, 'CORTE'),
+
+  /// Two removals: the player's wagon, then the one they would flee to.
+  varredura([BossAttack.removerNo, BossAttack.removerNo], 1.9, 'VARREDURA'),
+
+  /// One head insertion (its window is the insertion's own).
+  empurrao([BossAttack.inserirNo], bossExposedAfterInsercao, 'EMPURRAO'),
+
+  /// Two head insertions back to back.
+  empurraoDuplo(
+    [BossAttack.inserirNo, BossAttack.inserirNo],
+    bossExposedAfterInsercao + 0.5,
+    'EMPURRAO DUPLO',
+  ),
+
+  /// A hole opens, then the rail shifts it towards the player.
+  cortaEEmpurra(
+    [BossAttack.removerNo, BossAttack.inserirNo],
+    bossExposedAfterInsercao + 0.6,
+    'CORTA E EMPURRA',
+  );
+
+  const BossCombo(this.steps, this.recoveryWindow, this.label);
+
+  final List<BossAttack> steps;
+
+  /// Seconds the boss stays exposed once the combo is over.
+  final double recoveryWindow;
+
+  final String label;
+
+  bool get removes => steps.contains(BossAttack.removerNo);
+
+  /// Whether [cadence] allows this combo.
+  bool isAvailableIn(PhaseCadence cadence) => switch (this) {
+        BossCombo.corte || BossCombo.empurrao => true,
+        BossCombo.varredura => cadence.maxSimultaneousHoles >= 2,
+        BossCombo.empurraoDuplo => cadence.maxChainedInsertions >= 2,
+        BossCombo.cortaEEmpurra => cadence.canChainRemoveThenInsert,
+      };
+
+  /// Base draw weight; the director adjusts it by where the player is.
+  double get baseWeight => switch (this) {
+        BossCombo.corte => 3,
+        BossCombo.varredura => 3,
+        BossCombo.empurrao => 3,
+        BossCombo.empurraoDuplo => 2,
+        BossCombo.cortaEEmpurra => 3,
+      };
+}
+
+/// Picks the next combo: weighted, never the same one twice in a row, and
+/// biased by the player's position on the list — a player camping by the
+/// boss (slots 0-1) draws pushes and cuts at the head; a player far down
+/// the list draws the sweep that chases them.
+///
+/// Pure function (no Flame), so the rule is testable on its own.
+BossCombo pickCombo({
+  required PhaseCadence cadence,
+  required BossCombo? previous,
+  required int playerSlot,
+  required int slotCount,
+  required bool canRemove,
+  required double roll,
+}) {
+  final options = <BossCombo, double>{};
+  for (final combo in BossCombo.values) {
+    if (!combo.isAvailableIn(cadence)) continue;
+    if (combo.removes && !canRemove) continue;
+    var weight = combo.baseWeight;
+    final nearHead = playerSlot <= 1;
+    final farDown = playerSlot >= slotCount ~/ 2;
+    if (nearHead &&
+        (combo == BossCombo.empurrao || combo == BossCombo.empurraoDuplo)) {
+      weight *= 2;
+    }
+    if (farDown && combo == BossCombo.varredura) {
+      weight *= 2;
+    }
+    if (combo == previous) {
+      weight = 0;
+    }
+    if (weight > 0) options[combo] = weight;
+  }
+  if (options.isEmpty) {
+    return BossCombo.empurrao; // always legal: an insertion never fails.
+  }
+  final total = options.values.fold<double>(0, (a, b) => a + b);
+  var cursor = roll.clamp(0.0, 0.999999) * total;
+  for (final entry in options.entries) {
+    cursor -= entry.value;
+    if (cursor < 0) return entry.key;
+  }
+  return options.keys.last;
 }

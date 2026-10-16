@@ -50,6 +50,7 @@ void main() {
       int.fromEnvironment('SNAPSHOT_SETTLE_FRAMES', defaultValue: 120);
   const phase = int.fromEnvironment('SNAPSHOT_PHASE', defaultValue: 1);
   const inserir = bool.fromEnvironment('SNAPSHOT_INSERIR');
+  const exposed = bool.fromEnvironment('SNAPSHOT_EXPOSED');
 
   test('render one arena frame to a png', () async {
     if (outPath.isEmpty) {
@@ -96,7 +97,19 @@ void main() {
     // insertion is what replaces it as the interesting frame to review —
     // it is the attack with a visible consequence for the whole rail.
     if (inserir) {
-      await game.attackDirector.inserirNo();
+      // The director waits in game time now: pump while it runs.
+      var done = false;
+      final push = game.attackDirector.inserirNo().whenComplete(() {
+        done = true;
+      });
+      while (!done) {
+        game.update(1 / 60);
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+      }
+      await push;
+    }
+    if (exposed) {
+      game.boss.enterExposed(10);
     }
 
     if (fantasmaSlot >= 0) {
@@ -117,13 +130,20 @@ void main() {
       game.update(1 / 60);
       await Future<void>.delayed(const Duration(milliseconds: 4));
     }
+    var shotSize = Vector2(1672, 941);
     if (fullArena) {
-      // Frame the whole canvas. Done after the settle loop so the
-      // CameraDirector's own easing/clamping has already run — this only
-      // overrides where the finished frame is shot from.
+      // Frame the whole canvas (Módulo 16: 2960 wide). Done after the
+      // settle loop so the CameraDirector's own easing/clamping has already
+      // run — this only overrides where the finished frame is shot from.
+      final canvasSize = Vector2(
+        game.arenaConfig.canvas.width,
+        game.arenaConfig.canvas.height,
+      );
+      shotSize = canvasSize * (1672 / canvasSize.x);
       game.cameraDirector.removeFromParent();
-      game.camera.viewfinder.visibleGameSize = Vector2(1672, 941);
-      game.camera.viewfinder.position = Vector2(1672 / 2, 941 / 2);
+      game.onGameResize(shotSize);
+      game.camera.viewfinder.visibleGameSize = canvasSize;
+      game.camera.viewfinder.position = canvasSize / 2;
       game.update(0);
     }
     game.update(0);
@@ -132,7 +152,8 @@ void main() {
     final canvas = Canvas(recorder);
     game.render(canvas);
     final picture = recorder.endRecording();
-    final image = await picture.toImage(1672, 941);
+    final image =
+        await picture.toImage(shotSize.x.round(), shotSize.y.round());
     final bytes = await image.toByteData(format: ImageByteFormat.png);
 
     File(outPath).writeAsBytesSync(bytes!.buffer.asUint8List());
