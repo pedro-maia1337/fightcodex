@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/audio/ui_sounds.dart';
+import '../shared/loading/game_loading_cover.dart';
 import '../shared/settings/held_keys.dart';
 import '../sobre/sobre_assets.dart';
 import 'settings_panel.dart';
@@ -16,9 +17,12 @@ class GameSettingsHost extends StatefulWidget {
     super.key,
     required this.game,
     this.children = const [],
+    this.loadingLabel,
   });
 
   final FlameGame game;
+
+  final String? loadingLabel;
 
   final List<Widget> children;
 
@@ -33,6 +37,7 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
   final _gameFocus = FocusNode(debugLabel: 'game');
   bool _open = false;
   bool _wasPaused = false;
+  late bool _loading = widget.loadingLabel != null;
 
   @override
   void dispose() {
@@ -40,8 +45,15 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
     super.dispose();
   }
 
+  void _finishLoading() {
+    setState(() => _loading = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _gameFocus.requestFocus();
+    });
+  }
+
   void _openSettings() {
-    if (_open) return;
+    if (_open || _loading) return;
     final game = widget.game;
     if (game is HeldKeysOwner) (game as HeldKeysOwner).releaseHeldKeys();
     _wasPaused = game.paused;
@@ -63,6 +75,7 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_loading) return KeyEventResult.handled;
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       _open ? _closeSettings() : _openSettings();
@@ -73,6 +86,18 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
 
   @override
   Widget build(BuildContext context) {
+    final label = widget.loadingLabel;
+    final host = _host();
+    if (label == null) return host;
+    return GameLoadingCover(
+      game: widget.game,
+      label: label,
+      onFinished: _finishLoading,
+      child: host,
+    );
+  }
+
+  Widget _host() {
     return Focus(
       onKeyEvent: _onKey,
       skipTraversal: true,
@@ -80,12 +105,12 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
         children: [
           Positioned.fill(
             child: ExcludeFocus(
-              excluding: _open,
+              excluding: _open || _loading,
               child: GameWidget(game: widget.game, focusNode: _gameFocus),
             ),
           ),
           ...widget.children,
-          if (!_open)
+          if (!_open && !_loading)
             Positioned(
               top: 12,
               right: 12,

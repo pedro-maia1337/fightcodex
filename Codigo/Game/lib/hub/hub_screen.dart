@@ -82,6 +82,11 @@ class _HubScreenState extends State<HubScreen> {
       body: GameSettingsHost(
         key: ObjectKey(_game),
         game: _game,
+        loadingLabel: switch (_phase) {
+          0 => 'Hub',
+          1 => 'Lista encadeada',
+          _ => 'Árvore binária',
+        },
         children: [
           if (_game case final HubGame hub)
             Positioned.fill(
