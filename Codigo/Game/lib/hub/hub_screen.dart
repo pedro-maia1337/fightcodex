@@ -8,6 +8,8 @@ import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
 import '../phases/hash/hash_screen.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
+import 'dialog/npc_dialog.dart';
+import 'dialog/npc_dialog_overlay.dart';
 import 'hub_game.dart';
 
 /// Simple sequence: hub -> linked list -> binary tree -> hash -> hub.
@@ -21,8 +23,20 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  late FlameGame _game = HubGame(onNextPhase: _openLinkedList);
+  late FlameGame _game = _newHub();
   int _phase = 0;
+
+  HubGame _newHub() => HubGame(onNextPhase: _openLinkedList, onDialogAction: _onDialogAction);
+
+  void _onDialogAction(DialogAction action) {
+    switch (action) {
+      case DialogAction.fightBinaryTreeBoss:
+        _openTree();
+      case DialogAction.learnBinaryTree:
+      case DialogAction.binaryTreeQuiz:
+        break;
+    }
+  }
 
   void _openLinkedList() {
     if (_phase != 0) return;
@@ -34,7 +48,7 @@ class _HubScreenState extends State<HubScreen> {
   }
 
   void _openTree() {
-    if (_phase != 1) return;
+    if (_phase > 1) return;
     _game.pauseEngine();
     setState(() {
       _phase = 2;
@@ -52,7 +66,7 @@ class _HubScreenState extends State<HubScreen> {
     if (_phase != 3) return;
     setState(() {
       _phase = 0;
-      _game = HubGame(onNextPhase: _openLinkedList);
+      _game = _newHub();
     });
   }
 
@@ -65,6 +79,19 @@ class _HubScreenState extends State<HubScreen> {
         key: ObjectKey(_game),
         game: _game,
         children: [
+          if (_game case final HubGame hub)
+            Positioned.fill(
+              child: ValueListenableBuilder<NpcDialogController?>(
+                valueListenable: hub.dialog,
+                builder: (context, dialog, _) => dialog == null
+                    ? const SizedBox.shrink()
+                    : NpcDialogOverlay(
+                        key: ObjectKey(dialog),
+                        controller: dialog,
+                        onClose: hub.closeDialog,
+                      ),
+              ),
+            ),
           Positioned(
             top: 28,
             right: 76,

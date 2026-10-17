@@ -5,14 +5,19 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flame/sprite.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/material.dart' show EdgeInsets, Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+import '../shared/audio/ui_sounds.dart';
+import '../shared/database/npc_repository.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
+import 'dialog/npc_dialog.dart';
 import 'map_data.dart';
+import 'npc_component.dart';
 import 'playable_fog.dart';
 
 const double kZoom = 2.5;
@@ -25,6 +30,7 @@ const double kFootW = 7;
 const double kFootH = 4;
 const double kStartTileX = 15;
 const double kStartTileY = -9;
+const int kPlayerPriority = 100;
 
 const double kRenderRadiusWorld = 720;
 
@@ -34,12 +40,19 @@ const int kMapMinTileY = -99;
 const int kMapMaxTileY = 142;
 
 class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
-  HubGame({this.onNextPhase});
+  HubGame({this.onNextPhase, this.onDialogAction});
 
   final void Function()? onNextPhase;
+
+  final void Function(DialogAction action)? onDialogAction;
   late final PlayerComponent player;
   late final JoystickComponent joystick;
   final Set<LogicalKeyboardKey> keysPressed = {};
+  final List<NpcComponent> npcs = [];
+
+  final ValueNotifier<NpcDialogController?> dialog = ValueNotifier(null);
+
+  NpcComponent? _touching;
 
   MapData? mapData;
   CollisionMap? collision;
@@ -50,6 +63,7 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
     images.prefix = 'assets/hub/';
 
+    final npcsFuture = const NpcRepository().findAll();
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
@@ -67,7 +81,13 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
     world.add(TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0);
 
-    world.add(player..priority = 100);
+    world.add(player..priority = kPlayerPriority);
+
+    for (final npc in await npcsFuture) {
+      final component = NpcComponent(npc);
+      npcs.add(component);
+      world.add(component);
+    }
 
     var p = 2;
     for (final layer in data.layers.where((l) => l.id != '1')) {
@@ -90,10 +110,114 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
   }
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    dialog.value?.tick(dt);
+    _checkNpcContact();
+  }
+
+  bool npcBlocks(Rect feet) => npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
+
+  bool groundFree(Rect feet) {
+    final data = mapData;
+    if (data != null && data.playable.isDefined) {
+      final inside = data.playable.isWalkable(
+        feet.center.dx / kMapScale / data.tileWidth,
+        feet.bottom / kMapScale / data.tileHeight,
+      );
+      if (!inside) return false;
+    }
+    final c = collision;
+    if (c == null) return true;
+    return !c.blocksRect(
+      feet.left / kMapScale,
+      feet.top / kMapScale,
+      feet.right / kMapScale,
+      feet.bottom / kMapScale,
+    );
+  }
+
+  void _checkNpcContact() {
+    if (!isLoaded) return;
+    final feet = player.footRectAt(player.position);
+    NpcComponent? touching;
+    for (final npc in npcs) {
+      if (npc.isMounted && npc.touchRect.overlaps(feet)) {
+        touching = npc;
+        break;
+      }
+    }
+    if (touching != null && touching != _touching && dialog.value == null) {
+      _openDialog(touching);
+    }
+    _touching = touching;
+  }
+
+  void _openDialog(NpcComponent npc) {
+    final script = kNpcDialogs[npc.npc.nome];
+    if (script == null) return;
+    UiSounds.instance.play(UiSound.open);
+    dialog.value = NpcDialogController(
+      script,
+      onChoose: (option) {
+        dialog.value = null;
+        onDialogAction?.call(option.action);
+      },
+    );
+  }
+
+  void closeDialog() {
+    if (dialog.value == null) return;
+    UiSounds.instance.play(UiSound.close);
+    dialog.value = null;
+  }
+
+  static final Map<LogicalKeyboardKey, int> _optionKeys = {
+    LogicalKeyboardKey.digit1: 0,
+    LogicalKeyboardKey.digit2: 1,
+    LogicalKeyboardKey.digit3: 2,
+    LogicalKeyboardKey.digit4: 3,
+    LogicalKeyboardKey.numpad1: 0,
+    LogicalKeyboardKey.numpad2: 1,
+    LogicalKeyboardKey.numpad3: 2,
+    LogicalKeyboardKey.numpad4: 3,
+  };
+
+  KeyEventResult _dialogKey(NpcDialogController dialog, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.handled;
+    final key = event.logicalKey;
+    final settings = GameSettings.instance;
+    final down = event is KeyDownEvent;
+    if (key == LogicalKeyboardKey.escape) {
+      if (down) closeDialog();
+    } else if (settings.matches(GameAction.moveUp, key)) {
+      dialog.moveSelection(-1);
+    } else if (settings.matches(GameAction.moveDown, key)) {
+      dialog.moveSelection(1);
+    } else if (down &&
+        (settings.matches(GameAction.interact, key) ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter ||
+            key == LogicalKeyboardKey.space)) {
+      dialog.confirm();
+    } else if (down && _optionKeys.containsKey(key)) {
+      dialog.confirm(_optionKeys[key]);
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
   void releaseHeldKeys() => keysPressed.clear();
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    final open = dialog.value;
+    if (open != null) {
+      this.keysPressed
+        ..clear()
+        ..addAll(keysPressed);
+      return _dialogKey(open, event);
+    }
     // O Esc sobe para a tela, que abre as configurações.
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
@@ -180,16 +304,18 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
     final dir = Vector2.zero();
 
-    if (game.joystick.direction != JoystickDirection.idle) {
-      dir.setFrom(game.joystick.relativeDelta);
-    }
+    if (game.dialog.value == null) {
+      if (game.joystick.direction != JoystickDirection.idle) {
+        dir.setFrom(game.joystick.relativeDelta);
+      }
 
-    final keys = game.keysPressed;
-    final bindings = GameSettings.instance;
-    if (bindings.isPressed(GameAction.moveLeft, keys)) dir.x -= 1;
-    if (bindings.isPressed(GameAction.moveRight, keys)) dir.x += 1;
-    if (bindings.isPressed(GameAction.moveUp, keys)) dir.y -= 1;
-    if (bindings.isPressed(GameAction.moveDown, keys)) dir.y += 1;
+      final keys = game.keysPressed;
+      final bindings = GameSettings.instance;
+      if (bindings.isPressed(GameAction.moveLeft, keys)) dir.x -= 1;
+      if (bindings.isPressed(GameAction.moveRight, keys)) dir.x += 1;
+      if (bindings.isPressed(GameAction.moveUp, keys)) dir.y -= 1;
+      if (bindings.isPressed(GameAction.moveDown, keys)) dir.y += 1;
+    }
 
     if (dir.length2 > 1) dir.normalize();
 
@@ -239,20 +365,16 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     );
   }
 
-  bool isFree(Vector2 p) {
-    final data = game.mapData;
-    if (data != null && _hasArea) {
-      final inside = data.playable.isWalkable(
-        (p.x + kPlayerW / 2) / kMapScale / data.tileWidth,
-        (p.y + kPlayerH) / kMapScale / data.tileHeight,
+  Rect footRectAt(Vector2 p) => Rect.fromLTWH(
+        p.x + (kPlayerW - kFootW) / 2,
+        p.y + kPlayerH - kFootH,
+        kFootW,
+        kFootH,
       );
-      if (!inside) return false;
-    }
-    final collision = game.collision;
-    if (collision == null) return true;
-    final left = (p.x + (kPlayerW - kFootW) / 2) / kMapScale;
-    final top = (p.y + kPlayerH - kFootH) / kMapScale;
-    return !collision.blocksRect(left, top, left + kFootW / kMapScale, top + kFootH / kMapScale);
+
+  bool isFree(Vector2 p) {
+    final feet = footRectAt(p);
+    return !game.npcBlocks(feet) && game.groundFree(feet);
   }
 
   void snapToFree() {
