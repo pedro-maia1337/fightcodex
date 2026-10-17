@@ -119,6 +119,7 @@ flutter:
     - assets/ui/audio/
     - assets/hub/map_data.json
     - assets/hub/npcs/max/
+    - assets/hub/npcs/theldo/
     - assets/database/migrations/
     - assets/hub/assetsPuc/
     - assets/hub/assetsPuc/tiles/Free/Tiles/

@@ -44,15 +44,16 @@ class GameAudio {
   Future<void> load({
     required Map<String, int> sfx,
     List<String> streams = const [],
+    bool preloadVoices = false,
   }) async {
     if (!isEnabled) {
       return;
     }
     await _guard(() => _cache.loadAll([...sfx.keys, ...streams]));
-    unawaited(_createPools(sfx));
+    unawaited(_createPools(sfx, preloadVoices));
   }
 
-  Future<void> _createPools(Map<String, int> sfx) async {
+  Future<void> _createPools(Map<String, int> sfx, bool preloadVoices) async {
     for (final entry in sfx.entries) {
       if (!isEnabled) {
         return;
@@ -62,6 +63,7 @@ class GameAudio {
           source: AssetSource(entry.key),
           audioCache: _cache,
           maxPlayers: entry.value,
+          minPlayers: preloadVoices ? entry.value : 1,
         );
         if (_disposed) {
           await pool.dispose();

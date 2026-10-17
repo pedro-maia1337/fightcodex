@@ -200,7 +200,8 @@ class _TextBox extends StatelessWidget {
                       TextSpan(
                         children: [
                           TextSpan(text: script.speaker, style: pixelText(math.max(15 * s, 9), SettingsColors.accent)),
-                          TextSpan(text: '  ${script.role}', style: pixelText(math.max(10 * s, 7), SettingsColors.muted)),
+                          if (script.role.isNotEmpty)
+                            TextSpan(text: '  ${script.role}', style: pixelText(math.max(10 * s, 7), SettingsColors.muted)),
                         ],
                       ),
                     ),

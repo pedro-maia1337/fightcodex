@@ -35,6 +35,7 @@ class UiSounds {
 
   Future<void> load() => _loading ??= _audio.load(
     sfx: {for (final sound in UiSound.values) sound.file: sound.voices},
+    preloadVoices: true,
   );
 
   void play(UiSound sound) {

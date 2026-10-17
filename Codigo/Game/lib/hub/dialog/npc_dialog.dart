@@ -4,7 +4,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../shared/audio/ui_sounds.dart';
 
-enum DialogAction { learnBinaryTree, binaryTreeQuiz, fightBinaryTreeBoss }
+enum DialogAction {
+  learnBinaryTree,
+  binaryTreeQuiz,
+  fightBinaryTreeBoss,
+  learnLinkedList,
+  linkedListQuiz,
+  fightLinkedListBoss,
+}
 
 class DialogOption {
   const DialogOption(this.label, this.action, {this.enabled = true});
@@ -18,7 +25,7 @@ class DialogOption {
 class NpcDialogScript {
   const NpcDialogScript({
     required this.speaker,
-    required this.role,
+    this.role = '',
     required this.portrait,
     required this.text,
     required this.options,
@@ -58,6 +65,29 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
       ),
     ],
   ),
+  'Theldo': NpcDialogScript(
+    speaker: 'THELDO',
+    portrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
+    text:
+        'Olá! Eu sou o Theldo. Hoje o assunto é lista encadeada: cada nó '
+        'guarda um valor e aponta para o próximo da fila. O que você quer fazer?',
+    options: [
+      DialogOption(
+        'Quero aprender listas encadeadas',
+        DialogAction.learnLinkedList,
+        enabled: false,
+      ),
+      DialogOption(
+        'Quero fazer um quiz para ver se eu aprendi',
+        DialogAction.linkedListQuiz,
+        enabled: false,
+      ),
+      DialogOption(
+        'Quero enfrentar o boss da lista encadeada',
+        DialogAction.fightLinkedListBoss,
+      ),
+    ],
+  ),
 };
 
 class NpcDialogController extends ChangeNotifier {
@@ -66,12 +96,13 @@ class NpcDialogController extends ChangeNotifier {
 
   static const double charsPerSecond = 40;
 
-  static const int _charsPerBlip = 3;
+  static const double _blipInterval = 0.1;
 
   final NpcDialogScript script;
   final void Function(DialogOption option) onChoose;
 
   double _typed = 0;
+  double _sinceBlip = _blipInterval;
   int selected;
 
   static int _firstEnabled(List<DialogOption> options) {
@@ -87,9 +118,11 @@ class NpcDialogController extends ChangeNotifier {
     if (!typing) return;
     final before = visibleChars;
     _typed += dt * charsPerSecond;
+    _sinceBlip += dt;
     final now = visibleChars;
     if (now == before) return;
-    if (now ~/ _charsPerBlip != before ~/ _charsPerBlip && script.text[now - 1] != ' ') {
+    if (_sinceBlip >= _blipInterval && script.text[now - 1] != ' ') {
+      _sinceBlip = 0;
       UiSounds.instance.play(UiSound.tick);
     }
     notifyListeners();

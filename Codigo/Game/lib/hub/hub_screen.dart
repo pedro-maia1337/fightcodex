@@ -32,8 +32,12 @@ class _HubScreenState extends State<HubScreen> {
     switch (action) {
       case DialogAction.fightBinaryTreeBoss:
         _openTree();
+      case DialogAction.fightLinkedListBoss:
+        _openLinkedList();
       case DialogAction.learnBinaryTree:
       case DialogAction.binaryTreeQuiz:
+      case DialogAction.learnLinkedList:
+      case DialogAction.linkedListQuiz:
         break;
     }
   }
