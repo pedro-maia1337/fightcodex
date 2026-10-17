@@ -102,11 +102,20 @@ class ParallaxLayer extends Component {
   /// The solid colour [SkyFill] paints; the top fade blends into it.
   final Color skyFillColor;
 
-  final Paint _paint = Paint()
-    // Pixel art: never let the sampler blend neighbouring texels, which
-    // would both soften the art and reintroduce tile seams.
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+  /// World px per image px. Layers drawn at different scales are the main
+  /// depth cue: the farther the layer, the smaller its detail.
+  final double scale;
+
+  /// World x where, at `cameraX == referenceX`, tile 0's left edge sits.
+  /// Lets a panorama that is wider than the screen but not authored to
+  /// tile be centred on the arena instead of starting at x 0.
+  final double originX;
+
+  /// Draws every odd tile mirrored, so an image whose left and right edges
+  /// do not match still repeats without a seam (each edge meets itself).
+  final bool mirrorTiles;
+
+  final Paint _paint;
 
   ParallaxLayer({
     required this.camera,
@@ -117,7 +126,20 @@ class ParallaxLayer extends Component {
     required this.topFadeHeight,
     required this.skyFillColor,
     required int priority,
-  }) : super(priority: priority);
+    this.scale = 1,
+    this.originX = 0,
+    this.mirrorTiles = false,
+  })  : _paint = Paint()
+          // Pixel art at native size: never let the sampler blend
+          // neighbouring texels, which would soften the art and reintroduce
+          // tile seams. A rescaled layer would shimmer with nearest-neighbour
+          // instead (uneven doubled pixels while it scrolls), so it filters.
+          ..filterQuality = scale == 1 ? FilterQuality.none : FilterQuality.low
+          ..isAntiAlias = false,
+        super(priority: priority);
+
+  /// Rendered size of one tile in world px.
+  Vector2 get tileSize => sprite.srcSize * scale;
 
   /// Loads [assetPath] through Flame's shared image cache and builds a
   /// layer from it at the image's native size.
@@ -130,9 +152,17 @@ class ParallaxLayer extends Component {
     required double topFadeHeight,
     required Color skyFillColor,
     required int priority,
+    double scale = 1,
+    double? centreX,
+    bool mirrorTiles = false,
   }) async {
     final image = await Flame.images.load(assetPath);
     return ParallaxLayer(
+      scale: scale,
+      // [centreX]: the world x the middle of tile 0 lands on at
+      // `cameraX == referenceX`.
+      originX: centreX == null ? 0 : centreX - image.width * scale / 2,
+      mirrorTiles: mirrorTiles,
       camera: camera,
       sprite: Sprite(image),
       parallaxFactor: parallaxFactor,
@@ -147,13 +177,13 @@ class ParallaxLayer extends Component {
   @override
   void render(Canvas canvas) {
     final visible = camera.visibleWorldRect;
-    final tileWidth = sprite.srcSize.x;
-    final tileHeight = sprite.srcSize.y;
+    final tileWidth = sprite.srcSize.x * scale;
+    final tileHeight = sprite.srcSize.y * scale;
     if (tileWidth <= 0) {
       return;
     }
 
-    final shift =
+    final shift = originX +
         (1 - parallaxFactor) * (camera.viewfinder.position.x - referenceX);
     final top = baselineY - tileHeight;
 
@@ -162,9 +192,25 @@ class ParallaxLayer extends Component {
 
     final size = Vector2(tileWidth, tileHeight);
     for (var i = firstIndex; i <= lastIndex; i++) {
+      final left = shift + i * tileWidth;
+      if (mirrorTiles && i.isOdd) {
+        canvas
+          ..save()
+          ..translate(left + tileWidth, 0)
+          ..scale(-1, 1);
+        sprite.render(
+          canvas,
+          position: Vector2(0, top),
+          size: size,
+          overridePaint: _paint,
+          bleed: 0.5,
+        );
+        canvas.restore();
+        continue;
+      }
       sprite.render(
         canvas,
-        position: Vector2(shift + i * tileWidth, top),
+        position: Vector2(left, top),
         size: size,
         overridePaint: _paint,
         bleed: 0.5,

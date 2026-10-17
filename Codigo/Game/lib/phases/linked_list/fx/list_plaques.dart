@@ -21,7 +21,7 @@ const double listPlaqueScale = 1.75;
 /// Base da placa HEAD acima do ponto de chão do vagão: acima da cabeça de
 /// um player em pé no vagão (topo do collider a 38px + 110px de player),
 /// senão o próprio player a esconde justamente quando está na cabeça.
-const double headPlaqueHeightAboveSlot = 215; // Módulo 16: pouso a 91px + 110px de player
+const double headPlaqueHeightAboveSlot = 195; // pouso a 71px + 110px de player + folga
 
 /// Placa NULL: pendurada logo depois da cauda, no sentido do `next`.
 const double nullPlaqueOffsetAlongNext = 165;

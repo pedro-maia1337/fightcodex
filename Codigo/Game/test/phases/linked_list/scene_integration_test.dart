@@ -95,7 +95,7 @@ void main() {
     }
   });
 
-  test('the idle wagon renders at the Módulo 16 body height (≈108px)',
+  test('the idle wagon renders at the backdrop-redo body height (≈84px)',
       () async {
     // Módulo 16 raised the body from ≈45px to ≈the player's height; the
     // display width is still derived from the measured body, not guessed.
@@ -103,7 +103,7 @@ void main() {
       vagaoOpaqueHeightNative * (vagaoDisplayWidth / vagaoNativeCanvasWidth),
       closeTo(vagaoBodyHeight, 0.5),
     );
-    expect(vagaoBodyHeight, closeTo(108, 0.01));
+    expect(vagaoBodyHeight, closeTo(84, 0.01));
     // ...and the cart's rendered body must stay wider than the collider it
     // is supposed to be a platform for.
     const bodyWidthNative = 172.0;
@@ -217,5 +217,37 @@ void main() {
         reason: 'wagon at slot ${slot.index} is untinted',
       );
     }
+  });
+
+  test('the player paints behind every wagon, whenever the wagon spawned',
+      () async {
+    // The landing surface is inside the cart's bucket, so the front plank
+    // must cover the player's feet. Regression: the opening track was
+    // built before the player was added and painted *under* him (feet over
+    // the plank), while wagons respawned later painted over him — so the
+    // look changed the first time the player lost a life.
+    final game = await bootGame();
+    game.attackDirector.finish();
+
+    List<Component> paintOrder() => game.world.children.toList();
+    void expectBehindAll(String when) {
+      final order = paintOrder();
+      final playerAt = order.indexOf(game.player);
+      for (final slot in game.track.slots) {
+        expect(
+          order.indexOf(slot.vagao!),
+          greaterThan(playerAt),
+          reason: '$when: wagon at slot ${slot.index} paints under the player',
+        );
+      }
+    }
+
+    expectBehindAll('opening track');
+
+    // A wagon spawned after the player (what a RemoverNo + refill does).
+    game.boss.clearSlot(3);
+    game.boss.occupySlot(3);
+    await game.ready();
+    expectBehindAll('respawned wagon');
   });
 }

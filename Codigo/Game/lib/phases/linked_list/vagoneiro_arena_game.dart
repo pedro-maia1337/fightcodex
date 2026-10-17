@@ -69,12 +69,21 @@ final Map<LogicalKeyboardKey, int> _debugSlotKeys = {
 /// did not change.
 const double arenaViewWidth = 1672;
 
+/// How much the camera magnifies that reference screen. Was the shared
+/// `cameraZoomFactor` (1.3, a 1286x724 view); the backdrop redo pulls it
+/// back to 1.1 (1520x855): the player, the wagons and the boss take a
+/// smaller share of the screen and the layered cave around them gets room
+/// to read as depth instead of as a wall right behind the track.
+const double arenaCameraZoom = 1.1;
+
 /// Módulo 16: how close to the top of the view the player may get before
 /// the (otherwise bottom-pinned) camera rises to keep him in frame.
 const double cameraKeepPlayerBelowTop = 190;
 
 /// Render order of the Módulo 16 layers.
-const int linkedListPriorityDim = 1;
+/// The dim sits above the wagons (1) and the foreground (2), so it darkens
+/// the whole scene, and below the phase effects (4), which stay bright.
+const int linkedListPriorityDim = 3;
 const int linkedListPriorityHud = 6;
 const int linkedListPriorityCinematic = 12;
 
@@ -194,7 +203,7 @@ class VagoneiroArenaGame extends PhaseGame
     arenaConfig = await ArenaConfig.load();
     await audio.load();
 
-    // Módulo 12, item 5 ("leve zoom"): frame `view / cameraZoomFactor`.
+    // Módulo 12, item 5 ("leve zoom"): frame `view / arenaCameraZoom`.
     // Kept as `visibleGameSize` rather than a raw `zoom` value so Flame
     // keeps recomputing the right zoom on every window resize.
     //
@@ -203,8 +212,8 @@ class VagoneiroArenaGame extends PhaseGame
     // framed 2277px at once and shrunk everything back down. The camera
     // now pans across the arena instead.
     camera.viewfinder.visibleGameSize = Vector2(
-      arenaViewWidth / cameraZoomFactor,
-      arenaConfig.canvas.height / cameraZoomFactor,
+      arenaViewWidth / arenaCameraZoom,
+      arenaConfig.canvas.height / arenaCameraZoom,
     );
     camera.viewfinder.position =
         Vector2(arenaConfig.canvas.width / 2, arenaConfig.canvas.height / 2);
@@ -1015,16 +1024,20 @@ class VagoneiroArenaGame extends PhaseGame
   ///     rect (in particular the band above `far`'s 639px top edge that
   ///     `mid`'s 768px reaches but `far` does not);
   ///  2. `layer-far` at [parallaxFactorFar];
-  ///  3. `layer-mid` at [parallaxFactorMid].
+  ///  3. `layer-mid` at [parallaxFactorMid];
+  ///  4. the foreground frame at [parallaxFactorForeground], in front of
+  ///     the gameplay (see [fxPriorityForeground]).
   ///
-  /// Both layers are base-aligned to the canvas bottom at their native
-  /// pixel height and wrap horizontally. Their scroll is driven by the
-  /// camera, so they respond to the easing and the clamping in
-  /// [CameraDirector], not just to raw player movement.
+  /// The new layers are panoramas, not tiles: each is centred on the arena
+  /// at its own scale (smaller detail = farther away), base-aligned to the
+  /// canvas bottom, and mirror-tiled only as a fallback for wide screens.
+  /// Their scroll is driven by the camera, so they respond to the easing
+  /// and the clamping in [CameraDirector], not just to raw player movement.
   Future<void> _addParallaxBackdrop() async {
     final baselineY = arenaConfig.canvas.height;
-    // The camera x at which both layers line up with the world as authored:
-    // the canvas centre, i.e. where the camera starts.
+    // The camera x at which the layers line up with the world as authored:
+    // the canvas centre, i.e. where the camera starts — and where each
+    // panorama is centred.
     final referenceX = arenaConfig.canvas.width / 2;
 
     await world.add(SkyFill(camera: camera, color: parallaxSkyFillColor));
@@ -1039,6 +1052,9 @@ class VagoneiroArenaGame extends PhaseGame
         topFadeHeight: parallaxTopFadeFar,
         skyFillColor: parallaxSkyFillColor,
         priority: fxPriorityLayerFar,
+        scale: parallaxScaleFar,
+        centreX: referenceX,
+        mirrorTiles: true,
       ),
     );
 
@@ -1052,6 +1068,25 @@ class VagoneiroArenaGame extends PhaseGame
         topFadeHeight: parallaxTopFadeMid,
         skyFillColor: parallaxSkyFillColor,
         priority: fxPriorityLayerMid,
+        scale: parallaxScaleMid,
+        centreX: referenceX,
+        mirrorTiles: true,
+      ),
+    );
+
+    await world.add(
+      await ParallaxLayer.load(
+        camera: camera,
+        assetPath: backgroundForegroundAssetPath,
+        parallaxFactor: parallaxFactorForeground,
+        baselineY: baselineY + parallaxForegroundDrop,
+        referenceX: referenceX,
+        topFadeHeight: 0,
+        skyFillColor: parallaxSkyFillColor,
+        priority: fxPriorityForeground,
+        scale: parallaxScaleForeground,
+        centreX: referenceX,
+        mirrorTiles: true,
       ),
     );
   }

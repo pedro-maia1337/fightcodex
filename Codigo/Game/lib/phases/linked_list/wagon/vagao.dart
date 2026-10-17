@@ -150,7 +150,12 @@ const double vagaoNativePaddingBelowBody = 29;
 /// bucket and made every jump a precision jump. The body is now ≈108px —
 /// about the player's own 110px, a cart a person can plausibly stand on —
 /// and everything below derives from this one number.
-const double vagaoBodyHeight = 108;
+///
+/// **Backdrop redo:** 84px (0.78x). At 108 a cart stood as tall as the
+/// player and, with the camera pulled back, crowded the frame; 84 reads as
+/// a cart a person stands *on* (waist-high) and lets the 340px slot
+/// spacing show the gaps between nodes.
+const double vagaoBodyHeight = 84;
 
 /// Display scale of the wagon art: [vagaoBodyHeight] / 116 = 0.931.
 const double vagaoDisplayScale = vagaoBodyHeight / vagaoOpaqueHeightNative;
@@ -193,7 +198,9 @@ const double vagaoDisplayWidth = vagaoDisplayScale * vagaoNativeCanvasWidth;
 ///
 /// **Módulo 16:** the body now renders 172 * 0.931 ≈ 160px wide; the box
 /// is 132px (2.4x the old 55), still inside the visible roof on both sides.
-const double vagaoColliderWidth = 132;
+///
+/// **Backdrop redo:** body 172 * 0.724 ≈ 125px wide; box 104px (132 x 0.78).
+const double vagaoColliderWidth = 104;
 const double vagaoColliderHeight = 10;
 
 /// Fixed vertical offset (world pixels, negative = up) from the slot's
@@ -220,7 +227,10 @@ const double vagaoColliderHeight = 10;
 /// **Módulo 16:** same rule at the new scale — the body spans 27px..133px
 /// above the ground point, the landing surface sits at 91px (38 * 2.4),
 /// so `offsetY = -91 + 10 = -81`.
-const double vagaoLandingHeight = 91;
+///
+/// **Backdrop redo:** body 21px..105px above the ground point; landing at
+/// 71px (91 x 0.78), `offsetY = -61`.
+const double vagaoLandingHeight = 71;
 const double vagaoColliderOffsetY = -(vagaoLandingHeight - vagaoColliderHeight);
 
 /// Where the two suspension chains baked into `frame_01_idle.png` start
@@ -235,6 +245,19 @@ const List<double> vagaoSuspensionNativeOffsetsX = [-55.5, 62.5];
 /// World height of the suspension chains' tops above the slot ground.
 double get vagaoSuspensionTopHeight =>
     (vagaoNativeCanvasHeight - vagaoSuspensionTopNativeRow) * vagaoDisplayScale;
+
+/// Render priority of every wagon: one step above the player (0).
+///
+/// The landing surface sits 34px below the cart's visible rim, so the
+/// player's feet are meant to stand *inside* the bucket, behind its front
+/// plank. At a shared priority Flame falls back to insertion order, and the
+/// result depended on when each wagon was spawned: the opening track is
+/// built before the player is added (feet drawn over the plank), while a
+/// wagon respawned later is added after him (feet hidden) — so the look
+/// changed the first time the player lost a life. A fixed priority makes it
+/// the same for every wagon, whenever it spawns. The chain segments (0,
+/// added before the player) stay behind both.
+const int vagaoPriority = 1;
 
 /// A wagon occupying a fixed [Slot] position. Never moves/tweens position —
 /// it appears directly at the coordinate it's given (section 3.0: "nenhum
@@ -346,7 +369,7 @@ class Vagao extends PositionComponent
     this.castsContactShadow = true,
     this.contactShadowWidth = vagaoContactShadowWidth,
     this.contactShadowYOffset = vagaoContactShadowYOffset,
-    super.priority,
+    super.priority = vagaoPriority,
   }) : super(position: position, anchor: Anchor.bottomCenter);
 
   /// Geometry of this wagon's contact shadow, measured per asset (the

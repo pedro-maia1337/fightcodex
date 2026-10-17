@@ -1038,7 +1038,10 @@ void main() {
       expect(peak, lessThan(slot1.y - vagaoLandingHeight - 40),
           reason: 'the arc rises above both wagons');
       expect(game.player.isOnGround, isTrue, reason: 'landed by collision');
-      expect(game.player.position.x, closeTo(slot1.x, 4));
+      // Within one 60fps frame of the arc's horizontal travel (340px in
+      // ~0.9s ≈ 6px): the collision catches the feet on the frame they
+      // enter the 10px collider, not on the analytic landing instant.
+      expect(game.player.position.x, closeTo(slot1.x, 8));
       expect(game.player.currentSlotIndex, 1);
       // The punish window belongs to the combo that ran the push (it opens
       // once all the combo's steps are done), not to the bare primitive.

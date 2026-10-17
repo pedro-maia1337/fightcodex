@@ -126,6 +126,16 @@ class CameraDirector extends Component {
       // Frame-rate independent exponential easing.
       final t = 1 - math.exp(-cameraFollowStiffness * dt);
       _eased += (desired - _eased) * t;
+      // The target is clamped against the *current* visible rect, but the
+      // eased position lags behind it: when a cinematic zoom eases back out,
+      // the view grows faster than the easing re-centres it and its edge
+      // would show past the arena for a few frames. Clamp the eased position
+      // too (the shake below still jitters past it, deliberately).
+      final visible = camera.visibleWorldRect;
+      _eased = Vector2(
+        _clampAxis(_eased.x, visible.width / 2, worldWidth),
+        _clampAxis(_eased.y, visible.height / 2, worldHeight),
+      );
     }
 
     var offsetX = 0.0;

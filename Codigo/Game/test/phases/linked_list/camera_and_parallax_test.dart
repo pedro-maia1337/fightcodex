@@ -1,6 +1,5 @@
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linked_list_first_phase/shared/fx/fx_config.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/linked_list_fx_config.dart';
 
@@ -142,7 +141,7 @@ void main() {
     // reference screen, so on the wider arena the pan range is most of the
     // arena, not just the slack the zoom buys.
     final expectedRange = game.arenaConfig.canvas.width -
-        arenaViewWidth / cameraZoomFactor;
+        arenaViewWidth / arenaCameraZoom;
     expect(rightMost - leftMost, closeTo(expectedRange, 1.0));
   });
 

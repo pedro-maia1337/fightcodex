@@ -16,14 +16,23 @@ import '../linked_list_assets.dart';
 // Asset paths (relative to `Flame.images.prefix`).
 // ---------------------------------------------------------------------------
 
-/// 1376x639, opaque RGBA, horizontally tileable — the *distant* backdrop
-/// layer (aerial perspective: lighter, hazier version of the cave).
+/// 2137x736, opaque — the *distant* backdrop layer (aerial perspective:
+/// hazier, lower-contrast cave). A single panorama with cave walls at both
+/// ends, not authored to tile; drawn centred and mirror-tiled.
 const String backgroundLayerFarAssetPath = '${linkedListAssetRoot}background/layer-far.png';
 
-/// 1376x768, RGBA with real alpha in the arch openings, horizontally
-/// tileable — the *intermediate* backdrop layer; its transparent gaps are
-/// what reveals [backgroundLayerFarAssetPath] behind it.
+/// 2138x736, real alpha in the arch openings (keyed out of a painted
+/// checkerboard by tools/linked_list/process_new_assets.py) — the
+/// *intermediate* layer; its gaps reveal [backgroundLayerFarAssetPath].
 const String backgroundLayerMidAssetPath = '${linkedListAssetRoot}background/layer-mid.png';
+
+/// 1840x736, real alpha: stalactites and hanging chains along the top,
+/// stalagmites along the bottom, empty in between. Drawn *in front of* the
+/// gameplay and scrolling faster than it — the nearest plane of the scene.
+/// The two tall end spires of the delivered frame are cropped off by
+/// process_new_assets.py so they never sweep across the wagons.
+const String backgroundForegroundAssetPath =
+    '${linkedListAssetRoot}background/foreground-frame.png';
 
 /// 6-frame 32x32 spritesheet (sheet is 192x32).
 const String fxSparkEmberAssetPath = '${linkedListAssetRoot}effects/particles/spark-ember.png';
@@ -54,25 +63,49 @@ const int fxPriorityChainAnchor = -2;
 /// reproduces: 0 = pinned to the screen (infinitely far), 1 = pinned to the
 /// world (moves exactly with gameplay). `far` < `mid` < 1 gives the depth
 /// ordering the module asks for.
+/// A factor above 1 scrolls *faster* than the world — the foreground.
 const double parallaxFactorFar = 0.25;
 const double parallaxFactorMid = 0.55;
+const double parallaxFactorForeground = 1.25;
+
+/// World px per image px of each layer — the second depth cue: the farther
+/// the plane, the smaller its detail. Chosen against the 855px-tall view
+/// (see `arenaCameraZoom`): far just reaches the top of the view, mid
+/// overflows it, the foreground is the coarsest.
+///
+/// Coverage of the camera's pan without leaning on the mirror tiling
+/// (arena 3200, view 1520, so the camera travels 1680px):
+///  * far: 2137 x 1.18 = 2522px; needs 1520 + 0.25 x 1680 = 1940;
+///  * mid: 2138 x 1.30 = 2779px; needs 1520 + 0.55 x 1680 = 2444.
+/// Both panoramas therefore show their cave walls only past the arena's
+/// ends; the foreground (1.25 x 1680 of travel) is always tiled.
+const double parallaxScaleFar = 1.18;
+const double parallaxScaleMid = 1.3;
+const double parallaxScaleForeground = 1.4;
+
+/// How far below the canvas bottom the foreground's base is pushed, so only
+/// the tips of its stalagmites rise into the lava band (the tallest reach
+/// about y 800, the lowest wagon's base) and its stalactites stay above the
+/// rail.
+const double parallaxForegroundDrop = 50;
+
+/// Above the player (0) and the wagons (`vagaoPriority`, 1) — it is the
+/// nearest plane — and below the arena dim, so cinematics dim it too.
+const int fxPriorityForeground = 2;
 
 /// Height of the haze fade each layer paints over its own top edge, down
-/// into [parallaxSkyFillColor]. Sized so neither fade reaches the layer
-/// below it: `mid` tops out at canvas y 173 and `far` at 302, so mid's
-/// 44px fade ends at 217, comfortably above far's edge.
-const double parallaxTopFadeFar = 58;
-const double parallaxTopFadeMid = 44;
+/// into [parallaxSkyFillColor]. Only `far` has an edge inside the view
+/// (y 73 at 1.18); `mid` starts above it.
+const double parallaxTopFadeFar = 40;
+const double parallaxTopFadeMid = 0;
 
-/// Solid fill painted behind every layer, covering the unpainted band the
-/// height difference leaves at the top (layer-far is 639px tall against
-/// layer-mid's 768px, both aligned by the canvas base).
+/// Solid fill painted behind every layer, covering whatever the camera
+/// shows above `far`'s top edge.
 ///
-/// Sampled from layer-far.png itself: the modal colour of its top rows is
-/// RGB(152, 140, 152) — the pale, misty "sky" the cave ceiling hangs into
-/// (those rows' *median* is dark, but that's the ceiling rock drawn in
-/// front of the mist, not the sky behind it).
-const Color parallaxSkyFillColor = Color(0xFF988C98);
+/// Sampled from the new layer-far.png: its top rows are the cave ceiling,
+/// modal RGB(12, 8, 24) — a near-black violet, so the fill reads as the
+/// ceiling continuing up into darkness.
+const Color parallaxSkyFillColor = Color(0xFF0C0818);
 
 // ---------------------------------------------------------------------------
 // Lighting.
@@ -125,7 +158,7 @@ const double bossEyeFrameY = 108.5;
 
 /// Wagon: the cart body is 172 native px wide, which at the calibrated
 /// ≈45px-height scale (0.3879) renders as ≈66.7px.
-const double vagaoContactShadowWidth = 158; // Módulo 16: 66 x 2.4
+const double vagaoContactShadowWidth = 123; // vagão a 84px: 158 x 0.78
 const double vagaoContactShadowOpacity = 0.45;
 
 /// The wagon's *visible* base is not its anchor. Every regenerated
@@ -142,7 +175,7 @@ const double vagaoContactShadowOpacity = 0.45;
 ///
 /// Módulo 13: recomputed from -13.9 (which was the old 417x420 art's 70px
 /// of padding) for the regenerated asset set.
-const double vagaoContactShadowYOffset = -27; // Módulo 16: 29px nativos x 0.931
+const double vagaoContactShadowYOffset = -21; // 29px nativos x 0.724
 
 // ---------------------------------------------------------------------------
 // Boss rim light.
@@ -186,7 +219,7 @@ const double bossSmokeHeight = 100;
 /// wagon's sprite. Applied to the wagon's *visual child only* — the `Vagao`
 /// component itself and its `platformHitbox` never move, so landing
 /// geometry during `tremor` is bit-for-bit what it was before.
-const double vagaoTremorJitterAmplitude = 3; // Módulo 16: vagão 2.4x maior
+const double vagaoTremorJitterAmplitude = 2.5; // vagão a 84px
 
 /// Spark emitter cadence and geometry while a wagon is in `tremor`.
 const double sparkEmberStepTime = 0.07;
@@ -404,11 +437,11 @@ const double bossContactShadowOpacity = 0.5;
 /// for the node about to be taken out, gold-white for the shove coming in
 /// at slot 0. Reading the *colour* is the skill the fight asks for, which
 /// is why the geometry deliberately does not vary.
-const double slotTelegraphDiameter = 190; // Módulo 16: vagão 2.4x maior
+const double slotTelegraphDiameter = 150; // vagão a 84px: 190 x 0.78
 
 /// How far above the slot's ground point the ring is centred, so it reads
 /// as marking the wagon's roof rather than the rail under it.
-const double slotTelegraphHeightAboveGround = 80;
+const double slotTelegraphHeightAboveGround = 62; // 80 x 0.78
 
 /// RemoverNo: the node is about to shake loose and fall.
 const Color removerNoTelegraphColor = Color(0xFFFF7A3D);

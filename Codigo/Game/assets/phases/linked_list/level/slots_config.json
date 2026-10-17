@@ -1,77 +1,77 @@
 {
   "canvas": {
-    "width": 2960,
+    "width": 3200,
     "height": 941,
-    "source": "caverna-gotica-pixelart.png"
+    "source": "background/layer-far.png + layer-mid.png + foreground-frame.png"
   },
   "track": {
     "type": "linear_path",
     "orientation": "horizontal_zigzag",
     "slotCount": 8,
-    "startX": 2404.6,
-    "endX": 304.6,
-    "note": "Gerado por tools/linked_list/gen_slots_config.py (Modulo 16). Slot 0 (head) encosta nas correntes da doca do boss; slot 7 e a cauda (next = null)."
+    "startX": 2644.6,
+    "endX": 264.6,
+    "note": "Gerado por tools/linked_list/gen_slots_config.py . Slot 0 (head) encosta nas correntes da doca do boss; slot 7 e a cauda (next = null)."
   },
   "slots": [
     {
       "index": 0,
-      "x": 2404.6,
-      "y": 805.0,
+      "x": 2644.6,
+      "y": 790.0,
       "next": 1,
       "prev": null
     },
     {
       "index": 1,
-      "x": 2104.6,
-      "y": 700.0,
+      "x": 2304.6,
+      "y": 690.0,
       "next": 2,
       "prev": 0
     },
     {
       "index": 2,
-      "x": 1804.6,
-      "y": 790.0,
+      "x": 1964.6,
+      "y": 815.0,
       "next": 3,
       "prev": 1
     },
     {
       "index": 3,
-      "x": 1504.6,
-      "y": 680.0,
+      "x": 1624.6,
+      "y": 700.0,
       "next": 4,
       "prev": 2
     },
     {
       "index": 4,
-      "x": 1204.6,
-      "y": 780.0,
+      "x": 1284.6,
+      "y": 575.0,
       "next": 5,
       "prev": 3
     },
     {
       "index": 5,
-      "x": 904.6,
-      "y": 690.0,
+      "x": 944.6,
+      "y": 720.0,
       "next": 6,
       "prev": 4
     },
     {
       "index": 6,
       "x": 604.6,
-      "y": 790.0,
+      "y": 820.0,
       "next": 7,
       "prev": 5
     },
     {
       "index": 7,
-      "x": 304.6,
-      "y": 700.0,
+      "x": 264.6,
+      "y": 735.0,
       "next": null,
       "prev": 6
     }
   ],
   "boss": {
-    "x": 2554.6,
+    "x": 2794.6,
     "y": 690.0,
     "anchor": "visible_foot",
     "facing": "left"
@@ -83,99 +83,99 @@
   },
   "decorativeAnchors": {},
   "chainConnections": {
-    "attachHeightAboveGround": 80,
+    "attachHeightAboveGround": 62,
     "note": "O boss nao tem segmento proprio: as correntes desenhadas na doca chegam ao slot 0.",
     "connections": [
       {
         "from": 0,
         "to": 1,
         "fromAnchor": {
-          "x": 2404.6,
-          "y": 725.0
+          "x": 2644.6,
+          "y": 728.0
         },
         "toAnchor": {
-          "x": 2104.6,
-          "y": 620.0
+          "x": 2304.6,
+          "y": 628.0
         },
-        "distance": 317.8
+        "distance": 354.4
       },
       {
         "from": 1,
         "to": 2,
         "fromAnchor": {
-          "x": 2104.6,
-          "y": 620.0
+          "x": 2304.6,
+          "y": 628.0
         },
         "toAnchor": {
-          "x": 1804.6,
-          "y": 710.0
+          "x": 1964.6,
+          "y": 753.0
         },
-        "distance": 313.2
+        "distance": 362.2
       },
       {
         "from": 2,
         "to": 3,
         "fromAnchor": {
-          "x": 1804.6,
-          "y": 710.0
+          "x": 1964.6,
+          "y": 753.0
         },
         "toAnchor": {
-          "x": 1504.6,
-          "y": 600.0
+          "x": 1624.6,
+          "y": 638.0
         },
-        "distance": 319.5
+        "distance": 358.9
       },
       {
         "from": 3,
         "to": 4,
         "fromAnchor": {
-          "x": 1504.6,
-          "y": 600.0
+          "x": 1624.6,
+          "y": 638.0
         },
         "toAnchor": {
-          "x": 1204.6,
-          "y": 700.0
+          "x": 1284.6,
+          "y": 513.0
         },
-        "distance": 316.2
+        "distance": 362.2
       },
       {
         "from": 4,
         "to": 5,
         "fromAnchor": {
-          "x": 1204.6,
-          "y": 700.0
+          "x": 1284.6,
+          "y": 513.0
         },
         "toAnchor": {
-          "x": 904.6,
-          "y": 610.0
+          "x": 944.6,
+          "y": 658.0
         },
-        "distance": 313.2
+        "distance": 369.6
       },
       {
         "from": 5,
         "to": 6,
         "fromAnchor": {
-          "x": 904.6,
-          "y": 610.0
+          "x": 944.6,
+          "y": 658.0
         },
         "toAnchor": {
           "x": 604.6,
-          "y": 710.0
+          "y": 758.0
         },
-        "distance": 316.2
+        "distance": 354.4
       },
       {
         "from": 6,
         "to": 7,
         "fromAnchor": {
           "x": 604.6,
-          "y": 710.0
+          "y": 758.0
         },
         "toAnchor": {
-          "x": 304.6,
-          "y": 620.0
+          "x": 264.6,
+          "y": 673.0
         },
-        "distance": 313.2
+        "distance": 350.5
       }
     ],
     "endAnchors": [
@@ -183,13 +183,13 @@
         "id": "track_end",
         "sprite": "left",
         "tip": {
-          "x": 154.6,
-          "y": 600.0
+          "x": 114.6,
+          "y": 653.0
         },
         "chainToSlot": 7,
         "toAnchor": {
-          "x": 304.6,
-          "y": 620.0
+          "x": 264.6,
+          "y": 673.0
         },
         "distance": 151.3,
         "note": "Placa cravada na rocha a esquerda da cauda da lista."
@@ -198,9 +198,9 @@
   },
   "overheadRail": {
     "note": "Viga de onde os vagoes pendem (wagons/spritesheets/rail-beam.png).",
-    "bottomY": 430,
+    "bottomY": 340,
     "fromX": 0,
-    "toX": 2407.6
+    "toX": 2647.6
   },
   "lava": {
     "bottomY": 941

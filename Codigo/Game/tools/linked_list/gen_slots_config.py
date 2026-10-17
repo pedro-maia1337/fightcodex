@@ -15,17 +15,21 @@ OUT = Path("assets/phases/linked_list/level/slots_config.json")
 
 # --- Arena -------------------------------------------------------------------
 
-# A altura continua a do canvas do fundo (941): os fundos da fase não mudam
-# e são alinhados pela base. Só a largura cresce; as camadas de parallax
-# repetem na horizontal.
-CANVAS_W = 2960
+# A altura continua 941 (lava, linha de morte e câmera presa embaixo). A
+# largura cresceu para o espaçamento de 340px; as camadas novas do fundo
+# (2137x736) são panoramas centralizados na arena, cada uma na sua escala.
+CANVAS_W = 3200
 CANVAS_H = 941
 
 SLOT_COUNT = 8
-SLOT_SPACING = 300
-# Alturas do chão de cada slot (cabeça -> cauda). Degraus de até ~110px:
-# pulo simples para descer, duplo/dash para subir.
-SLOT_Y = [805, 700, 790, 680, 780, 690, 790, 700]
+SLOT_SPACING = 340
+# Alturas do chão de cada slot (cabeça -> cauda); o slot 0 é recalculado
+# pela doca. O player vai da cauda (7) para a cabeça (0): sobe, sobe até o
+# ponto alto no slot 4 (575, o pico da lista, ~250px acima dos vales),
+# desce em dois degraus e sobe de novo antes da doca. Degraus de 85-145px,
+# nenhum acima de 150: com o pulo da fase (ápice 232px) todos saem num pulo
+# simples; o duplo fica de folga para corrigir.
+SLOT_Y = [790, 690, 815, 700, 575, 720, 820, 735]
 
 # --- Doca (medida em doca-v2.png, ver process_new_assets.py) -----------------
 
@@ -42,10 +46,16 @@ DECK_Y = 690                     # tampo da doca = pé visível do boss
 # — a doca "engata" na cabeça da lista. A altura faz as correntes baterem
 # no corpo do vagão.
 SLOT0_TO_BOSS = 150
-SLOT0_GROUND_BELOW_DECK = 115
+# Vagão de 84px (corpo de 21 a 105px acima do chão): com o chão 100px abaixo
+# do tampo, as correntes da doca (30 e 66px abaixo do tampo) batem no corpo.
+SLOT0_GROUND_BELOW_DECK = 100
 
 DEATH_Y = 905
-CHAIN_ATTACH_HEIGHT = 80  # altura do engate acima do chão do slot
+CHAIN_ATTACH_HEIGHT = 62  # altura do engate acima do chão do slot (80 x 0.78)
+
+# Base da viga do trilho. Acima do topo das correntes de suspensão do slot
+# mais alto (575 - 174 = 401), para que até o pico pendure de algum lugar.
+RAIL_BOTTOM_Y = 340
 
 
 def main():
@@ -84,14 +94,14 @@ def main():
     to_anchor = attach(tail)
 
     config = {
-        "canvas": {"width": CANVAS_W, "height": CANVAS_H, "source": "caverna-gotica-pixelart.png"},
+        "canvas": {"width": CANVAS_W, "height": CANVAS_H, "source": "background/layer-far.png + layer-mid.png + foreground-frame.png"},
         "track": {
             "type": "linear_path",
             "orientation": "horizontal_zigzag",
             "slotCount": SLOT_COUNT,
             "startX": slots[0]["x"],
             "endX": tail["x"],
-            "note": "Gerado por tools/linked_list/gen_slots_config.py (Modulo 16). "
+            "note": "Gerado por tools/linked_list/gen_slots_config.py . "
                     "Slot 0 (head) encosta nas correntes da doca do boss; slot 7 e a cauda (next = null).",
         },
         "slots": slots,
@@ -123,7 +133,7 @@ def main():
         },
         "overheadRail": {
             "note": "Viga de onde os vagoes pendem (wagons/spritesheets/rail-beam.png).",
-            "bottomY": 430,
+            "bottomY": RAIL_BOTTOM_Y,
             "fromX": 0,
             "toX": round(dock_left + 40, 1),
         },

@@ -21,8 +21,9 @@ const String fxWhistleRingAssetPath = '${_particles}whistle-ring.png';
 const String fxImpactStarAssetPath = '${_particles}impact-star.png';
 const String fxSteamPuffAssetPath = '${_particles}steam-puff.png';
 
-/// Acima dos vagões e do boss (prioridade 0), abaixo do overlay de combate.
-const int fxPriorityPhaseEffects = 2;
+/// Acima dos vagões (1), do foreground (2) e do dim (3), abaixo do overlay
+/// de combate (5).
+const int fxPriorityPhaseEffects = 4;
 
 /// 64x64 nativos x2: a coluna de lava sobe ~70px de mundo.
 const double lavaSplashWidth = 160;

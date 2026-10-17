@@ -211,13 +211,13 @@ void main() {
   test('calibration constants (Módulo 16 scale) hold', () async {
     final game = await bootGame();
 
-    // 110px player (unchanged), ≈108px wagon body, 240px boss, ≈145px jump
+    // 110px player (unchanged), ≈84px wagon body, 240px boss, ≈145px jump
     // apex — recomputed here from the live constants rather than restated,
     // so a change to any of them fails this test.
     expect(playerRenderedHeightPx, closeTo(110, 0.01));
     expect(
       vagaoDisplayWidth / vagaoNativeCanvasWidth * vagaoOpaqueHeightNative,
-      closeTo(108, 0.5),
+      closeTo(84, 0.5),
     );
     expect(
       game.boss.size.y * (bossOpaqueHeightNative / bossFrameSize),
@@ -228,8 +228,8 @@ void main() {
       (playerJumpVelocity * playerJumpVelocity) / (2 * playerGravity),
       closeTo(145, 0.5),
     );
-    // Collider top surface ≈91px above the wagon base (38 x 2.4).
-    expect(vagaoColliderOffsetY - vagaoColliderHeight, closeTo(-91, 0.01));
+    // Collider top surface ≈71px above the wagon base (91 x 0.78).
+    expect(vagaoColliderOffsetY - vagaoColliderHeight, closeTo(-71, 0.01));
     // deathZone comes from the config: just above the lava surface.
     expect(game.arenaConfig.deathZone.y, 905);
   });

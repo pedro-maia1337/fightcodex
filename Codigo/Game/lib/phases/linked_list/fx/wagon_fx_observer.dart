@@ -15,7 +15,7 @@ import 'linked_list_particles.dart';
 /// come off the wagon's roof line rather than out of thin air. Read as a
 /// visual reference only — this module neither defines nor changes that
 /// collider geometry.
-const double _sparkEmitY = -110; // Módulo 16: altura do pouso no vagão 2.4x
+const double _sparkEmitY = -86; // teto do vagão de 84px (-110 x 0.78)
 
 /// Vertical spread of the one-shot ember bursts around [_sparkEmitY].
 const double _sparkSpreadY = 50;

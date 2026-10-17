@@ -512,6 +512,56 @@ def lava():
     save(np.clip(np.concatenate(frames, axis=0), 0, 255), "effects/lava-floor.png")
 
 
+# ---------------------------------------------------------------------------
+# Fundo (parallax)
+# ---------------------------------------------------------------------------
+
+# Colunas nativas do foreground-frame.png que viram o tile: fora delas ficam
+# as torres altas das pontas (passam de 40% da altura), que, repetidas pelo
+# tile espelhado, cobririam os vagões ao passar na frente da câmera.
+FOREGROUND_CROP_X = (150, 1990)
+
+
+def backdrop():
+    """As três camadas do fundo, na resolução nova (2137x736).
+
+    * ``layer-far``: veio opaca (RGB); só ganha o canal alfa;
+    * ``layer-mid``: veio **sem alfa**, com o xadrez pintado nos vãos dos
+      arcos — mas nos tons 255/215, não nos 236/252 que
+      :func:`remove_checkerboard` reconhece. Aqui o critério é mais simples,
+      porque a camada não tem branco próprio (lanternas e lava são quentes,
+      saturadas): todo pixel claro e sem saturação é fundo, mais uma franja
+      de 2px do contorno suavizado contra o branco;
+    * ``foreground-frame``: alfa real; limpa a névoa e corta as pontas
+      (ver ``FOREGROUND_CROP_X``).
+
+    As três são desenhadas com tile espelhado (``ParallaxLayer``), então
+    não precisam emendar sozinhas.
+    """
+    far = load_rgba("layer-far.png")
+    far[..., 3] = 255
+    save(far, "background/layer-far.png")
+
+    mid = load_rgba("layer-mid.png")
+    rgb = mid[..., :3].astype(int)
+    lo, hi = rgb.min(-1), rgb.max(-1)
+    background = (lo >= 200) & (hi - lo <= 14)
+    for _ in range(2):
+        fringe = ndimage.binary_dilation(background) & ~background
+        fringe &= (lo >= 150) & (hi - lo <= 26)
+        background |= fringe
+    # Pontinhos de xadrez presos entre pedras (menores que um quadrado).
+    background = ndimage.binary_closing(background, iterations=1) | background
+    mid[..., 3] = np.where(background, 0, 255)
+    mid = clean_alpha(mid, min_island=20)
+    print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
+    save(mid, "background/layer-mid.png")
+
+    fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
+    x0, x1 = FOREGROUND_CROP_X
+    save(fg[:, x0:x1], "background/foreground-frame.png")
+
+
 def main():
     import sys
     if "--only" in sys.argv:
