@@ -1,0 +1,586 @@
+"""Tratamento dos assets entregues em assets/phases/linked_list/new-assets.
+
+Uso (a partir de Codigo/Game):
+    python -I tools/linked_list/process_new_assets.py
+
+Os originais em new-assets/ não são alterados; as versões tratadas vão para
+as pastas definitivas da fase. Cada etapa está documentada na função dela.
+"""
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+ROOT = Path("assets/phases/linked_list")
+SRC = ROOT / "new-assets"
+
+# Calibração do sprite atual do boss (boss/sprite.png, células de 300px):
+# altura opaca média do idle = 235.5px nativos; pé (base do bbox) na linha
+# 266.5 da célula. Ver vagoneiro_boss.dart (bossOpaqueHeightNative,
+# bossFrameBottomPadNative).
+BOSS_CELL = 300
+BOSS_IDLE_HEIGHT = 235.5
+BOSS_FOOT_ROW = 266
+
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+
+def load_rgba(name):
+    return np.asarray(Image.open(SRC / name).convert("RGBA")).copy()
+
+
+def save(arr, rel):
+    path = ROOT / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(arr.astype(np.uint8), "RGBA").save(path, optimize=True)
+    print(f"wrote {path} {arr.shape[1]}x{arr.shape[0]}")
+
+
+def remove_checkerboard(rgba, keep_points=(), object_mask=None):
+    """Remove o xadrez claro pintado no fundo (o gerador não exportou alfa).
+
+    Fundo = pixels quase brancos e sem saturação (os dois tons do xadrez,
+    ~236 e ~252, em quadrados de ~17px). Duas etapas:
+
+    1. tudo o que é fundo **conectado à borda** sai;
+    2. bolsões fechados (o laço da corrente, os furos entre os elos, o vão
+       entre a chaminé e a rocha) saem quando ao menos metade dos pixels
+       é cinza puro num dos dois tons do xadrez.
+
+    A etapa 2 não distingue sozinha um bolsão de xadrez de um branco puro
+    da própria arte (luva, núcleo do fogo). Para isso:
+    * ``keep_points``: pontos (x, y) dentro de áreas brancas da arte que
+      devem ficar — conferidos à mão no zoom;
+    * ``object_mask``: máscara do mesmo objeto numa versão com alfa real
+      (a doca normal, para a superaquecida): bolsões dentro dela ficam se
+      estiverem cercados de brilho.
+    """
+    rgb = rgba[..., :3].astype(int)
+    lo, hi = rgb.min(-1), rgb.max(-1)
+    tone = rgb.mean(-1)
+    bg_like = (lo >= 226) & (hi - lo <= 12)
+    checker_pure = (hi - lo <= 3) & (
+        (np.abs(tone - 236) <= 5) | (np.abs(tone - 252) <= 4)
+    )
+
+    labels, count = ndimage.label(bg_like)
+    border = set(np.unique(
+        np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
+    ).tolist()) - {0}
+    background = np.isin(labels, list(border))
+
+    protected = {labels[y, x] for x, y in keep_points} - {0}
+    for idx in range(1, count + 1):
+        if idx in border or idx in protected:
+            continue
+        comp = labels == idx
+        if comp.sum() < 15 or checker_pure[comp].mean() < 0.5:
+            continue
+        if object_mask is not None and object_mask[comp].mean() >= 0.5:
+            # Dentro do objeto, só fica o branco cercado de brilho quente
+            # (núcleo do fogo, vidro da lanterna, rachaduras incandescentes);
+            # branco cercado de ferro escuro é xadrez visto pelo furo do elo.
+            ring = ndimage.binary_dilation(comp, iterations=2) & ~comp
+            if tone[ring].mean() > 150:
+                continue
+        background |= comp
+
+    # Franja: pixels claros e dessaturados encostados no fundo (a borda da
+    # arte foi suavizada contra o xadrez branco e ficou com um contorno
+    # claro). Duas passadas de 1px.
+    for _ in range(2):
+        fringe = ndimage.binary_dilation(background) & ~background
+        fringe &= (lo >= 175) & (hi - lo <= 28)
+        background |= fringe
+
+    out = rgba.copy()
+    out[..., 3] = np.where(background, 0, 255)
+    out[background, :3] = 0
+    return out
+
+
+def clean_alpha(rgba, floor=14, min_island=6):
+    """Zera névoa de alfa baixo e pontinhos soltos de poucos pixels."""
+    out = rgba.copy()
+    a = out[..., 3]
+    a[a < floor] = 0
+    labels, count = ndimage.label(a > 0)
+    if count:
+        sizes = ndimage.sum(np.ones_like(labels), labels, index=np.arange(1, count + 1))
+        small = np.isin(labels, np.where(sizes < min_island)[0] + 1)
+        a[small] = 0
+    out[a == 0, :3] = 0
+    return out
+
+
+def resize_rgba(rgba, scale):
+    """Redimensiona com alfa pré-multiplicado (sem halo escuro nas bordas)."""
+    img = Image.fromarray(rgba, "RGBA").convert("RGBa")
+    w, h = img.size
+    img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.LANCZOS)
+    out = np.asarray(img.convert("RGBA")).copy()
+    out[out[..., 3] < 8] = 0
+    return out
+
+
+def split_frames(rgba, expected, min_gap=12):
+    """Separa quadros de uma tira por colunas vazias de alfa.
+
+    Componentes pequenos que caem num vão (estrelas, o quepe voando) ficam
+    com o quadro mais próximo, porque o corte é feito pelos vãos largos
+    entre os personagens, não por componente.
+    """
+    cols = (rgba[..., 3] > 0).any(0)
+    runs, start = [], None
+    for x, filled in enumerate(cols):
+        if filled and start is None:
+            start = x
+        elif not filled and start is not None:
+            runs.append([start, x])
+            start = None
+    if start is not None:
+        runs.append([start, len(cols)])
+
+    # Junta trechos separados por vãos pequenos até sobrarem `expected`.
+    while len(runs) > expected:
+        gaps = [runs[i + 1][0] - runs[i][1] for i in range(len(runs) - 1)]
+        i = int(np.argmin(gaps))
+        runs[i] = [runs[i][0], runs[i + 1][1]]
+        del runs[i + 1]
+    if len(runs) != expected:
+        raise ValueError(f"esperava {expected} quadros, achei {len(runs)}")
+    return [rgba[:, a:b] for a, b in runs]
+
+
+def main_component_bbox(rgba):
+    """Bbox do maior componente opaco (o corpo, sem estrelas/vapor soltos)."""
+    labels, count = ndimage.label(rgba[..., 3] > 40)
+    sizes = ndimage.sum(np.ones_like(labels), labels, index=np.arange(1, count + 1))
+    main = labels == (int(np.argmax(sizes)) + 1)
+    ys, xs = np.where(main)
+    return xs.min(), ys.min(), xs.max(), ys.max()
+
+
+def trim(rgba):
+    ys, xs = np.where(rgba[..., 3] > 0)
+    return rgba[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1], xs.min(), ys.min()
+
+
+def _fit_detached(frame, oy):
+    """Traz para dentro da célula as peças soltas que passam do topo.
+
+    Ex.: o quepe voando no 1º quadro da derrota. Só peças **separadas** do
+    corpo descem — o corpo e os pés ficam onde o registro mandou — e descem
+    o mínimo para caber, com 2px de folga.
+    """
+    limit = -oy + 2  # primeira linha do quadro que ainda cabe na célula
+    labels, count = ndimage.label(frame[..., 3] > 0)
+    if count == 0:
+        return frame
+    sizes = ndimage.sum(np.ones_like(labels), labels, index=np.arange(1, count + 1))
+    main = int(np.argmax(sizes)) + 1
+    out = frame.copy()
+    for idx in range(1, count + 1):
+        if idx == main:
+            continue
+        rows, cols = np.where(labels == idx)
+        if rows.min() >= limit:
+            continue
+        shift = limit - rows.min()
+        pixels = frame[rows, cols]
+        out[rows, cols] = 0
+        target = rows + shift
+        inside = target < frame.shape[0]
+        # Desenha a peça movida por cima do que já houver ali.
+        out[target[inside], cols[inside]] = pixels[inside]
+    return out
+
+
+def _feet_centre_x(frame):
+    """Centro x dos pés: média das colunas opacas nas 24 linhas de baixo do
+    corpo. Registro estável entre poses — o apito tem uma nuvem de vapor
+    presa ao corpo que puxaria o centro do bbox para o lado."""
+    a = frame[..., 3] > 40
+    ys = np.where(a.any(1))[0]
+    bottom = ys.max()
+    band = a[max(0, bottom - 24): bottom + 1]
+    return float(np.where(band)[1].mean())
+
+
+# Centro dos pés no idle do sprite.png (média das 6 colunas: 145..149).
+BOSS_FEET_X = 147
+
+
+def _place_frames(frames, scale):
+    """Monta uma tira de células de 300px a partir de quadros recortados:
+    escala única, base do corpo na linha 266, pés em [BOSS_FEET_X].
+
+    Se algum quadro da tira passar da borda (a nuvem do apito, a mão do
+    arremesso), a tira **inteira** recua o necessário — um deslocamento
+    por fileira, como as poses do próprio sprite.png já têm, em vez de
+    cortar a arte ou sacudir o corpo entre quadros."""
+    scaled = [resize_rgba(trim(f)[0], scale) for f in frames]
+    feet = [_feet_centre_x(f) for f in scaled]
+    right = max(f.shape[1] - x for f, x in zip(scaled, feet))
+    left = max(feet)
+    feet_x = min(BOSS_FEET_X, BOSS_CELL - 2 - right)
+    feet_x = max(feet_x, left + 2)
+    sheet = np.zeros((BOSS_CELL, BOSS_CELL * len(frames), 4), np.uint8)
+    for i, (frame, fx) in enumerate(zip(scaled, feet)):
+        _, _, _, by1 = main_component_bbox(frame)
+        ox = round(feet_x - fx)
+        oy = BOSS_FOOT_ROW - by1
+        frame = _fit_detached(frame, oy)
+        top = int(np.where(frame[..., 3] > 0)[0].min())
+        frame, oy = frame[top:], oy + top
+        h, w = frame.shape[:2]
+        sx0, sy0 = max(0, -ox), max(0, -oy)
+        dx0, dy0 = max(0, ox), max(0, oy)
+        cw = min(w - sx0, BOSS_CELL - dx0)
+        ch = min(h - sy0, BOSS_CELL - dy0)
+        if cw < w or ch < h:
+            print(f"  aviso: quadro {i + 1} cortado em {w - cw}x{h - ch}px")
+        cell = sheet[:, i * BOSS_CELL:(i + 1) * BOSS_CELL]
+        src = frame[sy0:sy0 + ch, sx0:sx0 + cw]
+        dst = cell[dy0:dy0 + ch, dx0:dx0 + cw]
+        cell[dy0:dy0 + ch, dx0:dx0 + cw] = np.where(src[..., 3:4] > 0, src, dst)
+    return sheet
+
+
+def soco():
+    """`boss/soco.png` (entregue antes, alfa real): grade 4x4 de 376px —
+    fileira 0 pose de briga, 1 apito, 2 arremesso de corrente, 3 atordoado.
+    Vira `boss/soco-grid.png`, 4x4 de 300px, na escala e na linha de pé do
+    `sprite.png`. A escala sai da altura do corpo na fileira 0, coluna 0
+    (a pose em pé mais próxima do idle)."""
+    src = np.asarray(Image.open(ROOT / "boss/soco.png").convert("RGBA")).copy()
+    src = clean_alpha(src, min_island=30)
+    cell = 376
+    cells = [[src[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] for c in range(4)]
+             for r in range(4)]
+    _, y0, _, y1 = main_component_bbox(trim(cells[0][0])[0])
+    scale = BOSS_IDLE_HEIGHT / (y1 - y0 + 1)
+    rows = [_place_frames(row, scale) for row in cells]
+    print(f"  soco: escala {scale:.4f}")
+    save(np.concatenate(rows, axis=0), "boss/soco-grid.png")
+
+
+def boss_sheet(name, frames_expected, reference_frame, out_rel, keep_points=()):
+    """Converte uma tira do boss para a grade do sprite.png (células 300).
+
+    * escala: a altura do corpo no quadro de referência (pose em pé) vira os
+      235.5px do idle atual, e o mesmo fator vale para todos os quadros da
+      tira — o tamanho relativo entre poses é preservado;
+    * registro vertical: a base do corpo (pés, ou o corpo deitado) cai na
+      linha 266 da célula, a mesma linha de pé do sprite.png;
+    * registro horizontal: centro do corpo no centro da célula.
+    """
+    rgba = clean_alpha(
+        remove_checkerboard(load_rgba(name), keep_points=keep_points),
+        min_island=30,
+    )
+    frames = split_frames(rgba, frames_expected)
+
+    x0, y0, x1, y1 = main_component_bbox(frames[reference_frame])
+    scale = BOSS_IDLE_HEIGHT / (y1 - y0 + 1)
+
+    # Se algum quadro passar do topo da célula por poucos pixels, reduz a
+    # tira toda até caber (até 3%, dentro da variação do próprio idle,
+    # 233-241px). Acima disso, quem resolve é `_fit_detached`.
+    worst = 0
+    for frame in frames:
+        t, _, _ = trim(frame)
+        _, _, _, by1 = main_component_bbox(t)
+        worst = max(worst, (by1 + 1) * scale - (BOSS_FOOT_ROW + 1) + 2)
+    if 0 < worst and worst / (BOSS_FOOT_ROW + 1) <= 0.03:
+        scale *= (BOSS_FOOT_ROW + 1) / ((BOSS_FOOT_ROW + 1) + worst)
+
+    sheet = np.zeros((BOSS_CELL, BOSS_CELL * frames_expected, 4), np.uint8)
+    for i, frame in enumerate(frames):
+        frame, _, _ = trim(frame)
+        frame = resize_rgba(frame, scale)
+        bx0, _, bx1, by1 = main_component_bbox(frame)
+        cx = (bx0 + bx1) / 2
+        ox = round(BOSS_CELL / 2 - cx)
+        oy = BOSS_FOOT_ROW - by1
+        frame = _fit_detached(frame, oy)
+        top = int(np.where(frame[..., 3] > 0)[0].min())
+        frame, oy = frame[top:], oy + top
+        h, w = frame.shape[:2]
+        # Recorte defensivo: nada pode vazar para a célula vizinha.
+        sx0, sy0 = max(0, -ox), max(0, -oy)
+        dx0, dy0 = max(0, ox), max(0, oy)
+        cw = min(w - sx0, BOSS_CELL - dx0)
+        ch = min(h - sy0, BOSS_CELL - dy0)
+        if cw < w or ch < h:
+            print(f"  aviso: {name} quadro {i + 1} cortado em {w - cw}x{h - ch}px")
+        cell = sheet[:, i * BOSS_CELL:(i + 1) * BOSS_CELL]
+        src = frame[sy0:sy0 + ch, sx0:sx0 + cw]
+        dst = cell[dy0:dy0 + ch, dx0:dx0 + cw]
+        mask = src[..., 3:4] > 0
+        cell[dy0:dy0 + ch, dx0:dx0 + cw] = np.where(mask, src, dst)
+    print(f"  {name}: escala {scale:.4f}, {frames_expected} quadros")
+    save(sheet, out_rel)
+
+
+# ---------------------------------------------------------------------------
+# Doca
+# ---------------------------------------------------------------------------
+
+def dock():
+    """Doca normal e superaquecida no mesmo canvas 1536x1024.
+
+    A normal já veio com alfa real; só limpa a névoa. A superaquecida veio
+    com o xadrez pintado, que é removido. As duas compartilham composição,
+    então a troca em jogo é uma troca de sprite sem reposicionar nada.
+    """
+    normal = clean_alpha(load_rgba("doca-v2.png"), min_island=30)
+    heated = clean_alpha(
+        remove_checkerboard(
+            load_rgba("doca-v2-heated.png"),
+            # Sem dilatação larga: o furo dos elos é transparente na doca
+            # normal e precisa continuar contando como fundo aqui.
+            object_mask=ndimage.binary_dilation(normal[..., 3] > 10, iterations=1),
+        ),
+        min_island=30,
+    )
+    # Furos da doca normal (miolo dos elos das correntes): na superaquecida
+    # eles vieram pintados de cinza-claro em vez de xadrez puro, e o
+    # critério do xadrez não os pega. Claro e dessaturado dentro de um furo
+    # da versão normal = fundo.
+    solid = normal[..., 3] > 10
+    holes = ndimage.binary_fill_holes(solid) & ~solid
+    rgb = heated[..., :3].astype(int)
+    light = (rgb.min(-1) >= 140) & (rgb.max(-1) - rgb.min(-1) <= 30)
+    hole_bg = ndimage.binary_dilation(holes, iterations=1) & light
+    heated[hole_bg] = 0
+    print(f"  doca heated: {int(hole_bg.sum())}px de fundo removidos dos furos")
+
+    save(normal, "boss/doca-v2.png")
+    save(heated, "boss/doca-v2-heated.png")
+    # Linha do tampo (para posicionar o boss): primeira linha, de cima para
+    # baixo, em que a largura opaca salta — mesmo critério do Módulo 14.
+    for label, img in (("normal", normal), ("heated", heated)):
+        widths = (img[..., 3] > 10).sum(1)
+        top = int(np.argmax(widths > 700))
+        print(f"  doca {label}: tampo começa na linha {top} (largura {widths[top]}px)")
+
+
+# ---------------------------------------------------------------------------
+# Correntes
+# ---------------------------------------------------------------------------
+
+def chains():
+    """Grade 4x2 de elos em células quadradas, cada elo centrado.
+
+    O original é 1536x1024 com os elementos em posições livres; o
+    `ChainSegment` gira cada elo em volta do centro da célula, então o
+    centro do desenho precisa ser o centro da célula.
+    """
+    src = clean_alpha(load_rgba("chains-v2.png"), min_island=4)
+    cols, rows = 4, 2
+    sh = src.shape[0] // rows
+    # Fatia pelos vãos reais entre os elementos: os elos horizontais têm
+    # meio-elos de engate nas pontas que passam do quarto da imagem.
+    grid = [[trim(p)[0] for p in split_frames(src[r * sh:(r + 1) * sh], cols)]
+            for r in range(rows)]
+    biggest = max(max(p.shape[:2]) for row in grid for p in row)
+    cell = int(np.ceil((biggest + 16) / 32) * 32)
+    print(f"  correntes: célula {cell}px (maior elemento {biggest}px)")
+    out = np.zeros((cell * rows, cell * cols, 4), np.uint8)
+    for r in range(rows):
+        for c in range(cols):
+            piece = grid[r][c]
+            h, w = piece.shape[:2]
+            if h > cell or w > cell:
+                raise ValueError(f"elo ({r},{c}) maior que a célula: {w}x{h}")
+            # Centro pelo corpo do elo (maior componente), não pelas lascas.
+            bx0, by0, bx1, by1 = main_component_bbox(piece)
+            ox = round(cell / 2 - (bx0 + bx1) / 2)
+            oy = round(cell / 2 - (by0 + by1) / 2)
+            ox = min(max(ox, 0), cell - w)
+            oy = min(max(oy, 0), cell - h)
+            out[r * cell + oy:r * cell + oy + h, c * cell + ox:c * cell + ox + w] = piece
+    save(out, "wagons/spritesheets/chains-v2.png")
+
+
+# ---------------------------------------------------------------------------
+# Viga do trilho
+# ---------------------------------------------------------------------------
+
+def rail():
+    """Viga tileável: recorta a faixa útil e um número inteiro de períodos.
+
+    O período (distância entre as presilhas) é medido por autocorrelação da
+    própria arte, e o corte cai no meio de um vão entre presilhas, onde a
+    viga é lisa — a emenda some no tile.
+    """
+    src = clean_alpha(load_rgba("rail-beam.png"), min_island=10)
+    ys = np.where((src[..., 3] > 0).any(1))[0]
+    band = src[ys.min(): ys.max() + 1]
+
+    # Perfil de presilhas: colunas com mais pixels opacos na faixa.
+    profile = (band[..., 3] > 0).sum(0).astype(float)
+    profile -= profile.mean()
+    ac = np.correlate(profile, profile, "full")[len(profile) - 1:]
+    period = int(np.argmax(ac[150:600]) + 150)
+
+    # Presilhas = picos do perfil; corte no meio entre duas.
+    peaks = [x for x in range(1, len(profile) - 1)
+             if profile[x] > profile.max() * 0.5
+             and profile[x] >= profile[x - 1] and profile[x] >= profile[x + 1]]
+    first = peaks[0]
+    start = first + period // 2
+    n = (band.shape[1] - start) // period
+
+    # Refina o período pela menor diferença de cor na emenda.
+    best = None
+    for p in range(period - 4, period + 5):
+        end = start + n * p
+        if end >= band.shape[1]:
+            continue
+        diff = np.abs(band[:, start].astype(int) - band[:, end].astype(int)).sum()
+        if best is None or diff < best[0]:
+            best = (diff, p)
+    period = best[1]
+    tile = band[:, start: start + n * period]
+    print(f"  viga: período {period}px, {n} períodos, emenda delta={best[0]}")
+    save(tile, "wagons/spritesheets/rail-beam.png")
+
+
+# ---------------------------------------------------------------------------
+# Lava
+# ---------------------------------------------------------------------------
+
+def lava():
+    """`new-lava-flor.png`: 6 quadros empilhados na vertical (2172px de
+    largura), com alfa real — a faixa pedida.
+
+    * **separação**: cada quadro termina onde a lava opaca acaba (a média
+      de alfa da linha despenca de ~245 para <100); o brilho do quadro
+      seguinte começa logo abaixo, já em alfa ~20, então cada quadro vai da
+      base do anterior até a própria base;
+    * **altura comum**: todos alinhados pela base da lava numa altura única
+      (a do quadro mais alto); o que sobra em cima é transparente;
+    * **topo**: o brilho começava num degrau de alfa ~20 (corte do
+      gerador); as primeiras linhas recebem uma rampa até zero;
+    * **tile**: as últimas 32 colunas são cruzadas sobre as primeiras, para
+      a faixa repetir sem emenda (mais largo que isso deixava placas de
+      crosta "fantasma" sobrepostas na emenda).
+
+    Saída: os 6 quadros empilhados (1 coluna x 6 linhas), como foram
+    entregues — numa linha só seriam 12.6 mil px de largura, acima do
+    limite de textura de muitas GPUs.
+    """
+    src = load_rgba("new-lava-flor.png").astype(float)
+    row_alpha = src[..., 3].mean(1)
+    # A queda pode levar 2-3 linhas (246 -> 220 -> 20): a base é a primeira
+    # linha abaixo de 100 logo depois de uma linha acima de 200.
+    bottoms = []
+    for r in range(1, len(row_alpha)):
+        if row_alpha[r] < 100 and row_alpha[max(0, r - 3):r].max() > 200:
+            if not bottoms or r - bottoms[-1] > 10:
+                bottoms.append(r)
+    if len(bottoms) != 6:
+        raise ValueError(f"esperava 6 quadros de lava, achei {len(bottoms)}")
+
+    tops = [0] + bottoms[:-1]
+    height = max(b - t for t, b in zip(tops[1:], bottoms[1:]))
+    fade = 24
+    xf = 32
+
+    frames = []
+    for top, bottom in zip(tops, bottoms):
+        top = max(top, bottom - height)
+        band = src[top:bottom].copy()
+        pad = np.zeros((height - band.shape[0], band.shape[1], 4))
+        band = np.concatenate([pad, band], axis=0)
+        ramp = np.ones(height)
+        start = height - (bottom - top)
+        ramp[start:start + fade] = np.linspace(0, 1, fade)
+        band[..., 3] *= ramp[:, None]
+
+        w = band.shape[1]
+        t = np.linspace(0, 1, xf)[None, :, None]
+        band[:, :xf] = band[:, :xf] * t + band[:, w - xf:] * (1 - t)
+        frames.append(band[:, : w - xf])
+
+    print(f"  lava: 6 quadros de {frames[0].shape[1]}x{height}, bases {bottoms}")
+    save(np.clip(np.concatenate(frames, axis=0), 0, 255), "effects/lava-floor.png")
+
+
+# ---------------------------------------------------------------------------
+# Fundo (parallax)
+# ---------------------------------------------------------------------------
+
+# Colunas nativas do foreground-frame.png que viram o tile: fora delas ficam
+# as torres altas das pontas (passam de 40% da altura), que, repetidas pelo
+# tile espelhado, cobririam os vagões ao passar na frente da câmera.
+FOREGROUND_CROP_X = (150, 1990)
+
+
+def backdrop():
+    """As três camadas do fundo, na resolução nova (2137x736).
+
+    * ``layer-far``: veio opaca (RGB); só ganha o canal alfa;
+    * ``layer-mid``: veio **sem alfa**, com o xadrez pintado nos vãos dos
+      arcos — mas nos tons 255/215, não nos 236/252 que
+      :func:`remove_checkerboard` reconhece. Aqui o critério é mais simples,
+      porque a camada não tem branco próprio (lanternas e lava são quentes,
+      saturadas): todo pixel claro e sem saturação é fundo, mais uma franja
+      de 2px do contorno suavizado contra o branco;
+    * ``foreground-frame``: alfa real; limpa a névoa e corta as pontas
+      (ver ``FOREGROUND_CROP_X``).
+
+    As três são desenhadas com tile espelhado (``ParallaxLayer``), então
+    não precisam emendar sozinhas.
+    """
+    far = load_rgba("layer-far.png")
+    far[..., 3] = 255
+    save(far, "background/layer-far.png")
+
+    mid = load_rgba("layer-mid.png")
+    rgb = mid[..., :3].astype(int)
+    lo, hi = rgb.min(-1), rgb.max(-1)
+    background = (lo >= 200) & (hi - lo <= 14)
+    for _ in range(2):
+        fringe = ndimage.binary_dilation(background) & ~background
+        fringe &= (lo >= 150) & (hi - lo <= 26)
+        background |= fringe
+    # Pontinhos de xadrez presos entre pedras (menores que um quadrado).
+    background = ndimage.binary_closing(background, iterations=1) | background
+    mid[..., 3] = np.where(background, 0, 255)
+    mid = clean_alpha(mid, min_island=20)
+    print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
+    save(mid, "background/layer-mid.png")
+
+    fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
+    x0, x1 = FOREGROUND_CROP_X
+    save(fg[:, x0:x1], "background/foreground-frame.png")
+
+
+def main():
+    import sys
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
+        globals()[only]()
+        return
+    boss_sheet("derrota.png", 6, reference_frame=1, out_rel="boss/derrota.png")
+    # (870, 370): palma da luva branca no 3º quadro (girando a corrente),
+    # um bolsão fechado de branco puro que o critério do xadrez pegaria.
+    boss_sheet(
+        "provocacao.png", 4, reference_frame=3, out_rel="boss/provocacao.png",
+        keep_points=[(870, 370)],
+    )
+    dock()
+    chains()
+    rail()
+    lava()
+    soco()
+
+
+if __name__ == "__main__":
+    main()

@@ -263,6 +263,27 @@ class ChainConnectionsConfig {
   }
 }
 
+/// Módulo 16: the beam the wagons hang from.
+class OverheadRailConfig {
+  final double bottomY;
+  final double fromX;
+  final double toX;
+
+  const OverheadRailConfig({
+    required this.bottomY,
+    required this.fromX,
+    required this.toX,
+  });
+
+  factory OverheadRailConfig.fromJson(Map<String, dynamic> json) {
+    return OverheadRailConfig(
+      bottomY: (json['bottomY'] as num).toDouble(),
+      fromX: (json['fromX'] as num).toDouble(),
+      toX: (json['toX'] as num).toDouble(),
+    );
+  }
+}
+
 /// Typed, parsed contents of `slots_config.json` (see [arenaConfigAssetPath]).
 class ArenaConfig {
   final CanvasConfig canvas;
@@ -273,6 +294,10 @@ class ArenaConfig {
   final Map<String, List<DecorativeAnchor>> decorativeAnchors;
   final ChainConnectionsConfig chainConnections;
 
+  /// Módulo 16 (both optional, so an older config still parses).
+  final OverheadRailConfig? overheadRail;
+  final double? lavaBottomY;
+
   const ArenaConfig({
     required this.canvas,
     required this.track,
@@ -281,6 +306,8 @@ class ArenaConfig {
     required this.deathZone,
     required this.decorativeAnchors,
     required this.chainConnections,
+    this.overheadRail,
+    this.lavaBottomY,
   });
 
   factory ArenaConfig.fromJson(Map<String, dynamic> json) {
@@ -308,6 +335,14 @@ class ArenaConfig {
       chainConnections: ChainConnectionsConfig.fromJson(
         json['chainConnections'] as Map<String, dynamic>,
       ),
+      overheadRail: json['overheadRail'] == null
+          ? null
+          : OverheadRailConfig.fromJson(
+              json['overheadRail'] as Map<String, dynamic>,
+            ),
+      lavaBottomY:
+          ((json['lava'] as Map<String, dynamic>?)?['bottomY'] as num?)
+              ?.toDouble(),
     );
   }
 

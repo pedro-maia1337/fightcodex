@@ -8,6 +8,7 @@ import 'package:linked_list_first_phase/phases/linked_list/fx/ambient_light.dart
 import 'package:linked_list_first_phase/phases/linked_list/fx/boss_rim_light.dart';
 import 'package:linked_list_first_phase/shared/fx/glow_light.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
+import 'package:linked_list_first_phase/phases/linked_list/fx/boss_dock.dart';
 import 'package:linked_list_first_phase/phases/linked_list/wagon/chain_anchor.dart';
 import 'package:linked_list_first_phase/phases/linked_list/wagon/vagao.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/linked_list_fx_config.dart';
@@ -94,13 +95,15 @@ void main() {
     }
   });
 
-  test('the idle wagon still renders at the calibrated ≈45px', () async {
-    // Section 2.3 is a constraint on this module, not an output of it: the
-    // art changed, the number did not.
+  test('the idle wagon renders at the backdrop-redo body height (≈84px)',
+      () async {
+    // Módulo 16 raised the body from ≈45px to ≈the player's height; the
+    // display width is still derived from the measured body, not guessed.
     expect(
       vagaoOpaqueHeightNative * (vagaoDisplayWidth / vagaoNativeCanvasWidth),
-      closeTo(45, 0.5),
+      closeTo(vagaoBodyHeight, 0.5),
     );
+    expect(vagaoBodyHeight, closeTo(84, 0.01));
     // ...and the cart's rendered body must stay wider than the collider it
     // is supposed to be a platform for.
     const bodyWidthNative = 172.0;
@@ -150,70 +153,47 @@ void main() {
     expect(maxUp, lessThanOrEqualTo(bossRimLightWidth + 1e-9));
   });
 
-  test('lantern light reaches the track ends but not its dark middle',
-      () async {
+  test('no world-space lantern discs are left over the backdrop', () async {
+    // Módulo 16: with the arena 2960px wide and the backdrop in parallax,
+    // halos placed in world space no longer sat on the painted lanterns
+    // (and already read as flat discs — Módulo 13 pendência). They were
+    // removed from the config; nothing may draw them any more.
     final game = await bootGame();
-    final anchors = [
-      for (final group in game.arenaConfig.decorativeAnchors.values) ...group,
-    ];
-
-    double intensityAtSlot(int index) {
-      final slot = game.track.slotAt(index);
-      return lanternLightIntensityAt(
-        Vector2(slot.x, slot.y + wagonLanternGlowYOffset),
-        anchors,
-      );
-    }
-
-    // Slot 7 sits ~61px from the lantern at (215, 730).
-    expect(intensityAtSlot(7), greaterThan(0.5));
-    // Slots 2-4 are the unlit middle of the track.
-    for (final index in [2, 3, 4]) {
-      expect(
-        intensityAtSlot(index),
-        0,
-        reason: 'slot $index should stay dark',
-      );
-    }
-
-    // A lit slot's wagon actually receives the glow component; an unlit
-    // one receives nothing.
-    for (var i = 0; i < 20; i++) {
-      game.update(1 / 60);
-      await Future<void>.delayed(const Duration(milliseconds: 4));
-    }
+    expect(game.arenaConfig.decorativeAnchors.values.expand((g) => g), isEmpty);
     expect(
-      game.track.slotAt(7).vagao!.children.whereType<GlowLight>().length,
-      1,
-    );
-    expect(
-      game.track.slotAt(3).vagao!.children.whereType<GlowLight>(),
+      game.world.children
+          .whereType<GlowLight>()
+          .where((g) => g.priority == fxPriorityLanternGlow),
       isEmpty,
     );
   });
 
-  test('both ends of the chain are anchored to something fixed', () async {
+  test('both ends of the list are fixed to the scenery', () async {
     final game = await bootGame();
 
+    // Tail: a wall plate whose chain runs to slot 7, the tail of the list.
     final anchors = game.world.children.whereType<ChainAnchor>().toList();
-    expect(anchors.length, 2, reason: 'one anchor per end of the track');
-
+    expect(anchors.length, 1, reason: 'the tail plate');
     final config = game.arenaConfig.chainConnections.endAnchors;
-    expect(config.map((a) => a.id), containsAll(['boss_side', 'track_end']));
-
-    // The boss-side anchor's chain tip must land *inside* the boss's
-    // silhouette, so the chain reads as passing behind him instead of
-    // floating beside him.
-    final bossSide = config.firstWhere((a) => a.id == 'boss_side');
-    final bossLeft = game.boss.position.x - game.boss.size.x / 2;
-    final bossRight = game.boss.position.x + game.boss.size.x / 2;
-    expect(bossSide.tip.x, greaterThan(bossLeft));
-    expect(bossSide.tip.x, lessThan(bossRight));
-
-    // The track-end anchor chains to the tail slot, and the tail slot is
-    // still the tail — this module must not have touched the list.
-    final trackEnd = config.firstWhere((a) => a.id == 'track_end');
+    final trackEnd = config.single;
+    expect(trackEnd.id, 'track_end');
     expect(trackEnd.chainToSlot, 7);
+
+    // Head: the dock's own chains (Módulo 16). Its left edge — where the
+    // chains leave the art — sits behind the slot-0 wagon's body, and the
+    // chain rows cross the body's height, so the head reads as coupled to
+    // the dock.
+    final dock = game.world.children.whereType<BossDock>().single;
+    final slot0 = game.track.slotAt(0);
+    final bodyHalf = 172 / 2 * vagaoDisplayScale;
+    expect(dock.chainTipX, greaterThan(slot0.x - bodyHalf));
+    expect(dock.chainTipX, lessThan(slot0.x + bodyHalf));
+    for (final y in dock.chainTipYs) {
+      expect(y, lessThan(slot0.y), reason: 'chain below the wagon body');
+      expect(y, greaterThan(slot0.y - vagaoBodyHeight - 30));
+    }
+
+    // And the list itself is untouched: slot 0 is the head, slot 7 the tail.
     expect(game.track.slotAt(7).next, isNull);
     expect(game.track.slotAt(0).prev, isNull);
   });
@@ -237,5 +217,37 @@ void main() {
         reason: 'wagon at slot ${slot.index} is untinted',
       );
     }
+  });
+
+  test('the player paints behind every wagon, whenever the wagon spawned',
+      () async {
+    // The landing surface is inside the cart's bucket, so the front plank
+    // must cover the player's feet. Regression: the opening track was
+    // built before the player was added and painted *under* him (feet over
+    // the plank), while wagons respawned later painted over him — so the
+    // look changed the first time the player lost a life.
+    final game = await bootGame();
+    game.attackDirector.finish();
+
+    List<Component> paintOrder() => game.world.children.toList();
+    void expectBehindAll(String when) {
+      final order = paintOrder();
+      final playerAt = order.indexOf(game.player);
+      for (final slot in game.track.slots) {
+        expect(
+          order.indexOf(slot.vagao!),
+          greaterThan(playerAt),
+          reason: '$when: wagon at slot ${slot.index} paints under the player',
+        );
+      }
+    }
+
+    expectBehindAll('opening track');
+
+    // A wagon spawned after the player (what a RemoverNo + refill does).
+    game.boss.clearSlot(3);
+    game.boss.occupySlot(3);
+    await game.ready();
+    expectBehindAll('respawned wagon');
   });
 }

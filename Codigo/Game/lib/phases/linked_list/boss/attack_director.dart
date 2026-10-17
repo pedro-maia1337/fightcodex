@@ -5,6 +5,10 @@ import 'package:flame/components.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/hud/combat_hud.dart';
 import '../../../shared/player/player.dart';
+import '../../../shared/time/game_time_waits.dart';
+import '../audio/linked_list_audio.dart';
+import '../fx/arena_cinematics.dart';
+import '../fx/linked_list_effects.dart';
 import '../track/linear_track.dart';
 import '../track/slot.dart';
 import '../wagon/vagao.dart';
@@ -33,7 +37,19 @@ import '../fx/slot_highlight.dart';
 ///
 /// The three phases differ only in [PhaseCadence] — how fast, how many
 /// holes at once, what may be chained. Never in what an attack *does*.
-class AttackDirector extends Component {
+/// Seconds after the opening sequence before the first combo.
+const double firstAttackDelay = 1.2;
+
+/// Extra telegraph on the push, so the whistle animation and the banner
+/// read before the shove lands.
+const double pushTelegraphExtra = 0.35;
+
+/// The shove's wave down the train: delay between consecutive carts and
+/// the kick of the head cart.
+const double shuntWaveStep = 0.05;
+const double shuntWaveAmplitude = 18;
+
+class AttackDirector extends Component with GameTimeWaits {
   final VagoneiroBoss boss;
   final LinearTrack track;
   final Player player;
@@ -48,11 +64,18 @@ class AttackDirector extends Component {
   /// Called on the frame the new wagon lands in slot 0 (Mudança 2).
   final void Function() shakeCamera;
 
+  /// Módulo 16: the cinematic beats (banners, hit-stop, camera) — the
+  /// director tells it *when*, it decides how it looks.
+  final ArenaCinematics cinematics;
+
   /// Spawns `dust-poof.png` at a world point. Supplied as a callback for
   /// the same reason [Player.onLanded] is: this class stays free of any
   /// asset knowledge, and the arena keeps owning the one place that
   /// decides what a puff of dust looks like (Mudança 2).
   final void Function(Vector2 position) spawnDust;
+
+  /// Sons da luta (apito, mira, empurrão, golpe no boss).
+  final LinkedListAudio audio;
 
   AttackDirector({
     required this.boss,
@@ -62,23 +85,35 @@ class AttackDirector extends Component {
     required this.hud,
     required this.shakeCamera,
     required this.spawnDust,
+    required this.audio,
+    required this.cinematics,
   });
 
   final math.Random _random = math.Random();
 
   /// Seconds until the next attack fires.
-  double _nextAttackIn = 2.5;
+  double _nextAttackIn = firstAttackDelay;
 
   /// True while an attack's telegraph/execution is running, so the
   /// scheduler cannot start a second one on top of it.
   bool _busy = false;
 
-  /// The attack rotation position, so the fight alternates its two
-  /// primitives instead of picking at random and repeating itself.
-  int _rotation = 0;
+  /// Whether a combo is running right now.
+  bool get isBusy => _busy;
+
+  /// The last combo drawn (never repeated back to back) and every combo
+  /// of this fight, newest last — for the HUD, the debug harness and tests.
+  BossCombo? lastCombo;
+  final List<BossCombo> combos = [];
 
   /// Set to true once the fight is over (either side).
   bool _finished = false;
+
+  /// Bumped by [restart]/[finish]. An attack captures it when it starts and
+  /// stops at its next wait if it changed — so a fight restarted mid-
+  /// telegraph never lets the old attack land on the new fight, and two
+  /// attacks can never overlap.
+  int _epoch = 0;
 
   /// The last outcome resolved, kept for the debug harness and the tests.
   AttackOutcome? lastOutcome;
@@ -101,6 +136,12 @@ class AttackDirector extends Component {
       return;
     }
 
+    // Módulo 16: the boss waits for the opening sequence to finish.
+    if (cinematics.introPlaying) {
+      _nextAttackIn = firstAttackDelay;
+      return;
+    }
+
     // The boss does not start a new attack while he is still being
     // punished for the last one — the exposed window is the player's turn.
     if (boss.isExposed) {
@@ -116,64 +157,62 @@ class AttackDirector extends Component {
     runNextAttack();
   }
 
-  /// Runs the next beat of the fight for the current phase.
+  /// Runs the next beat of the fight: one [BossCombo].
   ///
-  /// A "beat" is one primitive, or — from phase 2 — a short chain of them.
-  /// A chain is still only ever made of the same two primitives, played
-  /// closer together: [PhaseCadence.chainGap] apart instead of a full
-  /// [PhaseCadence.interval]. That is the whole of the phase progression
-  /// (Mudança 1: "só de cadência e combinação").
+  /// Módulo 16: was a strict remove/insert alternation with optional
+  /// chaining. Now the boss draws a named combo (weighted, never the same
+  /// twice in a row, biased by where the player stands — see [pickCombo]),
+  /// plays its steps [PhaseCadence.chainGap] apart, and then **opens his
+  /// guard** for the combo's recovery window. Still only the two
+  /// primitives, still the same adjacency rule.
   Future<void> runNextAttack() async {
     if (_busy) {
       return;
     }
     _busy = true;
+    final epoch = _epoch;
     try {
       final phaseCadence = cadence;
-      final opener = _nextInRotation();
-
-      await _execute(opener);
-
-      // Phase 2: insertions may come twice in a row.
-      if (opener == BossAttack.inserirNo) {
-        for (var i = 1; i < phaseCadence.maxChainedInsertions; i++) {
-          if (_finished || boss.isDefeated || player.isDefeated) {
-            return;
-          }
-          await _wait(phaseCadence.chainGap);
-          await _execute(BossAttack.inserirNo);
-        }
-        return;
+      final combo = pickCombo(
+        cadence: phaseCadence,
+        previous: lastCombo,
+        playerSlot: player.currentSlotIndex,
+        slotCount: track.slots.length,
+        canRemove: removableSlots().isNotEmpty &&
+            openHoleCount < phaseCadence.maxSimultaneousHoles,
+        roll: _random.nextDouble(),
+      );
+      lastCombo = combo;
+      combos.add(combo);
+      hud.showOperation('combo: ${combo.label}');
+      if (combo.steps.length > 1) {
+        hud.announce(combo.label);
       }
 
-      // Phase 3: a removal may be followed immediately by an insertion —
-      // the hole opens and the rail shifts under the player before they
-      // have finished reading the first half.
-      if (opener == BossAttack.removerNo &&
-          phaseCadence.canChainRemoveThenInsert) {
+      for (var i = 0; i < combo.steps.length; i++) {
         if (_finished || boss.isDefeated || player.isDefeated) {
           return;
         }
-        await _wait(phaseCadence.chainGap);
-        await _execute(BossAttack.inserirNo);
+        if (i > 0) {
+          await _wait(phaseCadence.chainGap);
+        }
+        await _execute(combo.steps[i]);
       }
-    } finally {
-      _busy = false;
-    }
-  }
 
-  /// Alternates the two primitives. Deliberately a rotation and not a coin
-  /// flip: with only two attacks left, random selection would visibly
-  /// stutter (three removals in a row reads as the fight having stalled).
-  BossAttack _nextInRotation() {
-    final attack = BossAttack.values[_rotation % BossAttack.values.length];
-    _rotation++;
-    // A removal with nothing legal to remove would be a dead beat; swap to
-    // the insertion rather than skipping the turn entirely.
-    if (attack == BossAttack.removerNo && removableSlots().isEmpty) {
-      return BossAttack.inserirNo;
+      // The player's turn: the boiler overheats and the guard drops.
+      if (!_finished && !boss.isDefeated && !player.isDefeated) {
+        boss.enterExposed(combo.recoveryWindow);
+        hud.announce('CALDEIRA EXPOSTA - ATAQUE!');
+      }
+    } on _AttackCancelled {
+      _log('ataque interrompido: a luta reiniciou ou acabou');
+    } finally {
+      // A restart already cleared `_busy` and may have started a new beat;
+      // only the beat that still owns the epoch may release it.
+      if (epoch == _epoch) {
+        _busy = false;
+      }
     }
-    return attack;
   }
 
   /// The exhaustive dispatch. Adding a third [BossAttack] breaks the build
@@ -208,7 +247,6 @@ class AttackDirector extends Component {
   /// what Mudança 1 asks the progression to be.
   void onPhaseChanged(BossPhase phase) {
     final c = cadenceFor(phase);
-    hud.showCaption(phase.label, duration: 2.0);
     hud.showOperation(
       'cadência: telegraph ${c.telegraphMin.toStringAsFixed(2)}'
       '-${c.telegraphMax.toStringAsFixed(2)}s · '
@@ -317,7 +355,9 @@ class AttackDirector extends Component {
         : candidates[_random.nextInt(candidates.length)];
 
     boss.playState(BossState.observing);
-    hud.showOperation('mirando slot[$target] — removerNo');
+    hud.showOperation('mirando slot[$target] - removerNo');
+    hud.announce('REMOVER NO  slot[$target]');
+    audio.aim();
 
     // Rolled once and held: `SlotHighlight.remaining` counts itself down
     // from the frame it mounts, so reading it back after the `await` would
@@ -345,8 +385,8 @@ class AttackDirector extends Component {
       return;
     }
 
-    boss.playState(BossState.chainAttack);
-    hud.showCaption('Nó removido.', duration: 1.2);
+    // Módulo 16: the chain throw (soco.png row 2) is what breaks the link.
+    boss.playState(BossState.chainThrow);
     boss.removerNo(target);
 
     // The wagon owns the rest of the timing (tremor + fall); the director
@@ -369,12 +409,21 @@ class AttackDirector extends Component {
   /// sells the push — the shove is felt, not simulated — and Mudança 2 is
   /// entirely about making that tween read as a shove instead of a cut.
   Future<void> inserirNo() async {
-    boss.playState(BossState.observing);
-    hud.showOperation('apito — empurrão vindo do slot[0]');
+    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass, the
+    // banner and the camera leaning in on the head of the list.
+    boss.playState(BossState.whistle);
+    hud.showOperation('apito - empurrao vindo do slot[0]');
+    _whistle();
+    cinematics.pushTelegraph(
+      headFocus: Vector2(
+        (track.slotAt(0).x + boss.position.x) / 2,
+        track.slotAt(0).y - 160,
+      ),
+    );
 
     // See removerNo: the duration is held rather than read back off the
     // component, which starts counting down as soon as it mounts.
-    final telegraph = _telegraphDuration();
+    final telegraph = _telegraphDuration() + pushTelegraphExtra;
     await overlayParent.add(
       SlotHighlight(
         position: Vector2(
@@ -387,46 +436,59 @@ class AttackDirector extends Component {
     );
     await _wait(telegraph);
 
-    boss.playState(BossState.chainAttack);
+    boss.playState(BossState.chainThrow);
 
     final endIndex = track.slots.length - 1;
     final playerIndexBefore = player.currentSlotIndex;
-    final playerWasOnEnd = playerIndexBefore == endIndex &&
+    // Only a player actually standing on the rail is carried by it; one in
+    // the air when the shove lands is not touched.
+    final playerOnRail = player.isOnGround;
+    final playerWasOnEnd = playerOnRail &&
+        playerIndexBefore == endIndex &&
         (track.slotAt(endIndex).vagao?.isSolid ?? false);
 
     final movedTo = boss.insertAtHead();
 
-    // Mudança 2: the impact frame. The new wagon arrives in slot 0 — shake
-    // the screen and kick up dust at its base on the same frame the
-    // relabel lands, so the push has a physical origin rather than just a
-    // consequence.
-    shakeCamera();
+    // Módulo 16 — the impact. The shove runs down the train as a wave (each
+    // cart's art kicks away from the boss a little after the one before),
+    // the screen freezes for a beat and punches in, and the player is
+    // *thrown* along a real arc instead of slid along a line.
+    audio.trainShove();
     spawnDust(Vector2(track.slotAt(0).x, track.slotAt(0).y));
+    _shuntWave();
 
+    var flight = 0.4;
     if (playerWasOnEnd) {
       // Their node is the one that fell off the end of the line.
       hud.showCaption('Fim da linha.');
       player.takeCombatDamage(inserirNoDamage, reason: 'InserirNo');
-    } else {
+    } else if (playerOnRail) {
       final destination = movedTo[playerIndexBefore];
       if (destination != null) {
         final slot = track.slotAt(destination);
         hud.showOperation(
-          'conteúdo de slot[$playerIndexBefore] agora em slot[$destination]',
+          'conteudo de slot[$playerIndexBefore] agora em slot[$destination]',
         );
-        // Only the player moves — the wagons stayed exactly where they
-        // were drawn (section 3.0). Mudança 2: eased, with a landing
-        // squash and a puff of dust where they touch down.
-        player.shoveToSlot(
-          Vector2(slot.x, _standingYFor(slot)),
-          onSettled: spawnDust,
-        );
+        flight = player.launchTo(Vector2(slot.x, _standingYFor(slot)));
       }
     }
+    cinematics.pushImpact(flightTime: flight);
 
-    // Punish window: the boss overreached to shove the line, and is open
-    // on the freshly inserted node for 1.5s.
-    boss.enterExposed(bossExposedAfterInsercao);
+    // The punish window is opened by the combo once all its steps are
+    // done (Módulo 16), so a double push does not open the guard between
+    // its two shoves.
+  }
+
+  /// The visible half of the relabel: every cart's art jolts away from the
+  /// boss, head first, so the push reads as travelling down the list.
+  void _shuntWave() {
+    for (final slot in track.slots) {
+      slot.vagao?.jolt(
+        delay: slot.index * shuntWaveStep,
+        amplitude: shuntWaveAmplitude * (1 - slot.index * 0.06),
+        direction: -1,
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -446,14 +508,19 @@ class AttackDirector extends Component {
   AttackOutcome resolvePlayerAttack() {
     if (boss.isExposed) {
       boss.takeDamage(playerAttackDamage);
-      _spawnFlash(
-        CombatFlash.hit(Vector2(boss.position.x, boss.visibleFootY - 80)),
-      );
+      final at = Vector2(boss.position.x, boss.visibleFootY - 80);
+      _spawnFlash(CombatFlash.hit(at));
+      _spawnEffect(impactStarBurst(at));
+      audio.bossHit();
       shakeCamera();
+      if (!boss.isDefeated) {
+        cinematics.bossHit();
+      }
       return lastOutcome = AttackOutcome.hit;
     }
 
     _spawnFlash(CombatFlash.miss(player.position));
+    audio.deflect();
     hud.showOperation('miss: boss invulnerável fora da janela exposed');
     return lastOutcome = AttackOutcome.missInvulnerable;
   }
@@ -479,28 +546,87 @@ class AttackDirector extends Component {
     overlayParent.add(flash);
   }
 
+  Future<void> _spawnEffect(Future<Component> effect) async {
+    final component = await effect;
+    if (isRemoved) {
+      return;
+    }
+    await overlayParent.add(component);
+  }
+
+  /// O apito do InserirNo: som e onda saindo da boca do boss, que fica no
+  /// lado do rosto voltado para o trilho (esquerda nesta arena).
+  void _whistle() {
+    final epoch = _epoch;
+    audio.whistle();
+    final facingSign = boss.facing == 'left' ? -1.0 : 1.0;
+    final mouth = Vector2(
+      boss.position.x + facingSign * boss.size.x * 0.22,
+      boss.visibleFootY - boss.size.y * 0.62,
+    );
+    _spawnEffect(whistleRingBurst(mouth));
+    // Segunda onda acompanhando o segundo toque do apito (0.52s no som).
+    // Timer de jogo, não de relógio: respeita pausa e slow-motion.
+    add(
+      TimerComponent(
+        period: 0.52,
+        removeOnFinish: true,
+        onTick: () {
+          if (!_finished && epoch == _epoch) {
+            _spawnEffect(whistleRingBurst(mouth));
+          }
+        },
+      ),
+    );
+  }
+
   /// Ends the fight (either side won) so the scheduler stops.
   void finish() {
     _finished = true;
     _busy = false;
+    _cancelRunningBeat();
   }
 
   /// Restarts the rotation for a fresh fight.
   void restart() {
+    _cancelRunningBeat();
     _finished = false;
     _busy = false;
-    _rotation = 0;
-    _nextAttackIn = 2.5;
+    lastCombo = null;
+    combos.clear();
+    _nextAttackIn = firstAttackDelay;
     executed.clear();
     lastOutcome = null;
   }
 
-  Future<void> _wait(double seconds) =>
-      Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
+  /// Invalidates the beat in flight: its pending wait returns at once and
+  /// throws [_AttackCancelled], so nothing after it touches the list.
+  void _cancelRunningBeat() {
+    _epoch++;
+    for (final timer in children.whereType<TimerComponent>().toList()) {
+      timer.removeFromParent();
+    }
+    releaseGameWaits();
+  }
+
+  /// Waits in **game time** (pauses with the game, follows slow-motion) and
+  /// aborts the beat if the fight was restarted or ended meanwhile.
+  Future<void> _wait(double seconds) async {
+    final epoch = _epoch;
+    await waitGameTime(seconds);
+    if (epoch != _epoch || isRemoved) {
+      throw const _AttackCancelled();
+    }
+  }
 
   void _log(String message) {
     developer.log(message, name: 'AttackDirector');
     // ignore: avoid_print
     print('[AttackDirector] $message');
   }
+}
+
+/// Thrown out of a wait when the beat it belongs to was cancelled.
+class _AttackCancelled implements Exception {
+  const _AttackCancelled();
 }

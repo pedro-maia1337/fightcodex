@@ -208,29 +208,29 @@ void main() {
     );
   });
 
-  test('Módulo 11 calibration constants are untouched', () async {
+  test('calibration constants (Módulo 16 scale) hold', () async {
     final game = await bootGame();
 
-    // 110px player, ≈45px wagon art, 176px boss, ≈145px jump apex —
-    // recomputed here from the live constants rather than restated, so a
-    // change to any of them fails this test.
+    // 110px player (unchanged), ≈84px wagon body, 240px boss, ≈145px jump
+    // apex — recomputed here from the live constants rather than restated,
+    // so a change to any of them fails this test.
     expect(playerRenderedHeightPx, closeTo(110, 0.01));
     expect(
       vagaoDisplayWidth / vagaoNativeCanvasWidth * vagaoOpaqueHeightNative,
-      closeTo(45, 0.5),
+      closeTo(84, 0.5),
     );
     expect(
       game.boss.size.y * (bossOpaqueHeightNative / bossFrameSize),
-      closeTo(176, 0.5),
+      closeTo(240, 0.5),
     );
     // apex = v0^2 / (2g)
     expect(
       (playerJumpVelocity * playerJumpVelocity) / (2 * playerGravity),
       closeTo(145, 0.5),
     );
-    // Collider top surface still ≈38px above the wagon base.
-    expect(vagaoColliderOffsetY - vagaoColliderHeight, closeTo(-38, 0.01));
-    // deathZone still comes from the config, unmodified.
-    expect(game.arenaConfig.deathZone.y, 900);
+    // Collider top surface ≈71px above the wagon base (91 x 0.78).
+    expect(vagaoColliderOffsetY - vagaoColliderHeight, closeTo(-71, 0.01));
+    // deathZone comes from the config: just above the lava surface.
+    expect(game.arenaConfig.deathZone.y, 905);
   });
 }

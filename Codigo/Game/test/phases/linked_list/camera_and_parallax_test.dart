@@ -1,6 +1,5 @@
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linked_list_first_phase/shared/fx/fx_config.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/linked_list_fx_config.dart';
 
@@ -50,13 +49,22 @@ void main() {
   /// death frame and quietly corrupt the measurement. Re-applying the whole
   /// position before every tick keeps the camera's input constant without
   /// changing any gameplay code.
-  void advance(VagoneiroArenaGame game, double seconds, {double? pinX}) {
+  ///
+  /// Async since Módulo 16: the cinematic beats (intro card, attack
+  /// framing) end through game-time waits, which complete as microtasks —
+  /// a purely synchronous loop would never let them finish.
+  Future<void> advance(
+    VagoneiroArenaGame game,
+    double seconds, {
+    double? pinX,
+  }) async {
     final steps = (seconds * 60).round();
     for (var i = 0; i < steps; i++) {
       if (pinX != null) {
         game.player.position.setValues(pinX, pinY);
       }
       game.update(1 / 60);
+      await Future<void>.delayed(Duration.zero);
     }
   }
 
@@ -64,13 +72,13 @@ void main() {
     final game = await bootGame();
 
     // Park the camera at the left end of its travel, then ask for the right.
-    advance(game, 3, pinX: 0);
+    await advance(game, 3, pinX: 0);
     final settledLeft = game.camera.viewfinder.position.x;
 
     final right = game.arenaConfig.canvas.width;
-    advance(game, 1 / 60, pinX: right);
+    await advance(game, 1 / 60, pinX: right);
     final afterOneFrame = game.camera.viewfinder.position.x;
-    advance(game, 3, pinX: right);
+    await advance(game, 3, pinX: right);
     final settledRight = game.camera.viewfinder.position.x;
 
     expect(
@@ -95,9 +103,13 @@ void main() {
   test('camera keeps its visible rect inside the arena bounds', () async {
     final game = await bootGame();
     final canvas = game.arenaConfig.canvas;
+    // What is under test is the clamp. Screen shake and zoom punches (the
+    // fight's, from Módulo 16 on a 21s run) deliberately jitter past it,
+    // so the boss is kept from attacking here.
+    game.attackDirector.finish();
 
     for (final x in <double>[-5000, 0, 400, 900, 1440, 1672, 9000]) {
-      advance(game, 3, pinX: x);
+      await advance(game, 3, pinX: x);
       final visible = game.camera.visibleWorldRect;
       expect(
         visible.left,
@@ -117,14 +129,19 @@ void main() {
   test('camera pan range is large enough to read as a follow', () async {
     final game = await bootGame();
 
-    advance(game, 3, pinX: 0);
+    // Past the opening sequence, which drives the camera itself, and with
+    // the boss's combos (which lean the camera in) stopped (Módulo 16).
+    game.attackDirector.finish();
+    await advance(game, 8, pinX: 0);
     final leftMost = game.camera.viewfinder.position.x;
-    advance(game, 3, pinX: game.arenaConfig.canvas.width);
+    await advance(game, 3, pinX: game.arenaConfig.canvas.width);
     final rightMost = game.camera.viewfinder.position.x;
 
-    // canvasWidth - canvasWidth / zoom, i.e. what the "leve zoom" buys.
+    // canvasWidth - viewWidth / zoom. Módulo 16: the camera frames a fixed
+    // reference screen, so on the wider arena the pan range is most of the
+    // arena, not just the slack the zoom buys.
     final expectedRange = game.arenaConfig.canvas.width -
-        game.arenaConfig.canvas.width / cameraZoomFactor;
+        arenaViewWidth / arenaCameraZoom;
     expect(rightMost - leftMost, closeTo(expectedRange, 1.0));
   });
 
@@ -137,10 +154,10 @@ void main() {
       // `(1 - factor) * (cameraX - referenceX)`, so over the same camera
       // travel `far` must slide further than `mid`, and both less than the
       // world itself (which slides by the full camera travel).
-      advance(game, 3, pinX: 0);
+      await advance(game, 3, pinX: 0);
       final cameraLeft = game.camera.viewfinder.position.x;
 
-      advance(game, 3, pinX: game.arenaConfig.canvas.width);
+      await advance(game, 3, pinX: game.arenaConfig.canvas.width);
       final cameraRight = game.camera.viewfinder.position.x;
 
       final cameraTravel = cameraRight - cameraLeft;
@@ -170,16 +187,22 @@ void main() {
   test('screen shake displaces the camera and then fully settles back',
       () async {
     final game = await bootGame();
+    // Only the shake under test: no combos shaking the camera too.
+    game.attackDirector.finish();
 
-    const pinX = 800.0;
-    advance(game, 3, pinX: pinX);
+    // Stand the player on a real wagon (Módulo 16: the opening sequence is
+    // long, and a player pinned in mid-air keeps accumulating fall speed
+    // until a single step carries him past the death line).
+    final slot = game.track.slotAt(5);
+    game.player.position.setValues(slot.x, slot.y - 150);
+    await advance(game, 10);
+    expect(game.player.isOnGround, isTrue);
     final resting = game.camera.viewfinder.position.clone();
 
     game.cameraDirector.shake();
     var maxDisplacement = 0.0;
     final steps = (wagonFallShakeDuration * 60).round();
     for (var i = 0; i < steps; i++) {
-      game.player.position.setValues(pinX, pinY);
       game.update(1 / 60);
       final d = (game.camera.viewfinder.position - resting).length;
       if (d > maxDisplacement) {
@@ -194,7 +217,7 @@ void main() {
       reason: 'shake is meant to be subtle',
     );
 
-    advance(game, 1, pinX: pinX);
+    await advance(game, 1);
     expect(
       (game.camera.viewfinder.position - resting).length,
       lessThan(0.01),

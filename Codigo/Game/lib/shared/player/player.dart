@@ -17,6 +17,7 @@ import '../physics/player_platform.dart';
 import '../settings/game_settings.dart';
 import 'attack_controller.dart';
 import 'dash_controller.dart';
+import 'movement_tuning.dart';
 import 'player_animations.dart';
 import 'player_combat_config.dart';
 import 'player_fx.dart';
@@ -134,6 +135,11 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// Where [onPlayerDeath] resets the player to.
   final Vector2 respawnPosition;
 
+  /// Optional: picks the respawn point at the moment of the reset, for
+  /// phases whose floor changes (a fixed point can be a hole by then).
+  /// Falls back to [respawnPosition] when absent or when it returns null.
+  final Vector2? Function()? respawnPointProvider;
+
   /// Extension hook invoked every time [onPlayerDeath] fires; the phase
   /// decides what a fall costs (linked_list charges `quedaDamage`).
   final void Function()? onDeath;
@@ -166,6 +172,10 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   final double displayScale;
 
+  /// Per-phase movement scaling (speed, jump, dash). Default: the base
+  /// constants, unchanged.
+  final MovementTuning movement;
+
   final SwordTuning sword;
 
   double get swordReach =>
@@ -188,7 +198,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// order. Bounded so a long session cannot grow it without limit.
   final List<PlayerState> stateHistory = [];
 
-  final DashController dash = DashController();
+  final DashController dash;
   final AttackController attack;
 
   /// Vertical velocity only — horizontal movement is applied directly as a
@@ -229,6 +239,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     required this.getPressedKeys,
     required this.deathZoneY,
     required this.respawnPosition,
+    this.respawnPointProvider,
     this.platformIndexOf,
     this.onDeath,
     this.onLanded,
@@ -240,7 +251,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     this.onSwing,
     this.displayScale = 1,
     this.sword = const SwordTuning(),
+    this.movement = const MovementTuning(),
   }) : attack = AttackController(tuning: sword),
+       dash = DashController(distance: movement.dashDistance),
        super(position: position, anchor: Anchor.bottomCenter);
 
   // ---------------------------------------------------------------------------
@@ -264,6 +277,11 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   double _knockbackVelocityX = 0;
   bool get isKnockedBack => _knockbackVelocityX != 0;
+
+  /// Constant horizontal speed of a [launchTo] arc; zero when not launched.
+  /// Unlike the knockback it has no drag — the arc is solved for it.
+  double _launchVelocityX = 0;
+  bool get isLaunched => _launchVelocityX != 0;
 
   int _currentSlotIndex = 0;
   int get currentSlotIndex => _currentSlotIndex;
@@ -416,7 +434,7 @@ class Player extends PositionComponent with CollisionCallbacks {
           ? 1.0
           : (_isOnGround ? sword.groundMoveFactor : sword.airMoveFactor);
       if (horizontalInput != 0) {
-        position.x += playerMoveSpeed * dt * horizontalInput * moveFactor;
+        position.x += movement.moveSpeed * dt * horizontalInput * moveFactor;
         // Facing follows the input in the air too. It used to switch only
         // while grounded, so a mid-jump reversal moved the player the new
         // way while the art kept facing the old one until landing — which
@@ -454,6 +472,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     }
 
     _applyKnockback(dt);
+    if (_launchVelocityX != 0) {
+      position.x += _launchVelocityX * dt;
+    }
 
     if (_doubleJumpRemaining > 0) {
       _doubleJumpRemaining = math.max(0, _doubleJumpRemaining - dt);
@@ -473,7 +494,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (airDash) {
       _verticalVelocity = 0;
     } else {
-      var gravity = playerGravityFor(_verticalVelocity);
+      var gravity = movement.gravityFor(_verticalVelocity);
       if (attacking && !_isOnGround && _verticalVelocity >= 0) {
         gravity *= sword.airAttackGravityFactor;
       }
@@ -498,8 +519,8 @@ class Player extends PositionComponent with CollisionCallbacks {
   void _jump() {
     final isAirJump = !_isOnGround;
     _verticalVelocity = isAirJump
-        ? playerJumpVelocity * playerDoubleJumpVelocityFactor
-        : playerJumpVelocity;
+        ? movement.jumpVelocity * playerDoubleJumpVelocityFactor
+        : movement.jumpVelocity;
     _isOnGround = false;
     _supportingPlatform = null;
     jumpsRemaining--;
@@ -729,7 +750,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   }
 
   void _resetToRespawn() {
-    position.setFrom(respawnPosition);
+    position.setFrom(respawnPointProvider?.call() ?? respawnPosition);
     _verticalVelocity = 0;
     _isOnGround = false;
     _supportingPlatform = null;
@@ -737,6 +758,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     _jumpKeyWasDown = false;
     _doubleJumpRemaining = 0;
     _knockbackVelocityX = 0;
+    _launchVelocityX = 0;
     dash.reset();
     attack.cancel();
   }
@@ -775,6 +797,12 @@ class Player extends PositionComponent with CollisionCallbacks {
     jumpsRemaining = playerMaxJumps;
     _doubleJumpRemaining = 0;
 
+    // A launch ends where it lands; control comes back after a beat.
+    if (_launchVelocityX != 0) {
+      _launchVelocityX = 0;
+      _staggerRemaining = math.min(_staggerRemaining, playerLaunchRecovery);
+    }
+
     final index = platformIndexOf?.call(platform);
     if (index != null) {
       _currentSlotIndex = index;
@@ -794,6 +822,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     }
     dash.cancel(DashCancelReason.wall);
     _knockbackVelocityX = 0;
+    _launchVelocityX = 0;
   }
 
   /// Squash + dust on touchdown, gated on a real vertical impact.
@@ -802,7 +831,8 @@ class Player extends PositionComponent with CollisionCallbacks {
       return;
     }
 
-    final intensity = (impactSpeed / playerJumpVelocity.abs()).clamp(0.35, 1.0);
+    final intensity =
+        (impactSpeed / movement.jumpVelocity.abs()).clamp(0.35, 1.0);
     _startSquash(
       1 - (1 - playerLandSquashFactor) * intensity,
       playerLandSquashDuration,
@@ -898,6 +928,44 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (_knockbackVelocityX.abs() < playerKnockbackStopSpeed) {
       _knockbackVelocityX = 0;
     }
+  }
+
+  /// Throws the player along a real ballistic arc that lands on [target]
+  /// (a platform's top surface), peaking [rise] px above the higher of the
+  /// two ends. Used by the head-insertion shove (Módulo 16): the player is
+  /// *knocked back* through the air by the same gravity as a jump and
+  /// lands by the normal collision, instead of being slid along a straight
+  /// line by a tween.
+  ///
+  /// Control is locked for the flight and given back [playerLaunchRecovery]
+  /// after touchdown. Returns the flight time.
+  double launchTo(Vector2 target, {double rise = playerLaunchRise}) {
+    dash.cancel(DashCancelReason.interrupted);
+    attack.cancel();
+    _knockbackVelocityX = 0;
+
+    final start = position.clone();
+    final apexY = math.min(start.y, target.y) - rise;
+    final gUp = movement.gravityFor(-1);
+    final gDown = movement.gravityFor(1);
+    final v0 = -math.sqrt(2 * gUp * (start.y - apexY));
+    final tUp = -v0 / gUp;
+    final tDown = math.sqrt(2 * (target.y - apexY) / gDown);
+    final flight = tUp + tDown;
+
+    _verticalVelocity = v0;
+    _launchVelocityX = (target.x - start.x) / flight;
+    _isOnGround = false;
+    _supportingPlatform = null;
+    _doubleJumpRemaining = 0;
+    jumpsRemaining = 0;
+    _staggerRemaining = flight + 0.2;
+    // Thrown backwards: he keeps facing where the push came from.
+    if (_launchVelocityX != 0) {
+      _setFacing(_launchVelocityX < 0 ? PlayerFacing.east : PlayerFacing.west);
+    }
+    _startSquash(playerJumpStretchFactor, playerJumpStretchDuration);
+    return flight;
   }
 
   /// Carries the player to [target] over [duration], then hands control

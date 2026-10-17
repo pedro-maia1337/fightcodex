@@ -9,57 +9,53 @@ import '../track/slot.dart';
 import 'vagao.dart';
 import '../linked_list_assets.dart';
 
-/// Spritesheet of individual, repeatable chain-link tiles (module prompt:
-/// "sistema de ELO REPETÍVEL"), replacing the old approach of stretching
-/// one whole pre-drawn curve image between two anchors (which distorted
-/// badly once the real per-segment distances/angles varied). 1536x1024,
-/// grid of 3 columns x 2 rows, each cell 512x512.
+/// Spritesheet of individual, repeatable chain-link tiles.
+///
+/// **Módulo 16:** `chains-v2.png` (tools/linked_list/process_new_assets.py)
+/// — a 4x2 grid of square cells, each element centred in its cell. Row 0 is
+/// plain iron: flat link, edge-on link, cracked link, broken halves. Row 1
+/// is the same four glowing cyan — the "energised `next` pointer" look,
+/// used by the pulse that runs head -> tail along the list.
 const String chainLinkSheetAssetPath =
-    '${linkedListAssetRoot}wagons/spritesheets/chains.png';
-const double chainLinkCellSize = 512;
+    '${linkedListAssetRoot}wagons/spritesheets/chains-v2.png';
+const double chainLinkCellSize = 416;
 
-/// One tile in the sheet, keyed by (row, column) — module prompt, Tarefa 2a.
+/// One tile in the sheet, keyed by (row, column).
 enum ChainLinkKind {
   intact(0, 0),
-  tremor(0, 1),
+  edgeOn(0, 1),
   cracking(0, 2),
-  breaking(1, 0),
-  brokenTip(1, 1),
-  smoothTip(1, 2);
+  broken(0, 3),
+  glowIntact(1, 0),
+  glowEdgeOn(1, 1);
 
   final int row;
   final int column;
   const ChainLinkKind(this.row, this.column);
 }
 
-/// Native (pre-scale) opaque art width of a single link tile, measured
-/// directly off `chains.png` cell (0,0) — 418px wide (includes the
-/// connecting stub nubs of the neighboring links baked into the art on
-/// both sides). Used, per module prompt Tarefa 2b, to size link spacing
-/// from the sprite's real dimensions instead of dividing `distance` by an
-/// arbitrary count.
-const double _chainLinkArtWidth = 418;
+/// Centre-to-centre distance (native px) between consecutive flat links:
+/// each flat-link tile carries a half of its neighbours (the edge-on stubs
+/// at x 15..79 and 335..401 of the cell), whose centres sit 321px apart —
+/// so placing tiles 321px apart overlaps the stubs exactly.
+const double _chainLinkNativePitch = 321;
 
-/// Fraction of [_chainLinkArtWidth] used as the center-to-center spacing
-/// between consecutive links, since each tile's stub nubs are meant to
-/// overlap with its neighbors' (the sheet shows one full ring per cell
-/// plus a partial peek of the previous/next ring at each edge) rather
-/// than sit edge-to-edge. Tuned visually against the Windows build (per
-/// module prompt: "execute o game pela build windows") — not derived
-/// analytically, since the exact interlock geometry isn't specified
-/// anywhere in the provided docs.
-const double _chainLinkPitchFraction = 0.62;
+/// Render scale applied to every link tile: a link 192 native px tall
+/// draws ~17px thick, readable next to a 108px wagon (the Módulo 15 links
+/// were ~7px and disappeared into the background).
+const double chainLinkRenderScale = 0.09;
 
-/// Render scale applied to every link tile. Combined with
-/// [_chainLinkPitchFraction] this determines the on-screen center-to-
-/// center spacing between links — see [_chainLinkWorldPitch]. Tuned
-/// visually so a handful of links comfortably fit the shortest segment
-/// (boss<->slot0, ~90px) while longer segments (~197-216px) clearly show
-/// more of them.
-const double chainLinkRenderScale = 0.052;
+double get chainLinkWorldPitch => _chainLinkNativePitch * chainLinkRenderScale;
 
-double get _chainLinkWorldPitch =>
-    _chainLinkArtWidth * _chainLinkPitchFraction * chainLinkRenderScale;
+/// The `next` pulse: a cyan glow that runs from the head (slot 0 side) to
+/// the tail along every segment, once every [chainPulsePeriod] seconds,
+/// taking [chainPulseTravel] to cross the whole list. It shows the
+/// direction the pointers point — the one thing a static chain cannot.
+const double chainPulsePeriod = 3.2;
+const double chainPulseTravel = 1.4;
+
+/// Half-width of the glowing stretch, in segments (1 = a whole segment).
+const double chainPulseHalfWidth = 0.18;
 
 /// How much a segment sags below the straight line between its two
 /// anchors, as a fraction of the segment's horizontal span — the "curva
@@ -222,17 +218,22 @@ class ChainSegment extends PositionComponent {
   SpriteSheet? _sheet;
   Vagao? _lastVagao;
   String? _lastVagaoAsset;
+  _SegmentMode _mode = _SegmentMode.intact;
+  final List<double> _restAngles = [];
 
-  /// Módulo 14, section 4.2 ④ — whether this segment is drawn as the gold
-  /// chain of a doubly linked list. Purely a repaint: the catenary, the
-  /// link count, the placements and the wagon-mirroring contract above are
-  /// all untouched.
+  /// Position of this segment along the list, from the head (0) — the
+  /// `next` pulse reaches segment `i` after `i / segmentCount` of its run.
+  final int listIndex;
+  final int segmentCount;
+  double _time = 0;
 
   ChainSegment({
     required this.fromAnchor,
     required this.toAnchor,
     required this.segmentDistance,
     required this.farSlot,
+    this.listIndex = 0,
+    this.segmentCount = 1,
     super.priority,
   }) : super(position: Vector2.zero(), anchor: Anchor.topLeft);
   // This component itself stays at the world origin, unrotated — every
@@ -261,6 +262,7 @@ class ChainSegment extends PositionComponent {
       applyChainTint(link);
       link.opacity = 0;
       _links.add(link);
+      _restAngles.add(placement.angle);
       await add(link);
     }
   }
@@ -282,7 +284,7 @@ class ChainSegment extends PositionComponent {
       }
     }
     final totalLength = cumulativeLength.last;
-    final linkCount = math.max(1, (totalLength / _chainLinkWorldPitch).round());
+    final linkCount = math.max(1, (totalLength / chainLinkWorldPitch).round());
 
     final placements = <_LinkPlacement>[];
     for (var i = 0; i < linkCount; i++) {
@@ -316,80 +318,82 @@ class ChainSegment extends PositionComponent {
   @override
   void update(double dt) {
     super.update(dt);
+    _time += dt;
 
     if (_sheet == null) {
       return;
     }
 
     final vagao = farSlot.vagao;
-    if (vagao == null) {
-      // Either never occupied yet (stay invisible) or just removed (keep
-      // showing the frozen ruptured layout from the last update).
-      return;
-    }
-
-    if (!identical(vagao, _lastVagao)) {
-      _lastVagao = vagao;
-      _lastVagaoAsset = null; // force a state re-apply below.
-      for (final link in _links) {
-        link.opacity = 1;
+    if (vagao != null) {
+      if (!identical(vagao, _lastVagao)) {
+        _lastVagao = vagao;
+        _lastVagaoAsset = null; // force a state re-apply below.
+      }
+      final asset = vagao.currentAssetPath;
+      if (asset != _lastVagaoAsset) {
+        _lastVagaoAsset = asset;
+        _mode = _modeForVagaoAsset[asset] ?? _SegmentMode.intact;
       }
     }
-
-    final asset = vagao.currentAssetPath;
-    if (asset == _lastVagaoAsset) {
+    // A slot that was never occupied stays invisible; one whose wagon was
+    // just removed keeps showing the frozen ruptured layout.
+    if (_lastVagao == null) {
       return;
     }
-    _lastVagaoAsset = asset;
-    _applyMode(_modeForVagaoAsset[asset] ?? _SegmentMode.intact);
+    _render();
   }
 
-  void _applyMode(_SegmentMode mode) {
-    final sheet = _sheet!;
-    switch (mode) {
-      case _SegmentMode.intact:
-        for (final link in _links) {
-          link.opacity = 1;
-          link.sprite = sheet.getSprite(ChainLinkKind.intact.row, ChainLinkKind.intact.column);
-        }
-      case _SegmentMode.tremor:
-        for (final link in _links) {
-          link.opacity = 1;
-          link.sprite = sheet.getSprite(ChainLinkKind.tremor.row, ChainLinkKind.tremor.column);
-        }
-      case _SegmentMode.crackingCenter:
-        _applyCenterOverlay(ChainLinkKind.cracking);
-      case _SegmentMode.breakingCenter:
-        _applyCenterOverlay(ChainLinkKind.breaking);
-      case _SegmentMode.ruptured:
-        for (var i = 0; i < _links.length; i++) {
-          if (i < _middleIndex) {
-            _links[i].opacity = 1;
-            _links[i].sprite =
-                sheet.getSprite(ChainLinkKind.intact.row, ChainLinkKind.intact.column);
-          } else if (i == _middleIndex) {
-            _links[i].opacity = 1;
-            _links[i].sprite =
-                sheet.getSprite(ChainLinkKind.brokenTip.row, ChainLinkKind.brokenTip.column);
-          } else {
-            // The far side "fell" with the wagon — out of the chain's own
-            // visual scope (module prompt, Tarefa 2d).
-            _links[i].opacity = 0;
-          }
-        }
+  /// Where the head->tail pulse is right now, in segment units, or null
+  /// between runs.
+  double? get _pulsePosition {
+    final t = _time % chainPulsePeriod;
+    if (t > chainPulseTravel) {
+      return null;
     }
+    return t / chainPulseTravel * segmentCount;
   }
 
-  /// Every link intact except the middle one, which shows [kind] — used
-  /// for the two rompendo telegraph stages, where the chain is still
-  /// fully connected end-to-end (module prompt, Tarefa 2d).
-  void _applyCenterOverlay(ChainLinkKind kind) {
+  void _render() {
     final sheet = _sheet!;
-    for (var i = 0; i < _links.length; i++) {
-      _links[i].opacity = 1;
-      _links[i].sprite = i == _middleIndex
-          ? sheet.getSprite(kind.row, kind.column)
-          : sheet.getSprite(ChainLinkKind.intact.row, ChainLinkKind.intact.column);
+    Sprite sprite(ChainLinkKind kind) => sheet.getSprite(kind.row, kind.column);
+    final pulse = _pulsePosition;
+    final count = _links.length;
+
+    for (var i = 0; i < count; i++) {
+      final link = _links[i];
+      link.opacity = 1;
+      link.angle = _restAngles[i];
+
+      var kind = ChainLinkKind.intact;
+      switch (_mode) {
+        case _SegmentMode.intact:
+          break;
+        case _SegmentMode.tremor:
+          // The links rattle in place instead of swapping art.
+          link.angle += math.sin(_time * 38 + i * 1.3) * 0.12;
+        case _SegmentMode.crackingCenter:
+          if (i == _middleIndex) kind = ChainLinkKind.cracking;
+        case _SegmentMode.breakingCenter:
+          if (i == _middleIndex) kind = ChainLinkKind.broken;
+        case _SegmentMode.ruptured:
+          if (i == _middleIndex) {
+            kind = ChainLinkKind.broken;
+          } else if (i > _middleIndex) {
+            // The far side fell with the wagon.
+            link.opacity = 0;
+          }
+      }
+
+      if (kind == ChainLinkKind.intact &&
+          pulse != null &&
+          _mode != _SegmentMode.ruptured) {
+        final along = listIndex + (i + 0.5) / count;
+        if ((along - pulse).abs() <= chainPulseHalfWidth) {
+          kind = ChainLinkKind.glowIntact;
+        }
+      }
+      link.sprite = sprite(kind);
     }
   }
 }

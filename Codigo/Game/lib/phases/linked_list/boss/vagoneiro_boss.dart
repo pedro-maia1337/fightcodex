@@ -18,7 +18,27 @@ import '../linked_list_assets.dart';
 /// replaced by the caricatured conductor sheet), and combat logic now
 /// drives them for real, but the enum itself is untouched — same six
 /// names, same meaning, same rows of the grid.
-enum BossState { idle, observing, chainAttack, hit, exposed, recovering }
+///
+/// **Módulo 16:** `defeated` and `taunt` added, each backed by its own
+/// sheet (`boss/derrota.png`, `boss/provocacao.png`) in the same 300px cell
+/// grid and foot line as `sprite.png` (tools/linked_list/process_new_assets.py).
+///
+/// `whistle` and `chainThrow` come from `boss/soco-grid.png` (the 4x4
+/// `soco.png` re-gridded to 300px, same foot line): row 1 is the whistle
+/// that telegraphs a head insertion, row 2 the chain throw that executes a
+/// removal.
+enum BossState {
+  idle,
+  observing,
+  chainAttack,
+  hit,
+  exposed,
+  recovering,
+  defeated,
+  taunt,
+  whistle,
+  chainThrow,
+}
 
 /// Path to the boss spritesheet.
 ///
@@ -100,6 +120,28 @@ const double bossExposedStepTime = 0.15;
 const int bossRecoveringFrameCount = 3;
 const double bossRecoveringStepTime = 0.15;
 
+/// Módulo 16 — `boss/derrota.png`: 6 frames in one row (hit, dizzy, knees,
+/// slump, collapsed, stars). Played once and held on the last frame.
+const String bossDefeatSheetAssetPath = '${linkedListAssetRoot}boss/derrota.png';
+const int bossDefeatFrameCount = 6;
+const double bossDefeatStepTime = 0.16;
+
+/// Módulo 16 — `boss/provocacao.png`: 4 frames (laugh, point, chain twirl,
+/// smug). One-shot, back to idle — the boss gloating when a hit lands on
+/// the player.
+const String bossTauntSheetAssetPath = '${linkedListAssetRoot}boss/provocacao.png';
+const int bossTauntFrameCount = 4;
+const double bossTauntStepTime = 0.24;
+
+/// Módulo 16 — `boss/soco-grid.png`, 4x4 of 300px cells.
+const String bossSocoSheetAssetPath = '${linkedListAssetRoot}boss/soco-grid.png';
+const int bossWhistleRow = 1;
+const int bossWhistleFrameCount = 4;
+const double bossWhistleStepTime = 0.16;
+const int bossChainThrowRow = 2;
+const int bossChainThrowFrameCount = 4;
+const double bossChainThrowStepTime = 0.1;
+
 /// Native (unscaled) opaque content height of the boss's `idle` frames,
 /// measured with a pixel-alpha bounding-box scan (threshold alpha > 10)
 /// across all 6 columns of fileira 1 of `boss/sprite.png`.
@@ -138,7 +180,13 @@ const double bossFrameBottomPadNative = 32.5;
 /// Módulo 11 value (176 / 232 on the old sheet) is recalculated from
 /// scratch here rather than carried over — the same rule Módulo 11 itself
 /// applied when the player art changed.
-const double bossDisplayScale = 176 / bossOpaqueHeightNative;
+///
+/// **Módulo 16:** the target is now **240px** (2.2x the player) instead of
+/// 176px — with the wagons grown to the player's height, a 1.6x boss no
+/// longer read as the biggest thing in the arena. 240 / 235.5 ≈ 1.02, i.e.
+/// the sheet is drawn at essentially its native resolution.
+const double bossRenderedHeight = 240;
+const double bossDisplayScale = bossRenderedHeight / bossOpaqueHeightNative;
 
 /// Fixed logical hitbox representing the boss's solid body (design doc
 /// section 11). Sized to the *core* of the character's art (excluding the
@@ -149,8 +197,10 @@ const double bossDisplayScale = 176 / bossOpaqueHeightNative;
 /// special-cases [Vagao] platforms, so this hitbox does not push the
 /// player back. Player attacks are resolved against *nodes* (see
 /// `boss/attack_director.dart`), not against this box.
-const double bossHitboxWidth = 78;
-const double bossHitboxHeight = 156;
+///
+/// **Módulo 16:** scaled with the boss (x 240/176): was 78x156.
+const double bossHitboxWidth = 106;
+const double bossHitboxHeight = 213;
 
 /// The boss "O Vagoneiro".
 ///
@@ -206,6 +256,9 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   /// in this codebase — and a state change that arrives early must set the
   /// state and skip the repaint, not throw.
   SpriteSheet? _sheet;
+  SpriteSheet? _defeatSheet;
+  SpriteSheet? _tauntSheet;
+  SpriteSheet? _socoSheet;
 
   /// See [bossHitboxWidth]/[bossHitboxHeight].
   late final RectangleHitbox bodyHitbox;
@@ -226,6 +279,13 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   double _exposedRemaining = 0;
   bool get isExposed => _exposedRemaining > 0;
   double get exposedRemaining => _exposedRemaining;
+
+  /// Length of the current window, for the HUD's countdown bar.
+  double _exposedTotal = 0;
+
+  /// Remaining fraction of the exposed window, 1 -> 0 (0 when closed).
+  double get exposedFraction =>
+      _exposedTotal <= 0 ? 0 : (_exposedRemaining / _exposedTotal).clamp(0.0, 1.0);
 
   /// Current animation state. Written only by [_play].
   BossState _state = BossState.idle;
@@ -270,6 +330,18 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     final image = await Flame.images.load(bossSpriteAssetPath);
     _sheet = SpriteSheet(
       image: image,
+      srcSize: Vector2.all(bossFrameSize),
+    );
+    _defeatSheet = SpriteSheet(
+      image: await Flame.images.load(bossDefeatSheetAssetPath),
+      srcSize: Vector2.all(bossFrameSize),
+    );
+    _tauntSheet = SpriteSheet(
+      image: await Flame.images.load(bossTauntSheetAssetPath),
+      srcSize: Vector2.all(bossFrameSize),
+    );
+    _socoSheet = SpriteSheet(
+      image: await Flame.images.load(bossSocoSheetAssetPath),
       srcSize: Vector2.all(bossFrameSize),
     );
 
@@ -351,6 +423,9 @@ class VagoneiroBoss extends SpriteAnimationComponent {
         BossState.hit => bossHitFrameCount * bossHitStepTime,
         BossState.recovering =>
           bossRecoveringFrameCount * bossRecoveringStepTime,
+        BossState.taunt => bossTauntFrameCount * bossTauntStepTime,
+        BossState.chainThrow =>
+          bossChainThrowFrameCount * bossChainThrowStepTime + 0.25,
         _ => 0,
       };
       return;
@@ -407,7 +482,53 @@ class VagoneiroBoss extends SpriteAnimationComponent {
           loop: false,
         );
         _oneShotRemaining = bossRecoveringFrameCount * bossRecoveringStepTime;
+      case BossState.defeated:
+        animation = _defeatSheet?.createAnimation(
+          row: 0,
+          stepTime: bossDefeatStepTime,
+          to: bossDefeatFrameCount,
+          loop: false,
+        );
+        // Held on the last frame for good: no return to idle.
+        _oneShotRemaining = 0;
+      case BossState.taunt:
+        animation = _tauntSheet?.createAnimation(
+          row: 0,
+          stepTime: bossTauntStepTime,
+          to: bossTauntFrameCount,
+          loop: false,
+        );
+        _oneShotRemaining = bossTauntFrameCount * bossTauntStepTime;
+      case BossState.whistle:
+        animation = _socoSheet?.createAnimation(
+          row: bossWhistleRow,
+          stepTime: bossWhistleStepTime,
+          to: bossWhistleFrameCount,
+        );
+        _oneShotRemaining = 0;
+      case BossState.chainThrow:
+        animation = _socoSheet?.createAnimation(
+          row: bossChainThrowRow,
+          stepTime: bossChainThrowStepTime,
+          to: bossChainThrowFrameCount,
+          loop: false,
+        );
+        // Holds the follow-through a beat, then back to idle.
+        _oneShotRemaining =
+            bossChainThrowFrameCount * bossChainThrowStepTime + 0.25;
     }
+  }
+
+  /// Módulo 16: gloat at the player. Only from a neutral pose — never over
+  /// the punish window, an attack wind-up or the defeat.
+  void taunt() {
+    if (isDefeated || isExposed) {
+      return;
+    }
+    if (_state != BossState.idle && _state != BossState.recovering) {
+      return;
+    }
+    _play(BossState.taunt);
   }
 
   /// Public, non-debug entry point used by the attack director to show what
@@ -418,6 +539,9 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   void playState(BossState state) {
     if (isExposed && state != BossState.hit) {
       return;
+    }
+    if (isDefeated) {
+      return; // the defeat pose is final.
     }
     _play(state);
   }
@@ -454,6 +578,7 @@ class VagoneiroBoss extends SpriteAnimationComponent {
       return;
     }
     _exposedRemaining = math.max(_exposedRemaining, duration);
+    _exposedTotal = math.max(_exposedRemaining, duration);
     if (_state != BossState.exposed) {
       _play(BossState.exposed);
     }
@@ -474,7 +599,8 @@ class VagoneiroBoss extends SpriteAnimationComponent {
 
     if (hp == 0) {
       _exposedRemaining = 0;
-      _play(BossState.hit);
+      // Módulo 16: the real defeat animation instead of a looping `hit`.
+      _play(BossState.defeated);
       _log('derrotado');
       onDefeated?.call();
       return true;
@@ -483,6 +609,7 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     // Stagger: the window stays open a beat longer, so a player who reads
     // the opening can chain a couple of hits inside it.
     _exposedRemaining = math.max(_exposedRemaining, bossExposedAfterHit);
+    _exposedTotal = math.max(_exposedTotal, _exposedRemaining);
     _play(BossState.hit);
     _oneShotRemaining = 0; // the exposed timer owns the return to idle.
 
@@ -725,6 +852,25 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     }
 
     return movedTo;
+  }
+
+  /// Refills the whole track for a fresh fight: every empty slot, and every
+  /// slot whose wagon is trembling or falling, gets a new idle wagon. Used
+  /// when the fight restarts, so the next attempt does not inherit the
+  /// holes the last one ended with.
+  void restoreFullTrack() {
+    for (final slot in track.slots) {
+      final vagao = slot.vagao;
+      if (vagao != null &&
+          (vagao.state == VagaoState.idle ||
+              vagao.state == VagaoState.spawning)) {
+        continue;
+      }
+      if (vagao != null) {
+        clearSlot(slot.index);
+      }
+      occupySlot(slot.index);
+    }
   }
 
   void _log(String message) {

@@ -16,14 +16,23 @@ import '../linked_list_assets.dart';
 // Asset paths (relative to `Flame.images.prefix`).
 // ---------------------------------------------------------------------------
 
-/// 1376x639, opaque RGBA, horizontally tileable — the *distant* backdrop
-/// layer (aerial perspective: lighter, hazier version of the cave).
+/// 2137x736, opaque — the *distant* backdrop layer (aerial perspective:
+/// hazier, lower-contrast cave). A single panorama with cave walls at both
+/// ends, not authored to tile; drawn centred and mirror-tiled.
 const String backgroundLayerFarAssetPath = '${linkedListAssetRoot}background/layer-far.png';
 
-/// 1376x768, RGBA with real alpha in the arch openings, horizontally
-/// tileable — the *intermediate* backdrop layer; its transparent gaps are
-/// what reveals [backgroundLayerFarAssetPath] behind it.
+/// 2138x736, real alpha in the arch openings (keyed out of a painted
+/// checkerboard by tools/linked_list/process_new_assets.py) — the
+/// *intermediate* layer; its gaps reveal [backgroundLayerFarAssetPath].
 const String backgroundLayerMidAssetPath = '${linkedListAssetRoot}background/layer-mid.png';
+
+/// 1840x736, real alpha: stalactites and hanging chains along the top,
+/// stalagmites along the bottom, empty in between. Drawn *in front of* the
+/// gameplay and scrolling faster than it — the nearest plane of the scene.
+/// The two tall end spires of the delivered frame are cropped off by
+/// process_new_assets.py so they never sweep across the wagons.
+const String backgroundForegroundAssetPath =
+    '${linkedListAssetRoot}background/foreground-frame.png';
 
 /// 6-frame 32x32 spritesheet (sheet is 192x32).
 const String fxSparkEmberAssetPath = '${linkedListAssetRoot}effects/particles/spark-ember.png';
@@ -54,25 +63,49 @@ const int fxPriorityChainAnchor = -2;
 /// reproduces: 0 = pinned to the screen (infinitely far), 1 = pinned to the
 /// world (moves exactly with gameplay). `far` < `mid` < 1 gives the depth
 /// ordering the module asks for.
+/// A factor above 1 scrolls *faster* than the world — the foreground.
 const double parallaxFactorFar = 0.25;
 const double parallaxFactorMid = 0.55;
+const double parallaxFactorForeground = 1.25;
+
+/// World px per image px of each layer — the second depth cue: the farther
+/// the plane, the smaller its detail. Chosen against the 855px-tall view
+/// (see `arenaCameraZoom`): far just reaches the top of the view, mid
+/// overflows it, the foreground is the coarsest.
+///
+/// Coverage of the camera's pan without leaning on the mirror tiling
+/// (arena 3200, view 1520, so the camera travels 1680px):
+///  * far: 2137 x 1.18 = 2522px; needs 1520 + 0.25 x 1680 = 1940;
+///  * mid: 2138 x 1.30 = 2779px; needs 1520 + 0.55 x 1680 = 2444.
+/// Both panoramas therefore show their cave walls only past the arena's
+/// ends; the foreground (1.25 x 1680 of travel) is always tiled.
+const double parallaxScaleFar = 1.18;
+const double parallaxScaleMid = 1.3;
+const double parallaxScaleForeground = 1.4;
+
+/// How far below the canvas bottom the foreground's base is pushed, so only
+/// the tips of its stalagmites rise into the lava band (the tallest reach
+/// about y 800, the lowest wagon's base) and its stalactites stay above the
+/// rail.
+const double parallaxForegroundDrop = 50;
+
+/// Above the player (0) and the wagons (`vagaoPriority`, 1) — it is the
+/// nearest plane — and below the arena dim, so cinematics dim it too.
+const int fxPriorityForeground = 2;
 
 /// Height of the haze fade each layer paints over its own top edge, down
-/// into [parallaxSkyFillColor]. Sized so neither fade reaches the layer
-/// below it: `mid` tops out at canvas y 173 and `far` at 302, so mid's
-/// 44px fade ends at 217, comfortably above far's edge.
-const double parallaxTopFadeFar = 58;
-const double parallaxTopFadeMid = 44;
+/// into [parallaxSkyFillColor]. Only `far` has an edge inside the view
+/// (y 73 at 1.18); `mid` starts above it.
+const double parallaxTopFadeFar = 40;
+const double parallaxTopFadeMid = 0;
 
-/// Solid fill painted behind every layer, covering the unpainted band the
-/// height difference leaves at the top (layer-far is 639px tall against
-/// layer-mid's 768px, both aligned by the canvas base).
+/// Solid fill painted behind every layer, covering whatever the camera
+/// shows above `far`'s top edge.
 ///
-/// Sampled from layer-far.png itself: the modal colour of its top rows is
-/// RGB(152, 140, 152) — the pale, misty "sky" the cave ceiling hangs into
-/// (those rows' *median* is dark, but that's the ceiling rock drawn in
-/// front of the mist, not the sky behind it).
-const Color parallaxSkyFillColor = Color(0xFF988C98);
+/// Sampled from the new layer-far.png: its top rows are the cave ceiling,
+/// modal RGB(12, 8, 24) — a near-black violet, so the fill reads as the
+/// ceiling continuing up into darkness.
+const Color parallaxSkyFillColor = Color(0xFF0C0818);
 
 // ---------------------------------------------------------------------------
 // Lighting.
@@ -100,7 +133,7 @@ const double lanternGlowFlickerSpeed = 1.7;
 /// 176px height, which swallowed the whole head. 30px lands on the eye
 /// socket and leaves the face readable, which matters because the face is
 /// what the rim light is framing.
-const double bossEyeGlowDiameter = 30;
+const double bossEyeGlowDiameter = 41; // Módulo 16: boss 240/176 maior
 const double bossEyeGlowOpacity = 0.6;
 const double bossEyeGlowPulseOpacityAmplitude = 0.22;
 const double bossEyeGlowPulseScaleAmplitude = 0.11;
@@ -125,7 +158,7 @@ const double bossEyeFrameY = 108.5;
 
 /// Wagon: the cart body is 172 native px wide, which at the calibrated
 /// ≈45px-height scale (0.3879) renders as ≈66.7px.
-const double vagaoContactShadowWidth = 66;
+const double vagaoContactShadowWidth = 123; // vagão a 84px: 158 x 0.78
 const double vagaoContactShadowOpacity = 0.45;
 
 /// The wagon's *visible* base is not its anchor. Every regenerated
@@ -142,7 +175,7 @@ const double vagaoContactShadowOpacity = 0.45;
 ///
 /// Módulo 13: recomputed from -13.9 (which was the old 417x420 art's 70px
 /// of padding) for the regenerated asset set.
-const double vagaoContactShadowYOffset = -11.25;
+const double vagaoContactShadowYOffset = -21; // 29px nativos x 0.724
 
 // ---------------------------------------------------------------------------
 // Boss rim light.
@@ -176,7 +209,7 @@ const double bossRimLightPulseSpeed = 1.9;
 /// Optional ambience: smoke drifting off the boss.
 const double bossSmokeInterval = 1.15;
 const double bossSmokeOpacity = 0.22;
-const double bossSmokeHeight = 74;
+const double bossSmokeHeight = 100;
 
 // ---------------------------------------------------------------------------
 // Juice — wagon tremor / falling.
@@ -186,13 +219,13 @@ const double bossSmokeHeight = 74;
 /// wagon's sprite. Applied to the wagon's *visual child only* — the `Vagao`
 /// component itself and its `platformHitbox` never move, so landing
 /// geometry during `tremor` is bit-for-bit what it was before.
-const double vagaoTremorJitterAmplitude = 1.5;
+const double vagaoTremorJitterAmplitude = 2.5; // vagão a 84px
 
 /// Spark emitter cadence and geometry while a wagon is in `tremor`.
 const double sparkEmberStepTime = 0.07;
-const double sparkEmberWidth = 22;
+const double sparkEmberWidth = 40;
 const double sparkEmberBurstInterval = 0.19;
-const double sparkEmberSpreadX = 24;
+const double sparkEmberSpreadX = 58;
 
 /// Screen shake fired when a wagon enters `falling` — the shared default.
 const double wagonFallShakeAmplitude = cameraShakeAmplitude;
@@ -306,7 +339,7 @@ const double bossRimLightArcHalfWidth = 0.8;
 /// Rounded to 0.105. At that scale the whole 867x501 asset renders ≈91x53
 /// world px, with its bolted wall plate ≈38px tall — a plausible fixture
 /// beside a 45px wagon.
-const double chainAnchorRenderScale = 0.105;
+const double chainAnchorRenderScale = 0.16; // Módulo 16: elos v2 mais grossos
 
 /// Where the plate/tip land inside the anchor art, in native px, measured
 /// with an alpha > 10 scan. The two files are exact mirrors of each other.
@@ -329,7 +362,16 @@ const double chainAnchorTipY = 320;
 
 /// The boss's scenery dock (Módulo 14, seções 1.1/2.1/3.4). A single
 /// static prop — no grid, no animation — loaded as one sprite.
-const String bossDockAssetPath = '${linkedListAssetRoot}boss/doca.png';
+///
+/// **Módulo 16:** `doca-v2.png` — a riveted deck fused to a small
+/// locomotive bolted into the rock, whose two chains run out of the deck to
+/// the slot-0 wagon (the head pointer is part of the art now). The heated
+/// twin (`doca-v2-heated.png`, same canvas, see
+/// tools/linked_list/process_new_assets.py) is crossfaded in while the
+/// boss is exposed: the overheating boiler *is* the punish window.
+const String bossDockAssetPath = '${linkedListAssetRoot}boss/doca-v2.png';
+const String bossDockHeatedAssetPath =
+    '${linkedListAssetRoot}boss/doca-v2-heated.png';
 
 // Módulo 15, Mudança 1: `effects/corrente-restritiva.png`,
 // `effects/ciclo-corrompido.png` and `wagons/decorative/no-orfao.png` are
@@ -352,54 +394,40 @@ const int fxPriorityBossDock = -4;
 /// child could only ever be an overlay (same reasoning as `BossRimLight`).
 const int fxPriorityBossContactShadow = -3;
 
-// --- Doca do Boss -----------------------------------------------------------
+// --- Doca do Boss (Módulo 16: doca-v2) ---------------------------------------
 
-/// `doca.png` is 1536x1024 with real alpha (verified: 79% of the canvas is
-/// alpha == 0, opaque bbox (209,73)-(1325,956) — no baked checkerboard,
-/// which was the failure the asset brief called out).
+/// `doca-v2.png` is 1536x1024; real alpha, opaque bbox (0,45)-(1481,1007).
 const double bossDockCanvasWidth = 1536;
 const double bossDockCanvasHeight = 1024;
 
-/// Row (native px) where the riveted deck's **top surface** starts, found
-/// with an alpha>10 row-width scan: rows 575..599 are the support chains
-/// only (310..370 px wide), and the width jumps to 882 at row 600 where the
-/// planking begins. This is the line the boss's feet have to land on, so
-/// the dock is positioned by it rather than by its canvas.
-const double bossDockDeckTopNativeY = 600;
+/// Row (native px) where the deck's top surface starts — the row width
+/// jumps from 457px (boiler only) to 1136px at row 544. The boss's visible
+/// foot line is registered on it.
+const double bossDockDeckTopNativeY = 544;
 
-/// Horizontal centre and width (native px) of that deck, measured on row
-/// 620: x spans 265..1318, so centre = 791.5, width = 1054.
-const double bossDockDeckCentreNativeX = 791.5;
-const double bossDockDeckNativeWidth = 1054;
+/// Native x on the deck where the boss stands: the left part of the deck
+/// (which spans ~x 350..1010 before the boiler), close to the chains, so a
+/// player on the slot-0 wagon can reach him with the sword.
+const double bossDockBossNativeX = 467.5;
 
-/// Target on-screen width of the deck itself (not of the whole canvas).
-///
-/// 150px against the boss's calibrated 176px height: wide enough to carry
-/// the widest pose in the sheet (the chain wind-up frame is 241 native px
-/// = ~180 world px across, so the arms overhang, as they should on a
-/// cramped dock) without the prop reaching across the slot-0 wagon, whose
-/// art ends at x = 1499.5.
-///   scale = 150 / 1054 = 0.14232
-/// At that scale the whole prop renders 218.6 x 145.7 world px.
-const double bossDockDeckWidth = 150;
-const double bossDockRenderScale =
-    bossDockDeckWidth / bossDockDeckNativeWidth;
+/// Native x where the two chains leave the dock's left edge, and the rows
+/// of their centres — used to check they land on the slot-0 wagon.
+const double bossDockChainTipNativeX = 0;
+const List<double> bossDockChainNativeRows = [619, 710];
 
-/// The deck is nudged slightly away from the track rather than centred on
-/// the boss, so its far tip lands on the rock wall behind him and its near
-/// tip stops short of the slot-0 wagon's art.
-const double bossDockDeckCentreOffsetX = 15;
+/// Render scale. 0.4 puts the deck at ~264px of walkable look, the rock
+/// wall flush with the arena's right edge, and keeps the boss within sword
+/// reach of the slot-0 wagon's edge (see gen_slots_config.py, which uses
+/// the same number).
+const double bossDockRenderScale = 0.4;
 
-/// The art is drawn with its rock wall on the *left* and the deck running
-/// right. The boss stands at the right-hand end of a left-running track,
-/// so the prop is mirrored: the wall ends up against the arena's right
-/// edge and the deck reaches back towards slot 0.
-const bool bossDockFlipHorizontally = true;
+/// Seconds the heated twin takes to fade in/out.
+const double bossDockHeatFadeSeconds = 0.25;
 
 /// Width of the boss's contact shadow. Sized the way the other two were —
 /// just over the rendered art's own width — from the measured 133 native px
 /// of the widest idle frame: 133 * `bossDisplayScale` ≈ 99px of character.
-const double bossContactShadowWidth = 110;
+const double bossContactShadowWidth = 150;
 const double bossContactShadowOpacity = 0.5;
 
 // --- Slot telegraph (both primitives) ---------------------------------------
@@ -409,11 +437,11 @@ const double bossContactShadowOpacity = 0.5;
 /// for the node about to be taken out, gold-white for the shove coming in
 /// at slot 0. Reading the *colour* is the skill the fight asks for, which
 /// is why the geometry deliberately does not vary.
-const double slotTelegraphDiameter = 96;
+const double slotTelegraphDiameter = 150; // vagão a 84px: 190 x 0.78
 
 /// How far above the slot's ground point the ring is centred, so it reads
 /// as marking the wagon's roof rather than the rail under it.
-const double slotTelegraphHeightAboveGround = 40;
+const double slotTelegraphHeightAboveGround = 62; // 80 x 0.78
 
 /// RemoverNo: the node is about to shake loose and fall.
 const Color removerNoTelegraphColor = Color(0xFFFF7A3D);

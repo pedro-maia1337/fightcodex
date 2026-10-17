@@ -7,41 +7,18 @@ import '../boss/vagoneiro_boss.dart';
 import 'ambient_light.dart';
 import 'linked_list_fx_config.dart';
 
-/// Módulo 14, Frente 1 — the piece of scenery the boss actually stands on.
+/// The boss's dock (Módulo 16: `doca-v2.png`) — a deck fused to a small
+/// locomotive bolted into the rock at the arena's right edge.
 ///
-/// ## Why it exists
+/// Positioned by the deck's top surface, not by its canvas: row
+/// [bossDockDeckTopNativeY] lands on `boss.visibleFootY`, and native x
+/// [bossDockBossNativeX] lands under the boss. The art already faces the
+/// right way (rock on the right, deck and chains running left), so unlike
+/// the Módulo 14 dock it is not mirrored.
 ///
-/// Módulo 13 put the wagons and the chains into the scene (contact shadow,
-/// shared cool wash, lantern bounce) but never gave the boss a surface of
-/// his own: he was drawn straight onto the painted rock of the backdrop,
-/// with no prop under him and no shadow, which is the same "sticker pasted
-/// on the cave" reading Módulo 13 was written to remove. This is the
-/// missing prop, treated exactly like the wagons: cool-tinted, with a
-/// `contact-shadow.png` on its deck.
-///
-/// ## Positioning — by the deck's top surface, not by the canvas
-///
-/// The same principle `ChainAnchor` uses (place by the chain tip, not by
-/// the plate): the only line in this art that has to line up with anything
-/// is the deck's walking surface, measured at native row
-/// [bossDockDeckTopNativeY]. It is put exactly on the boss's **visible**
-/// foot line — [VagoneiroBoss.visibleFootY], i.e. the bottom of the real
-/// opaque content of the current sheet, not the frame's transparent edge
-/// (design doc section 2.3: "ancoragem do pé = base do bounding box de
-/// conteúdo real do frame atual, não um offset fixo herdado de versões
-/// antigas do asset").
-///
-/// That is what makes this a purely additive change. The boss's
-/// `position`, `size`, [bossDisplayScale] and collider are all read and
-/// never written: the dock moves to meet the boss, never the other way
-/// round.
-///
-/// ## Scope
-///
-/// A [SpriteComponent] and nothing else — no hitbox, never consulted by
-/// gameplay, and it neither reads nor writes slots, `next`/`prev` or the
-/// linked list. The boss does not walk, so there is nothing here for
-/// physics to do.
+/// A second sprite — the heated twin, same canvas — sits on top at opacity
+/// 0 and is eased in with [heated], so the exposed window reads as the
+/// boiler overheating.
 class BossDock extends SpriteComponent {
   BossDock._({
     required Vector2 position,
@@ -51,77 +28,72 @@ class BossDock extends SpriteComponent {
           position: position,
           size: size,
           priority: priority,
-          // Centre-anchored deliberately: `flipHorizontallyAroundCenter`
-          // only leaves `position` alone when the anchor is already the
-          // centre (it compensates by shifting `transform.x` otherwise),
-          // and this prop is mirrored. With the centre anchor,
-          // `position.x ± size.x / 2` stays the component's real box after
-          // the flip, which is what the registration below assumes and
-          // what any bounds check can rely on.
-          anchor: Anchor.center,
+          anchor: Anchor.topLeft,
         ) {
     paint
       ..filterQuality = FilterQuality.none
       ..isAntiAlias = false;
-    // Módulo 13, item 2: the same 11% cool wash the wagons, the chains and
-    // the boss himself carry. Without it this prop would arrive as the one
-    // untinted thing in the frame — reintroducing, on the new asset, the
-    // exact problem it is here to fix.
+    // Módulo 13, item 2: the same cool wash the wagons and chains carry.
     applyAmbientCoolTint(this);
   }
 
-  /// Loads the dock and places it so its deck surface lands under [boss].
+  late final SpriteComponent _heated;
+  double _heat = 0;
+
+  /// Whether the heated twin should be showing (eased, not instant).
+  bool heated = false;
+
+  /// Current crossfade amount, 0 (normal) .. 1 (heated). For tests.
+  double get heat => _heat;
+
   static Future<BossDock> under(
     VagoneiroBoss boss, {
     int priority = fxPriorityBossDock,
   }) async {
     final image = await Flame.images.load(bossDockAssetPath);
+    final heatedImage = await Flame.images.load(bossDockHeatedAssetPath);
 
     final size = Vector2(
       image.width * bossDockRenderScale,
       image.height * bossDockRenderScale,
     );
-
-    // Where the deck's centre has to land in world space.
-    final deckCentreX = boss.position.x + bossDockDeckCentreOffsetX;
-
-    // Horizontal registration. Unflipped, the deck centre sits
-    // `bossDockDeckCentreNativeX - canvasWidth/2` to the right of the
-    // canvas centre; mirroring the prop (see [bossDockFlipHorizontally])
-    // reflects that offset about the same centre, so the sign flips.
-    final deckCentreOffsetFromCanvasCentre =
-        bossDockDeckCentreNativeX - bossDockCanvasWidth / 2;
-    final effectiveOffsetNative = bossDockFlipHorizontally
-        ? -deckCentreOffsetFromCanvasCentre
-        : deckCentreOffsetFromCanvasCentre;
-
-    final componentCentreX =
-        deckCentreX - effectiveOffsetNative * bossDockRenderScale;
-
-    // Vertical registration: the deck's top surface must land on the
-    // boss's visible foot line, so the component's centre sits half its
-    // own height below the canvas point that row maps to.
-    final componentCentreY = boss.visibleFootY -
-        bossDockDeckTopNativeY * bossDockRenderScale +
-        size.y / 2;
-
-    final dock = BossDock._(
-      position: Vector2(componentCentreX, componentCentreY),
-      size: size,
-      priority: priority,
+    final position = Vector2(
+      boss.position.x - bossDockBossNativeX * bossDockRenderScale,
+      boss.visibleFootY - bossDockDeckTopNativeY * bossDockRenderScale,
     );
-    dock.sprite = Sprite(image);
-    if (bossDockFlipHorizontally) {
-      // Around the centre, not around the anchor: the registration above
-      // is expressed in terms of the component's own box, so the box
-      // itself must stay put.
-      dock.flipHorizontallyAroundCenter();
-    }
+
+    final dock = BossDock._(position: position, size: size, priority: priority)
+      ..sprite = Sprite(image);
+    dock._heated = SpriteComponent(sprite: Sprite(heatedImage), size: size)
+      ..paint.filterQuality = FilterQuality.none
+      ..opacity = 0;
+    await dock.add(dock._heated);
     return dock;
   }
 
-  /// World y of the deck's walking surface — i.e. the line the boss's feet
-  /// rest on and the line his contact shadow belongs on.
-  double get deckTopY =>
-      position.y - size.y / 2 + bossDockDeckTopNativeY * bossDockRenderScale;
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final goal = heated ? 1.0 : 0.0;
+    if (_heat == goal) {
+      return;
+    }
+    final step = dt / bossDockHeatFadeSeconds;
+    _heat = heated
+        ? (_heat + step).clamp(0.0, 1.0)
+        : (_heat - step).clamp(0.0, 1.0);
+    _heated.opacity = _heat;
+  }
+
+  /// World y of the deck's top surface.
+  double get deckTopY => position.y + bossDockDeckTopNativeY * bossDockRenderScale;
+
+  /// World x of the dock's left edge, where its chains leave the art.
+  double get chainTipX => position.x + bossDockChainTipNativeX * bossDockRenderScale;
+
+  /// World y of the two chains leaving the dock.
+  List<double> get chainTipYs => [
+        for (final row in bossDockChainNativeRows)
+          position.y + row * bossDockRenderScale,
+      ];
 }

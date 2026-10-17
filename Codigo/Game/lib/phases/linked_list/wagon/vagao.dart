@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
@@ -6,6 +8,7 @@ import 'package:flame/flame.dart';
 import '../../../shared/fx/contact_shadow.dart';
 import '../../../shared/fx/game_curves.dart';
 import '../../../shared/physics/player_platform.dart';
+import '../../../shared/time/game_time_waits.dart';
 import '../fx/ambient_light.dart';
 import '../fx/linked_list_fx_config.dart';
 import '../linked_list_assets.dart';
@@ -108,6 +111,9 @@ const double vagaoTremorFrameDuration = 0.1;
 /// pop de escala" — not spec'd numerically, chosen as a reasonable default).
 const double vagaoSpawnDuration = 0.25;
 
+/// Length of a [Vagao.jolt] (Módulo 16).
+const double vagaoJoltDuration = 0.42;
+
 /// Native canvas width of every regenerated wagon frame (307px for all 15;
 /// three of them are 308px, which the per-frame [VagaoFrame] registration
 /// already absorbs). The sprite is scaled by
@@ -137,7 +143,27 @@ const double vagaoOpaqueHeightNative = 116;
 /// [vagaoContactShadowYOffset] to put the shadow on the *visible* base.
 const double vagaoNativePaddingBelowBody = 29;
 
+/// Target on-screen height (world pixels) of the wagon **body**.
+///
+/// **Módulo 16 — rescale.** Was ≈45px (0.35x the player). Playtest: a cart
+/// a third of the player's height, with a 55px landing box, read as a
+/// bucket and made every jump a precision jump. The body is now ≈108px —
+/// about the player's own 110px, a cart a person can plausibly stand on —
+/// and everything below derives from this one number.
+///
+/// **Backdrop redo:** 84px (0.78x). At 108 a cart stood as tall as the
+/// player and, with the camera pulled back, crowded the frame; 84 reads as
+/// a cart a person stands *on* (waist-high) and lets the 340px slot
+/// spacing show the gaps between nodes.
+const double vagaoBodyHeight = 84;
+
+/// Display scale of the wagon art: [vagaoBodyHeight] / 116 = 0.931.
+const double vagaoDisplayScale = vagaoBodyHeight / vagaoOpaqueHeightNative;
+
 /// Target on-screen width (world pixels) for the wagon's visible art.
+///
+/// **Módulo 16:** `vagaoDisplayScale * 307` = 285.8 (was 119.1, see the
+/// Módulo 13 note below for the derivation, unchanged in form).
 ///
 /// Recomputed in Módulo 13 for the regenerated asset set, against the
 /// unchanged ≈45px target visual height from design doc section 2.3 (the
@@ -150,7 +176,7 @@ const double vagaoNativePaddingBelowBody = 29;
 /// part of the calibrated wagon height. Still well under the ~180px slot
 /// spacing from slots_config.json. See [bossDisplayScale] in
 /// vagoneiro_boss.dart for the boss's equivalent fixed-height calibration.
-const double vagaoDisplayWidth = 119.1;
+const double vagaoDisplayWidth = vagaoDisplayScale * vagaoNativeCanvasWidth;
 
 /// Fixed logical platform-top collider size (world pixels), independent of
 /// any art asset's bounding box (design doc section 9.1: different wagon
@@ -169,7 +195,12 @@ const double vagaoDisplayWidth = 119.1;
 /// scale (119.1 / 307 = 0.3879) renders as 172 * 0.3879 ≈ 66.7px — still
 /// comfortably wider than this 55px box, exactly as the Módulo 11
 /// calibration required.
-const double vagaoColliderWidth = 55;
+///
+/// **Módulo 16:** the body now renders 172 * 0.931 ≈ 160px wide; the box
+/// is 132px (2.4x the old 55), still inside the visible roof on both sides.
+///
+/// **Backdrop redo:** body 172 * 0.724 ≈ 125px wide; box 104px (132 x 0.78).
+const double vagaoColliderWidth = 104;
 const double vagaoColliderHeight = 10;
 
 /// Fixed vertical offset (world pixels, negative = up) from the slot's
@@ -192,7 +223,41 @@ const double vagaoColliderHeight = 10;
 /// inside that visible range, a few px below the peak — avoiding the
 /// chain hooks poking above the actual flat platform surface (design doc
 /// section 9.1).
-const double vagaoColliderOffsetY = -28;
+///
+/// **Módulo 16:** same rule at the new scale — the body spans 27px..133px
+/// above the ground point, the landing surface sits at 91px (38 * 2.4),
+/// so `offsetY = -91 + 10 = -81`.
+///
+/// **Backdrop redo:** body 21px..105px above the ground point; landing at
+/// 71px (91 x 0.78), `offsetY = -61`.
+const double vagaoLandingHeight = 71;
+const double vagaoColliderOffsetY = -(vagaoLandingHeight - vagaoColliderHeight);
+
+/// Where the two suspension chains baked into `frame_01_idle.png` start
+/// (their top row, 67) and sit horizontally, relative to the registered
+/// body centre — measured on the PNG (columns 144..150 and 261..269, body
+/// centre at native x 202.5). Used by the overhead rail's hanger chains to
+/// continue them up to the beam.
+const double vagaoSuspensionTopNativeRow = 67;
+const double vagaoNativeCanvasHeight = 308;
+const List<double> vagaoSuspensionNativeOffsetsX = [-55.5, 62.5];
+
+/// World height of the suspension chains' tops above the slot ground.
+double get vagaoSuspensionTopHeight =>
+    (vagaoNativeCanvasHeight - vagaoSuspensionTopNativeRow) * vagaoDisplayScale;
+
+/// Render priority of every wagon: one step above the player (0).
+///
+/// The landing surface sits 34px below the cart's visible rim, so the
+/// player's feet are meant to stand *inside* the bucket, behind its front
+/// plank. At a shared priority Flame falls back to insertion order, and the
+/// result depended on when each wagon was spawned: the opening track is
+/// built before the player is added (feet drawn over the plank), while a
+/// wagon respawned later is added after him (feet hidden) — so the look
+/// changed the first time the player lost a life. A fixed priority makes it
+/// the same for every wagon, whenever it spawns. The chain segments (0,
+/// added before the player) stay behind both.
+const int vagaoPriority = 1;
 
 /// A wagon occupying a fixed [Slot] position. Never moves/tweens position —
 /// it appears directly at the coordinate it's given (section 3.0: "nenhum
@@ -204,7 +269,9 @@ const double vagaoColliderOffsetY = -28;
 /// nested inside it — is what makes the collider size independent of the
 /// display scale/art bounding box (a child of the scaled visual would be
 /// scaled down with it).
-class Vagao extends PositionComponent implements PlayerPlatform {
+class Vagao extends PositionComponent
+    with GameTimeWaits
+    implements PlayerPlatform {
   VagaoState state = VagaoState.spawning;
 
   /// Whether this node is part of the linked list of slots.
@@ -270,6 +337,10 @@ class Vagao extends PositionComponent implements PlayerPlatform {
   /// tests and observers can tell "back at rest" from "still displaced"
   /// without assuming that rest means zero — which it no longer does.
   Vector2 get visualRestingOffset => _frameOffset.clone();
+
+  /// Test hook: where the drawn art currently sits (resting offset plus
+  /// any tremor jitter or jolt).
+  Vector2 get debugVisualPosition => _visual.position.clone();
   Vector2 _frameOffset = Vector2.zero();
   final Vector2 _jitter = Vector2.zero();
 
@@ -298,7 +369,7 @@ class Vagao extends PositionComponent implements PlayerPlatform {
     this.castsContactShadow = true,
     this.contactShadowWidth = vagaoContactShadowWidth,
     this.contactShadowYOffset = vagaoContactShadowYOffset,
-    super.priority,
+    super.priority = vagaoPriority,
   }) : super(position: position, anchor: Anchor.bottomCenter);
 
   /// Geometry of this wagon's contact shadow, measured per asset (the
@@ -384,9 +455,52 @@ class Vagao extends PositionComponent implements PlayerPlatform {
   /// *this frame's* resting offset instead of to zero.
   void _syncVisualPosition() {
     _visual.position.setValues(
-      _frameOffset.x + _jitter.x,
+      _frameOffset.x + _jitter.x + _joltOffset,
       _frameOffset.y + _jitter.y,
     );
+  }
+
+  // --- Jolt (Módulo 16) -------------------------------------------------------
+
+  /// Seconds into the current jolt (negative while its delay runs), or null.
+  double? _joltTime;
+  double _joltAmplitude = 0;
+  double _joltOffset = 0;
+
+  /// A shunt through the train: the cart's **art** kicks [amplitude] px
+  /// along [direction] and springs back over [vagaoJoltDuration], after
+  /// [delay]. Used by the head insertion so the push travels down the list
+  /// as a wave. The slot position, the collider and the shadow do not move
+  /// (design doc section 3.0) — only the drawn sprite, like the tremor
+  /// jitter.
+  void jolt({double delay = 0, double amplitude = 14, double direction = -1}) {
+    _joltTime = -delay;
+    _joltAmplitude = amplitude * direction.sign;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final t = _joltTime;
+    if (t == null || !isLoaded) {
+      return;
+    }
+    final next = t + dt;
+    _joltTime = next;
+    if (next < 0) {
+      return;
+    }
+    if (next >= vagaoJoltDuration) {
+      _joltTime = null;
+      _joltOffset = 0;
+    } else {
+      // Fast kick out, damped spring back past zero and settle.
+      final k = next / vagaoJoltDuration;
+      _joltOffset = _joltAmplitude *
+          math.sin(k * math.pi * 2.5) *
+          math.pow(1 - k, 2).toDouble();
+    }
+    _syncVisualPosition();
   }
 
   /// Módulo 12 (polish visual): offsets the wagon's **sprite only** by
@@ -445,31 +559,29 @@ class Vagao extends PositionComponent implements PlayerPlatform {
     // Módulo 13: `tremor` is now a 4-frame loop rather than a single
     // sprite swap. The *state* is unchanged — it is entered here and left
     // below at exactly the same moments, after exactly the same
-    // `vagaoTremorDuration` — only what is drawn during it changed. Timing
-    // is derived from the elapsed wall clock, not from a frame count, so
-    // the telegraph is still 1.2s even if a frame load stalls.
-    final tremorStart = DateTime.now();
-    final tremorMillis = (vagaoTremorDuration * 1000).round();
-    final tremorFrameMillis = (vagaoTremorFrameDuration * 1000).round();
+    // `vagaoTremorDuration` — only what is drawn during it changed.
+    //
+    // Timed in **game time** ([GameTimeWaits]), not on the wall clock: with
+    // the game paused (settings menu) the telegraph pauses too, instead of
+    // running out and dropping the wagon the instant play resumes.
+    final tremorEnd = gameTime + vagaoTremorDuration;
     var tremorFrame = 0;
     while (true) {
       if (isRemoved) {
         return;
       }
-      final elapsed = DateTime.now().difference(tremorStart).inMilliseconds;
-      if (elapsed >= tremorMillis) {
+      final remaining = tremorEnd - gameTime;
+      if (remaining <= 1e-9) {
         break;
       }
       await _setVisualFrame(
         vagaoTremorFrames[tremorFrame % vagaoTremorFrames.length],
       );
       tremorFrame++;
-      final remaining = tremorMillis - elapsed;
-      await Future<void>.delayed(
-        Duration(
-          milliseconds:
-              remaining < tremorFrameMillis ? remaining : tremorFrameMillis,
-        ),
+      await waitGameTime(
+        remaining < vagaoTremorFrameDuration
+            ? remaining
+            : vagaoTremorFrameDuration,
       );
     }
 
@@ -512,9 +624,7 @@ class Vagao extends PositionComponent implements PlayerPlatform {
         return;
       }
       await _setVisualFrame(frame);
-      await Future<void>.delayed(
-        Duration(milliseconds: (vagaoFallingFrameDuration * 1000).round()),
-      );
+      await waitGameTime(vagaoFallingFrameDuration);
     }
 
     state = VagaoState.removed;

@@ -15,10 +15,10 @@ import 'linked_list_particles.dart';
 /// come off the wagon's roof line rather than out of thin air. Read as a
 /// visual reference only — this module neither defines nor changes that
 /// collider geometry.
-const double _sparkEmitY = -46;
+const double _sparkEmitY = -86; // teto do vagão de 84px (-110 x 0.78)
 
 /// Vertical spread of the one-shot ember bursts around [_sparkEmitY].
-const double _sparkSpreadY = 26;
+const double _sparkSpreadY = 50;
 
 /// Watches every wagon on the track and plays the Módulo 12 juice for its
 /// state transitions, **without touching the wagon state machine itself**.
@@ -44,7 +44,13 @@ class WagonFxObserver extends Component {
 
   /// Invoked once, on the frame a wagon transitions into
   /// [VagaoState.falling].
-  final void Function() onWagonEnteredFalling;
+  final void Function(Vagao vagao) onWagonEnteredFalling;
+
+  /// Invoked once when a wagon starts its `tremor` telegraph.
+  final void Function(Vagao vagao)? onWagonEnteredTremor;
+
+  /// Invoked once when a new wagon appears in a slot (`spawning`).
+  final void Function(Vagao vagao)? onWagonSpawned;
 
   final Map<int, _WagonFx> _bySlot = {};
   final math.Random _random = math.Random();
@@ -53,6 +59,8 @@ class WagonFxObserver extends Component {
     required this.track,
     required this.effectsParent,
     required this.onWagonEnteredFalling,
+    this.onWagonEnteredTremor,
+    this.onWagonSpawned,
   });
 
   @override
@@ -148,13 +156,16 @@ class _WagonFx {
       _stopTremor();
     }
 
-    if (to == VagaoState.tremor) {
+    if (to == VagaoState.spawning) {
+      observer.onWagonSpawned?.call(vagao);
+    } else if (to == VagaoState.tremor) {
+      observer.onWagonEnteredTremor?.call(vagao);
       _startTremor(observer);
     } else if (to == VagaoState.falling) {
       // Módulo 12, item 4: "screen shake sutil quando um vagão entra em
       // falling". Fired once, on the transition — not per frame of the
       // falling animation.
-      observer.onWagonEnteredFalling();
+      observer.onWagonEnteredFalling(vagao);
     }
   }
 

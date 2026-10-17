@@ -18,6 +18,7 @@
 - ✅ **Módulo 14 — Doca do Boss, arte caricata e combate jogável.** Três frentes: (1) o Boss ganhou uma peça de cenário própria (`boss/doca.png`) com sombra de contato e tonalidade fria, encerrando a leitura de "colado no fundo" que o Módulo 13 já tinha resolvido para os vagões; (2) o `sprite.png` humanoide sombrio foi substituído pelo maquinista caricato (grade 6x4 de 300px agora, mapeamento de estados da seção 4.1 preservado célula a célula); (3) a fase virou jogável de verdade — HP e fases do Boss, janela `exposed`/invulnerabilidade, os seis ataques da lista encadeada e o HUD de operação em execução. Ver seção 14.
 - ✅ **Módulo 15 — Upgrade do Player.** Quatro frentes: (1) `idle` real substituindo o congelamento do frame 0 de `walk`, e o pulo separado em `jumpRise`/`jumpFall`/`doubleJump`, com as folhas `west`/`east` novas carregadas e a calibração de 110px refeita contra a arte regenerada (referência passou a ser `idle` frame 0, com normalização de escala por folha); (2) dash em botão próprio (`C`), 2.1x a altura do player, cooldown de 0.6s, cancelável por parede/queda, com rastro; (3) duplo salto com animação granular, burst nos pés e queda 1.2x mais pesada sem mexer no ápice de ≈145px; (4) combo de espada de 2 golpes em `J` com hitbox real só nos frames de pico, arco de corte e dano pelo mesmo `boss.takeDamage()`. `north`/`south` saíram do projeto. Corrigido também o sinal do offset do pé do player. Ver seção 15.
 - ✅ **Reorganização em compartilhado × fase.** Refatoração só de estrutura, sem mudança de comportamento (render idêntico pixel a pixel ao anterior). O Player, o HUD, os efeitos genéricos, a física e o debug foram para `lib/shared/` + `assets/shared/`; tudo o que é do Vagoneiro foi para `lib/phases/linked_list/` + `assets/phases/linked_list/`. Entraram o contrato `PhaseDefinition`/`PhaseGame` e o registro de fases. Este documento passou a morar em `docs/phases/linked_list/`. Guia: `docs/ESTRUTURA.md`; mapa de caminhos no fim deste documento.
+- ✅ **Módulo 16 — Escala, espaço, áudio e assets novos.** Arena de 1672 → 2960px com a câmera panorâmica; vagão de ≈45 → ≈108px (plataforma de 55 → 132px), boss de 176 → 240px, player intacto (110px); doca nova com locomotiva que superaquece na janela `exposed`; viga suspensa de onde os vagões pendem; correntes v2 com pulso do `next`; lava animada no chão; derrota e provocação do boss; trilha/SFX da fase; timers em tempo de jogo (pausa e reinício corrigidos). Ver seção 16.
 - ✅ **Módulo 9 — Polish visual e juice.** Parallax de fundo (`layer-far.png`/`layer-mid.png`), iluminação funcional (lanternas, olhos do boss), sombra de contato, partículas de feedback (poeira, faísca, fumaça) e câmera com easing. Ver seção 12.
 
 ---
@@ -701,6 +702,59 @@ Sintoma: ao pular e inverter a direção horizontal no ar, o personagem parecia 
 - O `artScale` das folhas sem pose em pé é uma estimativa medida (±5%) — revisar em playtest.
 - `double-jump-west.png` existe, mas não é usado (o burst é simétrico).
 - `test/widget_test.dart` de template continua falhando (pendência da seção 13).
+
+---
+
+## 16. Módulo 16 — Escala, espaço, áudio e assets novos (concluído)
+
+Motivação (playtest): fase compacta (a arena cabia em ~1.3 tela), vagões menores que o player, correntes ilegíveis e ataques que pareciam bugados.
+
+### 16.1 Escala e layout
+- **A seção 2.3 foi revista de propósito.** Player 110px (inalterado); vagão (corpo) **≈108px** (`vagaoBodyHeight`, `vagao.dart`), pouso a 91px do chão, collider de **132px**; boss **240px** (`bossRenderedHeight`), hitbox 106x213. Ápice do pulo continua ≈145px.
+- `slots_config.json` agora é **gerado** por `tools/linked_list/gen_slots_config.py`: arena 2960x941 (os fundos não mudaram — altura igual, parallax repete na horizontal), slots a 300px, degraus de até 110px (alguns pedem pulo duplo/dash), slot 0 a 150px do boss (alcance da espada a partir do centro do vagão), `deathZone.y` = 905, logo acima da lava.
+- Câmera: enquadra uma tela de referência fixa (`arenaViewWidth` = 1672 / zoom 1.3) e **anda** pela arena; antes o zoom era derivado da largura do canvas.
+- Halos de lanterna em coordenada de mundo foram retirados (não ficavam mais sobre as lanternas pintadas com a arena maior).
+
+### 16.2 Assets novos (tratados por `tools/linked_list/process_new_assets.py`; originais em `new-assets/`)
+| Asset | Uso |
+|---|---|
+| `boss/doca-v2.png` + `doca-v2-heated.png` | `BossDock`: registrada pelo tampo (linha 544) no pé visível do boss; a versão superaquecida entra em crossfade enquanto `isExposed` |
+| `wagons/spritesheets/rail-beam.png` | `OverheadRail`: viga no alto da arena + correntes verticais continuando as de suspensão dos frames do vagão (fecha a pendência da seção 13) |
+| `wagons/spritesheets/chains-v2.png` | `ChainSegment`: elos 0.09x (~17px), quebra com os elos trincado/partido; pulso ciano percorrendo a lista da cabeça à cauda a cada 3.2s |
+| `effects/lava-floor.png` | `LavaFloor`: 6 quadros empilhados, repetidos por toda a arena num só ticker |
+| `boss/derrota.png`, `boss/provocacao.png` | `BossState.defeated` (último golpe, pose final) e `BossState.taunt` (quando o player leva dano) |
+
+Efeitos e sons gerados por script (`tools/linked_list/gen_fx_sheets.py`, `gen_sfx.py`): placas HEAD/NULL que seguem a lista, onda do apito, elo estilhaçando, estrela de impacto, vapor da caldeira, respingo de lava; 11 SFX + ambiente + 3 stingers em `audio/` (`LinkedListAudio`). Músicas: `llMusicPhases` vazio até as faixas existirem.
+
+### 16.3 Correções de comportamento
+- `AttackDirector` e `Vagao` esperam em **tempo de jogo** (`GameTimeWaits`): o telegraph e a queda congelam com o jogo pausado.
+- Reinício cancela o ataque em andamento (token de época) e repõe todos os vagões (`boss.restoreFullTrack()`).
+- Respawn acima do vagão sólido mais próximo de onde o player caiu (`Player.respawnPointProvider`).
+- Janela `exposed` após o InserirNo: 1.5 → 2.5s (o próprio empurrão leva o player para longe do boss).
+- Marcadores de debug desligados por padrão (`M`).
+
+### 16.4 Segunda passada — cinematografia, HUD, empurrão e movimento
+
+**Por que a binary_tree parecia mais rápida.** As constantes de movimento do player são pixels de mundo e são as mesmas nas duas fases, mas a binary_tree desenha o player com 55px atrás de uma câmera 2.3x mais fechada: na tela ele tem o mesmo tamanho, só que corre 4 corpos/s e pula 2.6 corpos, contra 2 corpos/s e 1.3 aqui. `MovementTuning` (`lib/shared/player/movement_tuning.dart`) é o ajuste por fase; a linked_list usa velocidade x2, pulo x1.6 (mesmo 0.5s até o ápice) e dash x1.8, e a espada da binary_tree (golpe mais rápido, buffer, cancelamento, ataque aéreo, investida) — `lib/phases/linked_list/player_tuning.dart`.
+
+**Cinematografia compartilhada.** `CinematicOverlay`, `CinematicTime` e `ArenaDim` saíram da binary_tree para `lib/shared/fx/cinematic/` (os padrões são os valores da binary_tree, que não mudou). `ArenaCinematics` dirige os momentos desta luta: cartão de abertura com o nome do boss; cartão + câmera lenta + flash a cada fase; faixa "INSERIR NA CABECA" + escurecimento + câmera no apito; hit-stop + tremor forte + zoom + flash no impacto; hit-stop e zoom a cada golpe no boss; câmera lenta + cartão na derrota; flash vermelho quando o player apanha.
+
+**HUD.** O `FuryHud` virou `BossHud` compartilhado (paleta configurável); o `CombatHud` da linked_list é um `BossHud` em lava/latão (losangos de vida, barra com rastro de dano, limiares, contagem da janela "CALDEIRA EXPOSTA", faixa de alerta com ícone) mais o ticker de operação. Some sob o letterbox, como na binary_tree.
+
+**Empurrão.** Antes: o player deslizava em linha reta até o slot seguinte por um tween, sem física, enquanto os vagões ficavam parados. Agora: o boss toca o apito (`soco.png` fileira 1, via `boss/soco-grid.png`), a cabeça da lista recebe um tranco que corre o trem inteiro como uma onda (`Vagao.jolt`, só a arte), e o player é **arremessado** num arco balístico real (`Player.launchTo`, mesma gravidade do pulo) que aterrissa no vagão de destino pela colisão normal, de costas para o boss. A remoção usa o arremesso de corrente (`soco.png` fileira 2).
+
+**Câmera.** Continua presa embaixo (trilho e lava em quadro), mas sobe quando um pulo maior levaria o player para fora do topo (`CameraDirector.keepTargetBelowTop`).
+
+### 16.5 Terceira passada — início na cauda, abertura e combos
+
+- **Início na cauda.** O player nasce sobre o último vagão (slot 7, `next = null`) e precisa percorrer a lista até a cabeça, onde está o boss.
+- **Abertura.** Câmera no player na cauda com a faixa "LISTA ENCADEADA" (a regra da estrutura), travessia suave da lista até a doca, e o boss revelado (provocação + apito + flash) sob o cartão "O VAGONEIRO — guardião da lista encadeada". Qualquer tecla de jogo pula. O boss só começa a atacar 1.2s depois da abertura.
+- **Combos do boss** (`BossCombo`/`pickCombo` em `boss_combat.dart`). As duas primitivas continuam sendo o roster inteiro; o que mudou é o ritmo. Cada ataque é um combo nomeado (CORTE, VARREDURA, EMPURRAO, EMPURRAO DUPLO, CORTA E EMPURRA), sorteado com pesos, nunca repetido em seguida e enviesado pela posição do player (perto do boss → mais empurrões; longe → varredura que o persegue). Quais combos cada fase pode sortear sai da própria cadência (buracos simultâneos, inserções encadeadas, remove+insere), então as fases continuam diferindo só em cadência e combinação.
+- **Toda sequência termina com o boss exposto** (janela de 1.4s a 3.1s conforme o combo), em vez de só depois do empurrão: a luta vira o ciclo "sobreviva ao combo → puna". O intervalo entre combos caiu de 4.2s para 2.4s (fase 1).
+
+### 16.6 Pendências
+- Trilha musical e risada do boss (prompts entregues; não sintetizáveis com qualidade).
+- Um ataque direto do boss usando o arremesso de corrente como golpe próprio (hoje ele só ilustra a remoção).
 
 ---
 

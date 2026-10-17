@@ -3,9 +3,12 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/shared/player/player.dart';
 import 'package:linked_list_first_phase/phases/linked_list/boss/boss_combat.dart';
+import 'package:linked_list_first_phase/phases/linked_list/boss/attack_director.dart';
+import 'package:linked_list_first_phase/shared/fx/cinematic/cinematic_overlay.dart';
 import 'package:linked_list_first_phase/phases/linked_list/boss/vagoneiro_boss.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/boss_dock.dart';
 import 'package:linked_list_first_phase/shared/fx/contact_shadow.dart';
@@ -49,12 +52,26 @@ void main() {
     }
   }
 
+  /// Runs one beat of the fight to completion. The director now waits in
+  /// game time (it pauses with the game), so its future only completes
+  /// while the game is being updated — this pumps it until it does.
+  Future<void> runBeat(VagoneiroArenaGame game) async {
+    var done = false;
+    final beat = game.attackDirector.runNextAttack().whenComplete(() {
+      done = true;
+    });
+    for (var i = 0; i < 60 * 30 && !done; i++) {
+      game.update(1 / 60);
+      await Future<void>.delayed(Duration.zero);
+    }
+    await beat;
+  }
+
   /// Pumps the game for [seconds] of **wall-clock** time.
   ///
-  /// The wagon's tremor telegraph is timed off `DateTime.now()` (Módulo
-  /// 13, so a stalled frame cannot shorten it), so a sequence that has to
-  /// reach `falling` cannot be settled by counting `update` calls — it
-  /// needs the clock to actually advance.
+  /// The wagon's telegraph now runs in game time, so this is simply a
+  /// generous number of updates; kept as a wall-clock loop so the async
+  /// frame loads between updates also get to run.
   Future<void> settleRealTime(VagoneiroArenaGame game, double seconds) async {
     final deadline = DateTime.now().add(
       Duration(milliseconds: (seconds * 1000).round()),
@@ -162,10 +179,14 @@ void main() {
         closeTo((bossFrameSize - 1) - totalBottom / bossIdleFrameCount, 1.0),
       );
 
-      // And design doc section 2.3 is a constraint on this module, not an
-      // output of it: the art changed, the numbers did not.
-      expect(bossOpaqueHeightNative * bossDisplayScale, closeTo(176, 0.5));
-      expect(bossFrameSize * bossDisplayScale / 176, greaterThan(1));
+      // The rendered height is the Módulo 16 target (240px, 2.2x the
+      // player), derived from the measured art rather than restated.
+      expect(
+        bossOpaqueHeightNative * bossDisplayScale,
+        closeTo(bossRenderedHeight, 0.5),
+      );
+      expect(bossRenderedHeight, closeTo(240, 0.01));
+      expect(bossFrameSize * bossDisplayScale / 240, greaterThan(1));
     });
 
     test('every BossState maps to cells inside the grid', () async {
@@ -198,9 +219,10 @@ void main() {
       expect(dock.deckTopY, closeTo(game.boss.visibleFootY, 0.5));
       expect(game.boss.visibleFootY, lessThan(game.boss.position.y));
 
-      // Boss position/scale are untouched by any of this.
-      expect(game.boss.position.x, game.arenaConfig.boss.x);
-      expect(game.boss.position.y, game.arenaConfig.boss.y);
+      // Boss position comes from the config: Módulo 16 gives his visible
+      // foot (the deck line); the component sits the frame padding lower.
+      expect(game.boss.position.x, closeTo(game.arenaConfig.boss.x, 0.001));
+      expect(game.boss.visibleFootY, closeTo(game.arenaConfig.boss.y, 0.001));
 
       // The shadow sits on that same line — no gap by construction.
       final shadow = game.world.children
@@ -222,24 +244,44 @@ void main() {
       expect(dock.paint.colorFilter, isNotNull);
     });
 
-    test('the deck is wide enough for the boss and clear of slot 0',
+    test('the head wagon docks against the deck, within sword reach',
         () async {
       final game = await bootGame();
       final dock = game.world.children.whereType<BossDock>().single;
+      final slot0 = game.track.slotAt(0);
 
-      // Wider than the boss's rendered idle silhouette (133 native px).
-      expect(bossDockDeckWidth, greaterThan(133 * bossDisplayScale));
+      // A player standing on the centre of slot 0 reaches the boss — no
+      // edge-of-the-platform precision needed to hit the punish window.
+      expect(game.boss.position.x - slot0.x, lessThan(playerAttackReach));
 
-      final deckLeft = game.boss.position.x +
-          bossDockDeckCentreOffsetX -
-          bossDockDeckWidth / 2;
-      // Slot 0's wagon art ends at x = 1440 + 119.1/2.
-      final slot0Right = game.track.slotAt(0).x + vagaoDisplayWidth / 2;
-      expect(deckLeft, greaterThan(slot0Right - 40));
-      // And the whole prop stays inside the canvas. (Centre-anchored, so
-      // this is the real box even though the sprite is mirrored.)
-      expect(dock.position.x + dock.size.x / 2,
-          lessThanOrEqualTo(game.arenaConfig.canvas.width));
+      // The wagon's body stops before the deck's walkable top begins
+      // (native x ~330 at the deck's left bevel), so the cart reads as
+      // coupled to the dock, not sunk into it.
+      final bodyRight = slot0.x + 172 / 2 * vagaoDisplayScale;
+      final deckStart = dock.position.x + 330 * bossDockRenderScale;
+      expect(bodyRight, lessThan(deckStart + 2));
+
+      // The rock wall stays inside the arena.
+      expect(
+        dock.position.x + 1481 * bossDockRenderScale,
+        lessThanOrEqualTo(game.arenaConfig.canvas.width + 0.5),
+      );
+    });
+
+    test('the exposed window heats the dock up, and it cools back down',
+        () async {
+      final game = await bootGame();
+      await settle(game);
+      final dock = game.world.children.whereType<BossDock>().single;
+      expect(dock.heat, 0);
+
+      game.boss.enterExposed(1.0);
+      await settle(game, frames: 30);
+      expect(dock.heat, 1, reason: 'boiler fully heated while exposed');
+
+      await settle(game, frames: 90);
+      expect(game.boss.isExposed, isFalse);
+      expect(dock.heat, 0, reason: 'cooled once the window closed');
     });
   });
 
@@ -564,9 +606,13 @@ void main() {
     test('a long fight only ever runs those two', () async {
       final game = await bootGame();
       await settle(game, frames: 60);
+      // Módulo 16: the player starts on the tail, where every push drops
+      // his wagon off the end — enough of them would end the fight and the
+      // restart would wipe the record under test.
+      game.player.hp = 99;
 
       for (var i = 0; i < 6; i++) {
-        await game.attackDirector.runNextAttack();
+        await runBeat(game);
       }
 
       expect(game.attackDirector.executed, isNotEmpty);
@@ -674,7 +720,7 @@ void main() {
       expect(game.boss.phase, BossPhase.fase3);
 
       for (var beat = 0; beat < 6; beat++) {
-        await game.attackDirector.runNextAttack();
+        await runBeat(game);
         await settle(game, frames: 10);
         for (var i = 0; i < game.track.slots.length - 1; i++) {
           final a = game.track.slotAt(i).vagao;
@@ -832,7 +878,7 @@ void main() {
       // Mirroring must not move the boss, resize him, or shift the body
       // collider off centre — that is what would make the flip a
       // regression rather than a fix.
-      expect(game.boss.position.x, game.arenaConfig.boss.x);
+      expect(game.boss.position.x, closeTo(game.arenaConfig.boss.x, 0.001));
       expect(game.boss.size.x, closeTo(bossFrameSize * bossDisplayScale, 1e-3));
       expect(game.boss.scale.x.abs(), 1.0);
       // Vector2 is Float32List-backed, so this is a float32 round-trip of
@@ -850,6 +896,335 @@ void main() {
       for (final slot in game.track.slots) {
         expect(slot.x, lessThan(game.boss.position.x));
       }
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Módulo 16 — timing, restarts and the new boss animations
+  // ---------------------------------------------------------------------------
+
+  group('Módulo 16 — game-time timing', () {
+    test('a paused game freezes the wagon telegraph', () async {
+      final game = await bootGame();
+      await settle(game, frames: 60);
+
+      game.boss.removerNo(3);
+      await settle(game, frames: 2);
+      expect(game.track.slotAt(3).vagao!.state, VagaoState.tremor);
+
+      // No updates (the engine is paused) for longer than the telegraph:
+      // on the wall clock it would have run out and dropped the wagon.
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
+      expect(game.track.slotAt(3).vagao!.state, VagaoState.tremor);
+
+      // Resuming lets it finish normally (1.2s telegraph + 0.8s fall).
+      await settle(game, frames: 150);
+      expect(game.track.slotAt(3).vagao, isNull);
+    });
+
+    test('restarting mid-telegraph cancels the attack and refills the rail',
+        () async {
+      final game = await bootGame();
+      await settle(game, frames: 60);
+
+      // Start a beat (RemoverNo first in the rotation) and let its
+      // telegraph begin, plus punch an extra hole the restart must fill.
+      game.boss.clearSlot(6);
+      final beat = game.attackDirector.runNextAttack();
+      await settle(game, frames: 10);
+
+      game.attackDirector.restart();
+      game.boss.restoreFullTrack();
+      await beat; // returns at once: the wait was released and cancelled
+
+      // Nothing the old beat scheduled may land afterwards.
+      await settle(game, frames: 180);
+      for (final slot in game.track.slots) {
+        expect(slot.vagao, isNotNull, reason: 'slot ${slot.index} empty');
+        expect(slot.vagao!.isSolid, isTrue);
+      }
+    });
+
+    test('a fall respawns the player above a solid wagon, never a hole',
+        () async {
+      final game = await bootGame();
+      await settle(game, frames: 60);
+
+      // Slot 0 is the default spawn; make it a hole and fall near it.
+      game.boss.clearSlot(0);
+      game.player.position.setValues(game.track.slotAt(0).x, 1000);
+      game.player.onPlayerDeath();
+
+      final slot1 = game.track.slotAt(1);
+      expect(game.player.position.x, closeTo(slot1.x, 0.001));
+      expect(game.player.position.y, lessThan(slot1.y));
+    });
+  });
+
+  group('Módulo 16 — defeat and taunt', () {
+    test('the last hit plays the defeat sheet and holds it', () async {
+      final game = await bootGame();
+      await settle(game);
+      game.boss.enterExposed(30);
+      while (!game.boss.isDefeated) {
+        game.boss.takeDamage(1);
+      }
+      expect(game.boss.state, BossState.defeated);
+      await settle(game, frames: 120);
+      expect(game.boss.state, BossState.defeated, reason: 'no return to idle');
+      game.boss.playState(BossState.observing);
+      expect(game.boss.state, BossState.defeated, reason: 'pose is final');
+    });
+
+    test('a hit on the player makes an idle boss gloat, then idle again',
+        () async {
+      final game = await bootGame();
+      await settle(game);
+      expect(game.boss.state, BossState.idle);
+
+      game.player.takeCombatDamage(1, reason: 'teste');
+      expect(game.boss.state, BossState.taunt);
+
+      await settle(game, frames: 70);
+      expect(game.boss.state, BossState.idle);
+    });
+
+    test('the boss never gloats over his own punish window', () async {
+      final game = await bootGame();
+      await settle(game);
+      game.boss.enterExposed(3);
+      game.boss.taunt();
+      expect(game.boss.state, BossState.exposed);
+    });
+  });
+
+  group('Módulo 16 — the shove and the cinematics', () {
+    test('the shove throws the player along an arc onto the next wagon',
+        () async {
+      final game = await bootGame();
+      // Only this push runs: the scheduled rotation is stopped so a
+      // concurrent RemoverNo cannot reshape the rail mid-flight.
+      game.attackDirector.finish();
+      await settle(game, frames: 300); // past the intro card
+      final slot0 = game.track.slotAt(0);
+      game.player.position.setValues(slot0.x, slot0.y - 120);
+      await settle(game, frames: 40);
+      expect(game.player.isOnGround, isTrue);
+      expect(game.player.currentSlotIndex, 0);
+
+      var done = false;
+      final push = game.attackDirector.inserirNo().whenComplete(() {
+        done = true;
+      });
+      // Through the telegraph: the whistle pose and the banner are up.
+      await settle(game, frames: 20);
+      expect(game.boss.state, BossState.whistle);
+      expect(game.cinematicOverlay.isActive, isTrue);
+      expect(game.cinematicOverlay.title, 'INSERIR NA CABECA');
+      while (!done) {
+        await settle(game, frames: 1);
+      }
+      await push;
+
+      // Thrown, not slid: airborne and rising right after the impact.
+      expect(game.player.isLaunched, isTrue);
+      expect(game.player.isOnGround, isFalse);
+      var peak = game.player.position.y;
+      for (var i = 0; i < 120 && !game.player.isOnGround; i++) {
+        await settle(game, frames: 1);
+        if (game.player.position.y < peak) peak = game.player.position.y;
+      }
+      final slot1 = game.track.slotAt(1);
+      expect(peak, lessThan(slot1.y - vagaoLandingHeight - 40),
+          reason: 'the arc rises above both wagons');
+      expect(game.player.isOnGround, isTrue, reason: 'landed by collision');
+      // Within one 60fps frame of the arc's horizontal travel (340px in
+      // ~0.9s ≈ 6px): the collision catches the feet on the frame they
+      // enter the 10px collider, not on the analytic landing instant.
+      expect(game.player.position.x, closeTo(slot1.x, 8));
+      expect(game.player.currentSlotIndex, 1);
+      // The punish window belongs to the combo that ran the push (it opens
+      // once all the combo's steps are done), not to the bare primitive.
+    });
+
+    test('the shove runs down the train as a wave of jolts', () async {
+      final game = await bootGame();
+      await settle(game, frames: 60);
+      final head = game.track.slotAt(0).vagao!;
+      final tail = game.track.slotAt(7).vagao!;
+      head.jolt(delay: 0, amplitude: 18);
+      tail.jolt(delay: 7 * shuntWaveStep, amplitude: 18);
+
+      await settle(game, frames: 4);
+      final headRest = head.visualRestingOffset.x;
+      final tailRest = tail.visualRestingOffset.x;
+      expect((head.debugVisualPosition.x - headRest).abs(), greaterThan(2),
+          reason: 'the head is already kicking');
+      expect(tail.debugVisualPosition.x, closeTo(tailRest, 1e-3),
+          reason: 'the tail has not been reached yet');
+
+      await settle(game, frames: 60);
+      expect(head.debugVisualPosition.x, closeTo(headRest, 1e-3),
+          reason: 'settled');
+      // Only the art moved: the wagon itself never left its slot.
+      expect(head.position.x, closeTo(game.track.slotAt(0).x, 1e-3));
+    });
+
+    test('a phase change plays a title card with slow motion', () async {
+      final game = await bootGame();
+      await settle(game, frames: 300);
+      game.boss.enterExposed(10);
+      while (game.boss.phase == BossPhase.fase1) {
+        game.boss.takeDamage(1);
+      }
+      await settle(game, frames: 2);
+      expect(game.cinematicOverlay.mode, CinematicTextMode.card);
+      expect(game.cinematicOverlay.title, 'FASE 2');
+      expect(game.cinematics.showingCard, isTrue);
+      await settle(game, frames: 200);
+      expect(game.cinematicOverlay.isActive, isFalse, reason: 'card released');
+    });
+
+    test('the opening travels the list from the tail to the boss', () async {
+      final game = await bootGame();
+      await settle(game, frames: 2);
+      expect(game.cinematics.introPlaying, isTrue);
+      // 1) The rule of the structure, over the player at the tail.
+      expect(game.cinematicOverlay.mode, CinematicTextMode.banner);
+      expect(game.cinematicOverlay.title, 'LISTA ENCADEADA');
+      final startX = game.camera.viewfinder.position.x;
+
+      // 2) The camera travels towards the head.
+      await settle(game, frames: 150);
+      expect(game.camera.viewfinder.position.x, greaterThan(startX + 500));
+
+      // 3) The boss is named.
+      await settle(game, frames: 40);
+      expect(game.cinematicOverlay.mode, CinematicTextMode.card);
+      expect(game.cinematicOverlay.title, 'O VAGONEIRO');
+      expect(game.cinematicOverlay.caption, contains('lista encadeada'));
+
+      await settle(game, frames: 160);
+      expect(game.cinematics.introPlaying, isFalse);
+      expect(game.cinematicOverlay.isActive, isFalse);
+    });
+
+    test('any gameplay key skips the opening', () async {
+      final game = await bootGame();
+      await settle(game, frames: 10);
+      game.onKeyEvent(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.space,
+          logicalKey: LogicalKeyboardKey.space,
+          timeStamp: Duration.zero,
+        ),
+        {LogicalKeyboardKey.space},
+      );
+      expect(game.cinematics.introPlaying, isFalse);
+      await settle(game, frames: 30);
+      expect(game.cinematicOverlay.isActive, isFalse);
+    });
+
+    test('the player starts on the tail of the list', () async {
+      final game = await bootGame();
+      await settle(game, frames: 90);
+      expect(game.player.isOnGround, isTrue);
+      expect(game.player.currentSlotIndex, game.track.slots.length - 1);
+      expect(game.track.slotAt(game.player.currentSlotIndex).next, isNull);
+    });
+  });
+
+  group('Módulo 16 — combos', () {
+    BossCombo pick(
+      PhaseCadence cadence, {
+      BossCombo? previous,
+      int playerSlot = 4,
+      bool canRemove = true,
+      double roll = 0.5,
+    }) =>
+        pickCombo(
+          cadence: cadence,
+          previous: previous,
+          playerSlot: playerSlot,
+          slotCount: 8,
+          canRemove: canRemove,
+          roll: roll,
+        );
+
+    Set<BossCombo> reachable(PhaseCadence cadence, {int playerSlot = 4}) => {
+          for (var i = 0; i < 200; i++)
+            pick(cadence, playerSlot: playerSlot, roll: i / 200),
+        };
+
+    test('combos are built only from the two primitives', () {
+      for (final combo in BossCombo.values) {
+        expect(combo.steps, isNotEmpty);
+        expect(combo.steps, everyElement(isIn(BossAttack.values)));
+        expect(combo.recoveryWindow, greaterThan(1.0),
+            reason: '${combo.label} must give the player a real turn');
+      }
+    });
+
+    test('which combos a phase draws follows its cadence', () {
+      expect(reachable(cadenceFase1), {BossCombo.corte, BossCombo.empurrao});
+      expect(
+        reachable(cadenceFase2),
+        containsAll([BossCombo.varredura, BossCombo.empurraoDuplo]),
+      );
+      expect(reachable(cadenceFase2), isNot(contains(BossCombo.cortaEEmpurra)));
+      expect(reachable(cadenceFase3), contains(BossCombo.cortaEEmpurra));
+    });
+
+    test('never the same combo twice in a row', () {
+      for (var i = 0; i < 100; i++) {
+        final roll = i / 100;
+        for (final previous in BossCombo.values) {
+          expect(
+            pick(cadenceFase3, previous: previous, roll: roll),
+            isNot(previous),
+          );
+        }
+      }
+    });
+
+    test('no removal combos when nothing can be removed', () {
+      for (var i = 0; i < 100; i++) {
+        expect(pick(cadenceFase3, canRemove: false, roll: i / 100).removes,
+            isFalse);
+      }
+    });
+
+    test('a player camping by the boss draws more pushes', () {
+      int pushes(int playerSlot) => [
+            for (var i = 0; i < 400; i++)
+              pick(cadenceFase2, playerSlot: playerSlot, roll: i / 400),
+          ].where((c) => !c.removes).length;
+      expect(pushes(0), greaterThan(pushes(6)));
+    });
+
+    test('every combo ends by opening the boss up', () async {
+      // Property over a real stretch of fight, driven by the scheduler
+      // itself: each time a combo finishes, the boss is exposed.
+      final game = await bootGame();
+      game.cinematics.skipIntro();
+      game.player.hp = 99; // see 'a long fight only ever runs those two'
+      var wasBusy = false;
+      var finished = 0;
+      for (var i = 0; i < 60 * 30; i++) {
+        game.update(1 / 60);
+        await Future<void>.delayed(Duration.zero);
+        final busy = game.attackDirector.isBusy;
+        if (wasBusy && !busy) {
+          finished++;
+          expect(
+            game.boss.isExposed,
+            isTrue,
+            reason: '${game.attackDirector.lastCombo!.label} left no window',
+          );
+        }
+        wasBusy = busy;
+      }
+      expect(finished, greaterThanOrEqualTo(3));
     });
   });
 
