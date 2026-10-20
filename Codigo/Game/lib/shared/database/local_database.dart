@@ -24,6 +24,7 @@ const List<String> kMigrations = [
   'V13__insert_npc_max.sql',
   'V14__insert_perfil_default.sql',
   'V15__insert_npc_theldo.sql',
+  'V16__insert_conquista_arvore_binaria.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

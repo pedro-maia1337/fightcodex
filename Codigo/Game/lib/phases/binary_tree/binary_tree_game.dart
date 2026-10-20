@@ -312,6 +312,7 @@ class BinaryTreeGame extends PhaseGame
       time: cinematicTime,
       hud: hud,
       audio: audio,
+      onVictory: onPhaseCompleted,
     );
     await camera.viewport.add(hud);
     await add(fury);
@@ -413,6 +414,13 @@ class BinaryTreeGame extends PhaseGame
       return KeyEventResult.ignored;
     }
     final settings = GameSettings.instance;
+    // Com a conquista na tela, o primeiro E só fecha a animação.
+    if (event is KeyDownEvent &&
+        settings.matches(GameAction.interact, event.logicalKey) &&
+        unlockedAchievement.value != null) {
+      unlockedAchievement.value = null;
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
         onNextPhase != null) {

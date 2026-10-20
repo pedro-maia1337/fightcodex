@@ -9,4 +9,6 @@ const PhaseDefinition binaryTreePhase = PhaseDefinition(
   assetRoot: binaryTreeAssetRoot,
   levelConfigPath: binaryTreeLevelConfigPath,
   createGame: BinaryTreeGame.new,
+  // "Fúria Contida", cadastrada em V16__insert_conquista_arvore_binaria.sql.
+  achievementId: '79e72daa-af8b-4a95-b558-2e3d29a1f3fe',
 );

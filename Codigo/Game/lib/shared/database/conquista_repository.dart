@@ -1,0 +1,63 @@
+import 'local_database.dart';
+
+class Conquista {
+  const Conquista({
+    required this.id,
+    required this.nome,
+    this.descricao,
+    this.logo,
+    this.data,
+  });
+
+  factory Conquista.fromRow(Map<String, Object?> row) => Conquista(
+        id: row['id']! as String,
+        nome: row['nome']! as String,
+        descricao: row['descricao'] as String?,
+        logo: row['logo'] as String?,
+        data: DateTime.tryParse(row['data'] as String? ?? '')?.toLocal(),
+      );
+
+  final String id;
+  final String nome;
+  final String? descricao;
+
+  /// Caminho do ícone no asset bundle.
+  final String? logo;
+
+  /// Quando o jogador ganhou a conquista; null enquanto bloqueada.
+  final DateTime? data;
+
+  bool get desbloqueada => data != null;
+}
+
+class ConquistaRepository {
+  const ConquistaRepository([this._db]);
+
+  final LocalDatabase? _db;
+
+  static const String _select = '''
+    SELECT c.id, c.nome, c.descricao, c.logo, pc.data
+    FROM conquista c
+    LEFT JOIN player_conquista pc ON pc.id_conquista = c.id''';
+
+  Future<List<Conquista>> findAll() async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return const [];
+    final rows = await db.rawQuery('$_select ORDER BY c.nome');
+    return rows.map(Conquista.fromRow).toList();
+  }
+
+  /// Registra que o jogador ganhou a conquista [id]. Devolve a conquista só
+  /// se ela foi ganha agora; null se já era dele (ou não existe).
+  Future<Conquista?> unlock(String id) async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return null;
+    return db.transaction((txn) async {
+      final before = await txn.rawQuery('$_select WHERE c.id = ?', [id]);
+      if (before.isEmpty || before.first['data'] != null) return null;
+      await txn.insert('player_conquista', {'id_conquista': id});
+      final after = await txn.rawQuery('$_select WHERE c.id = ?', [id]);
+      return Conquista.fromRow(after.first);
+    });
+  }
+}

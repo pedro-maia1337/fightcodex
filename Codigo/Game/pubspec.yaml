@@ -121,6 +121,7 @@ flutter:
     - assets/hub/npcs/max/
     - assets/hub/npcs/theldo/
     - assets/database/migrations/
+    - assets/achievements/
     - assets/hub/assetsPuc/
     - assets/hub/assetsPuc/tiles/Free/Tiles/
     - assets/hub/assetsPuc/tiles/Free/Tiles/HighTiles/

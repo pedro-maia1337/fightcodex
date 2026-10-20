@@ -1,5 +1,9 @@
-import 'package:flame/game.dart';
+import 'dart:developer' as developer;
 
+import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
+import '../database/conquista_repository.dart';
 import 'phase_definition.dart';
 
 /// The game a phase runs. Every phase's game extends this, so the app (and,
@@ -18,4 +22,21 @@ abstract class PhaseGame extends FlameGame {
 
   /// The phase's victory condition — for a boss phase, the boss is defeated.
   bool get isCompleted;
+
+  /// Conquista ganha agora, na primeira vez que a fase foi concluída. A tela
+  /// mostra a animação de desbloqueio enquanto não for null.
+  final ValueNotifier<Conquista?> unlockedAchievement = ValueNotifier(null);
+
+  /// A fase chama quando [isCompleted] passa a valer: registra a conquista
+  /// de [PhaseDefinition.achievementId] se o jogador ainda não a tinha.
+  Future<void> onPhaseCompleted() async {
+    final id = definition.achievementId;
+    if (id == null) return;
+    try {
+      final unlocked = await const ConquistaRepository().unlock(id);
+      if (unlocked != null) unlockedAchievement.value = unlocked;
+    } catch (e, st) {
+      developer.log('Falha ao registrar a conquista', name: 'PhaseGame', error: e, stackTrace: st);
+    }
+  }
 }

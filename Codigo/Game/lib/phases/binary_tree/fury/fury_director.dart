@@ -45,6 +45,7 @@ class FuryDirector extends Component {
     required this.time,
     required this.hud,
     required this.audio,
+    this.onVictory,
   });
 
   final World world;
@@ -58,6 +59,9 @@ class FuryDirector extends Component {
   final CinematicTime time;
   final FuryHud hud;
   final BinaryTreeAudio audio;
+
+  /// Chamado uma vez, quando o boss cai.
+  final void Function()? onVictory;
 
   final BossHealth health = BossHealth();
 
@@ -493,6 +497,7 @@ class FuryDirector extends Component {
       Vector2(boss.position.x, boss.baseY),
       rootStrikePriorityLight,
     );
+    onVictory?.call();
   }
 
   void _clearHazards() {

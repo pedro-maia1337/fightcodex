@@ -26,6 +26,10 @@ class PhaseDefinition {
   /// Builds a fresh game for this phase.
   final PhaseGame Function() createGame;
 
+  /// Id da conquista (tabela `conquista`) ganha ao concluir a fase pela
+  /// primeira vez; null se a fase não dá conquista.
+  final String? achievementId;
+
   const PhaseDefinition({
     required this.id,
     required this.title,
@@ -33,5 +37,6 @@ class PhaseDefinition {
     required this.assetRoot,
     required this.levelConfigPath,
     required this.createGame,
+    this.achievementId,
   });
 }
