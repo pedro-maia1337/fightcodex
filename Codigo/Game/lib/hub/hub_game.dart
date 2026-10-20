@@ -16,6 +16,10 @@ import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'dialog/npc_dialog.dart';
+// GRAFO: descomentar quando o mapa do hub (lib/hub/map/) subir.
+// import 'map/hub_map.dart';
+// import 'map/hub_navigator.dart';
+// import 'map/route_trail.dart';
 import 'map_data.dart';
 import 'npc_component.dart';
 import 'playable_fog.dart';
@@ -52,10 +56,33 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
   final ValueNotifier<NpcDialogController?> dialog = ValueNotifier(null);
 
+  // GRAFO:
+  // /// Grafo, rota e foto do mapa; null até terminar de carregar.
+  // final ValueNotifier<HubMap?> hubMap = ValueNotifier(null);
+  //
+  // /// Mapa grande aberto, ou null.
+  // final ValueNotifier<HubMapController?> mapView = ValueNotifier(null);
+
+  /// Mural de conquistas aberto.
+  final ValueNotifier<bool> achievementsOpen = ValueNotifier(false);
+
+  /// Tempo de jogo em segundos. O mapa e o minimapa redesenham quando muda.
+  final ValueNotifier<double> clock = ValueNotifier(0);
+
   NpcComponent? _touching;
 
   MapData? mapData;
   CollisionMap? collision;
+
+  /// Diálogo, mapa ou mural aberto: o jogador não anda.
+  // GRAFO: voltar o `mapView.value != null ||`.
+  bool get inputLocked => dialog.value != null || /* mapView.value != null || */ achievementsOpen.value;
+
+  /// Centro dos pés do jogador, o ponto que a rota usa.
+  Offset get playerFeet => Offset(
+        player.position.x + kPlayerW / 2,
+        player.position.y + kPlayerH - kFootH / 2,
+      );
 
   @override
   Future<void> onLoad() async {
@@ -107,14 +134,63 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
       margin: const EdgeInsets.only(left: 32, bottom: 32),
     );
     camera.viewport.add(joystick);
+
+    // GRAFO:
+    // final map = await HubMap.build(this, onArrive: (_) => UiSounds.instance.play(UiSound.confirm));
+    // world.add(RouteTrailComponent(map.navigator)..priority = 1);
+    // hubMap.value = map;
   }
 
   @override
   void update(double dt) {
     super.update(dt);
+    clock.value += dt;
     dialog.value?.tick(dt);
+    // GRAFO: hubMap.value?.navigator.update(dt, playerFeet);
     _checkNpcContact();
   }
+
+  // GRAFO:
+  // void openMap() {
+  //   final map = hubMap.value;
+  //   if (map == null || inputLocked || paused) return;
+  //   keysPressed.clear();
+  //   UiSounds.instance.play(UiSound.open);
+  //   mapView.value = HubMapController(map, playerFeet, onPick: _goTo);
+  // }
+  //
+  // void closeMap() {
+  //   if (mapView.value == null) return;
+  //   UiSounds.instance.play(UiSound.close);
+  //   mapView.value = null;
+  // }
+
+  void openAchievements() {
+    if (inputLocked || paused) return;
+    keysPressed.clear();
+    UiSounds.instance.play(UiSound.open);
+    achievementsOpen.value = true;
+  }
+
+  void closeAchievements() {
+    if (!achievementsOpen.value) return;
+    UiSounds.instance.play(UiSound.close);
+    achievementsOpen.value = false;
+  }
+
+  // GRAFO:
+  // void clearRoute() {
+  //   final nav = hubMap.value?.navigator;
+  //   if (nav == null || !nav.active) return;
+  //   UiSounds.instance.play(UiSound.select);
+  //   nav.clear();
+  // }
+  //
+  // void _goTo(NavDestination destination) {
+  //   hubMap.value?.navigator.navigateTo(destination, playerFeet);
+  //   UiSounds.instance.play(UiSound.confirm);
+  //   mapView.value = null;
+  // }
 
   bool npcBlocks(Rect feet) => npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
 
@@ -147,7 +223,7 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
         break;
       }
     }
-    if (touching != null && touching != _touching && dialog.value == null) {
+    if (touching != null && touching != _touching && !inputLocked) {
       _openDialog(touching);
     }
     _touching = touching;
@@ -206,6 +282,30 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     return KeyEventResult.handled;
   }
 
+  // GRAFO:
+  // KeyEventResult _mapKey(HubMapController map, KeyEvent event) {
+  //   if (event is KeyUpEvent) return KeyEventResult.handled;
+  //   final key = event.logicalKey;
+  //   final settings = GameSettings.instance;
+  //   final down = event is KeyDownEvent;
+  //   if (key == LogicalKeyboardKey.escape || settings.matches(GameAction.map, key)) {
+  //     if (down) closeMap();
+  //   } else if (settings.matches(GameAction.moveUp, key) || settings.matches(GameAction.moveLeft, key)) {
+  //     map.moveSelection(-1);
+  //   } else if (settings.matches(GameAction.moveDown, key) || settings.matches(GameAction.moveRight, key)) {
+  //     map.moveSelection(1);
+  //   } else if (down &&
+  //       (settings.matches(GameAction.interact, key) ||
+  //           key == LogicalKeyboardKey.enter ||
+  //           key == LogicalKeyboardKey.numpadEnter ||
+  //           key == LogicalKeyboardKey.space)) {
+  //     map.confirm();
+  //   } else if (down && (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete)) {
+  //     clearRoute();
+  //   }
+  //   return KeyEventResult.handled;
+  // }
+
   @override
   void releaseHeldKeys() => keysPressed.clear();
 
@@ -218,10 +318,40 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
         ..addAll(keysPressed);
       return _dialogKey(open, event);
     }
+    // GRAFO:
+    // final map = mapView.value;
+    // if (map != null) {
+    //   this.keysPressed.clear();
+    //   return _mapKey(map, event);
+    // }
+    if (achievementsOpen.value) {
+      this.keysPressed.clear();
+      final key = event.logicalKey;
+      if (event is KeyDownEvent &&
+          (key == LogicalKeyboardKey.escape || GameSettings.instance.matches(GameAction.achievements, key))) {
+        closeAchievements();
+      }
+      return KeyEventResult.handled;
+    }
     // O Esc sobe para a tela, que abre as configurações.
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
+    // GRAFO:
+    // if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.map, event.logicalKey)) {
+    //   openMap();
+    //   return KeyEventResult.handled;
+    // }
+    if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.achievements, event.logicalKey)) {
+      openAchievements();
+      return KeyEventResult.handled;
+    }
+    // GRAFO:
+    // if (event is KeyDownEvent &&
+    //     (event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete)) {
+    //   clearRoute();
+    //   return KeyEventResult.handled;
+    // }
     if (event is KeyDownEvent &&
         GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
         onNextPhase != null) {
@@ -264,6 +394,8 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
 
+  Facing get facing => _facing;
+
   @override
   Future<void> onLoad() async {
     for (final entry in _kFacingFiles.entries) {
@@ -304,7 +436,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
     final dir = Vector2.zero();
 
-    if (game.dialog.value == null) {
+    if (!game.inputLocked) {
       if (game.joystick.direction != JoystickDirection.idle) {
         dir.setFrom(game.joystick.relativeDelta);
       }
@@ -449,35 +581,9 @@ class TileLayerComponent extends PositionComponent with HasGameReference<HubGame
         final bucket = layer.buckets['$bx,$by'];
         if (bucket == null) continue;
         for (final tile in bucket) {
-          _drawTile(canvas, tile);
+          mapData.drawTile(canvas, layer, tile, _paint);
         }
       }
     }
-  }
-
-  void _drawTile(Canvas canvas, TileEntry tile) {
-    final ts = mapData.findTileset(tile.gid);
-    if (ts == null) return;
-    final img = mapData.images[ts.image];
-    if (img == null) return;
-
-    final localId = tile.gid - ts.firstgid;
-    final col = localId % ts.columns;
-    final row = localId ~/ ts.columns;
-    final sx = (col * ts.tilewidth).toDouble();
-    final sy = (row * ts.tileheight).toDouble();
-
-    final srcW = ts.isSingleImage ? img.width.toDouble() : ts.tilewidth.toDouble();
-    final srcH = ts.isSingleImage ? img.height.toDouble() : ts.tileheight.toDouble();
-
-    final worldX = tile.x * mapData.tileWidth + layer.offsetx;
-    final worldY = (tile.y * mapData.tileHeight) + mapData.tileHeight - ts.tileheight + layer.offsety;
-
-    canvas.drawImageRect(
-      img,
-      Rect.fromLTWH(sx, sy, srcW, srcH),
-      Rect.fromLTWH(worldX, worldY, ts.tilewidth.toDouble(), ts.tileheight.toDouble()),
-      _paint,
-    );
   }
 }

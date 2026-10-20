@@ -126,6 +126,22 @@ class PlayableArea {
 
   bool get isDefined => polygons.any((p) => p.allow && p.points.length >= 3);
 
+  /// Retângulo que envolve os polígonos liberados, em tiles.
+  ui.Rect get bounds {
+    var left = double.infinity, top = double.infinity;
+    var right = double.negativeInfinity, bottom = double.negativeInfinity;
+    for (final poly in polygons) {
+      if (!poly.allow || poly.points.length < 3) continue;
+      for (final p in poly.points) {
+        if (p.dx < left) left = p.dx;
+        if (p.dx > right) right = p.dx;
+        if (p.dy < top) top = p.dy;
+        if (p.dy > bottom) bottom = p.dy;
+      }
+    }
+    return isDefined ? ui.Rect.fromLTRB(left, top, right, bottom) : ui.Rect.zero;
+  }
+
   /// [x], [y] em unidades de tile.
   bool isWalkable(double x, double y) {
     if (polygons.any((p) => !p.allow && p.points.length >= 3 && p.contains(x, y))) return false;
@@ -155,6 +171,42 @@ class MapData {
       if (gid >= t.firstgid) return t;
     }
     return null;
+  }
+
+  /// Onde o tile fica, em pixels do mapa (antes do kMapScale).
+  ui.Rect? tileRect(LayerDef layer, TileEntry tile) {
+    final ts = findTileset(tile.gid);
+    if (ts == null) return null;
+    return ui.Rect.fromLTWH(
+      tile.x * tileWidth + layer.offsetx,
+      tile.y * tileHeight + tileHeight - ts.tileheight + layer.offsety,
+      ts.tilewidth.toDouble(),
+      ts.tileheight.toDouble(),
+    );
+  }
+
+  /// Desenha um tile em pixels do mapa.
+  void drawTile(ui.Canvas canvas, LayerDef layer, TileEntry tile, ui.Paint paint) {
+    final ts = findTileset(tile.gid);
+    if (ts == null) return;
+    final img = images[ts.image];
+    if (img == null) return;
+
+    final localId = tile.gid - ts.firstgid;
+    final col = localId % ts.columns;
+    final row = localId ~/ ts.columns;
+    final sx = (col * ts.tilewidth).toDouble();
+    final sy = (row * ts.tileheight).toDouble();
+
+    final srcW = ts.isSingleImage ? img.width.toDouble() : ts.tilewidth.toDouble();
+    final srcH = ts.isSingleImage ? img.height.toDouble() : ts.tileheight.toDouble();
+
+    canvas.drawImageRect(
+      img,
+      ui.Rect.fromLTWH(sx, sy, srcW, srcH),
+      tileRect(layer, tile)!,
+      paint,
+    );
   }
 
   static Future<MapData> load(String jsonAssetPath, Images images) async {

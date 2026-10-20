@@ -4,13 +4,19 @@ import 'package:flutter/material.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../settings/settings_overlay.dart';
 import '../settings/settings_widgets.dart';
+import '../shared/achievements/achievement_unlock_overlay.dart';
+import '../shared/phases/phase_game.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
 import '../phases/hash/hash_screen.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
+import 'achievements/achievement_wall.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_game.dart';
+// GRAFO: descomentar quando o mapa do hub (lib/hub/map/) subir.
+// import 'map/map_overlay.dart';
+// import 'map/minimap.dart';
 
 /// Simple sequence: hub -> linked list -> binary tree -> hash -> hub.
 class HubScreen extends StatefulWidget {
@@ -88,6 +94,13 @@ class _HubScreenState extends State<HubScreen> {
           _ => 'Árvore binária',
         },
         children: [
+          // GRAFO:
+          // if (_game case final HubGame hub)
+          //   Positioned(
+          //     top: 12,
+          //     left: 12,
+          //     child: SafeArea(child: HubMinimap(game: hub)),
+          //   ),
           if (_game case final HubGame hub)
             Positioned.fill(
               child: ValueListenableBuilder<NpcDialogController?>(
@@ -101,14 +114,31 @@ class _HubScreenState extends State<HubScreen> {
                       ),
               ),
             ),
+          // GRAFO: if (_game case final HubGame hub) Positioned.fill(child: HubMapOverlay(game: hub)),
+          if (_game case final HubGame hub)
+            Positioned(
+              top: 68,
+              right: 12,
+              child: SafeArea(child: HubAchievementButton(game: hub)),
+            ),
+          if (_game case final HubGame hub) Positioned.fill(child: HubAchievementWall(game: hub)),
+          if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           Positioned(
             top: 28,
             right: 76,
             child: SafeArea(
               child: IgnorePointer(
                 child: ListenableBuilder(
-                  listenable: GameSettings.instance,
+                  listenable: Listenable.merge([
+                    GameSettings.instance,
+                    // GRAFO: if (_game case final HubGame hub) hub.mapView,
+                    if (_game case final HubGame hub) hub.achievementsOpen,
+                  ]),
                   builder: (context, _) {
+                    // GRAFO: voltar `:final mapView` e `mapView.value != null ||`.
+                    if (_game case HubGame(:final achievementsOpen) when achievementsOpen.value) {
+                      return const SizedBox.shrink();
+                    }
                     final key = keysLabel(
                       GameSettings.instance.keysFor(GameAction.interact),
                     );

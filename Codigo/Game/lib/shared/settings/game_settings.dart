@@ -20,7 +20,9 @@ enum GameAction {
   jump('PULAR', [LogicalKeyboardKey.space, null]),
   dash('DASH', [LogicalKeyboardKey.keyC, null]),
   attack('ATAQUE', [LogicalKeyboardKey.keyJ, null]),
-  interact('INTERAGIR', [LogicalKeyboardKey.keyE, null]);
+  interact('INTERAGIR', [LogicalKeyboardKey.keyE, null]),
+  map('MAPA', [LogicalKeyboardKey.tab, null]),
+  achievements('CONQUISTAS', [LogicalKeyboardKey.keyQ, null]);
 
   const GameAction(this.label, this.defaults);
 
