@@ -16,10 +16,9 @@ import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'dialog/npc_dialog.dart';
-// GRAFO: descomentar quando o mapa do hub (lib/hub/map/) subir.
-// import 'map/hub_map.dart';
-// import 'map/hub_navigator.dart';
-// import 'map/route_trail.dart';
+import 'map/hub_map.dart';
+import 'map/hub_navigator.dart';
+import 'map/route_trail.dart';
 import 'map_data.dart';
 import 'npc_component.dart';
 import 'playable_fog.dart';
@@ -56,12 +55,9 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
   final ValueNotifier<NpcDialogController?> dialog = ValueNotifier(null);
 
-  // GRAFO:
-  // /// Grafo, rota e foto do mapa; null até terminar de carregar.
-  // final ValueNotifier<HubMap?> hubMap = ValueNotifier(null);
-  //
-  // /// Mapa grande aberto, ou null.
-  // final ValueNotifier<HubMapController?> mapView = ValueNotifier(null);
+  final ValueNotifier<HubMap?> hubMap = ValueNotifier(null);
+
+  final ValueNotifier<HubMapController?> mapView = ValueNotifier(null);
 
   /// Mural de conquistas aberto.
   final ValueNotifier<bool> achievementsOpen = ValueNotifier(false);
@@ -75,8 +71,7 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
   CollisionMap? collision;
 
   /// Diálogo, mapa ou mural aberto: o jogador não anda.
-  // GRAFO: voltar o `mapView.value != null ||`.
-  bool get inputLocked => dialog.value != null || /* mapView.value != null || */ achievementsOpen.value;
+  bool get inputLocked => dialog.value != null || mapView.value != null || achievementsOpen.value;
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -135,10 +130,9 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     );
     camera.viewport.add(joystick);
 
-    // GRAFO:
-    // final map = await HubMap.build(this, onArrive: (_) => UiSounds.instance.play(UiSound.confirm));
-    // world.add(RouteTrailComponent(map.navigator)..priority = 1);
-    // hubMap.value = map;
+    final map = await HubMap.build(this, onArrive: (_) => UiSounds.instance.play(UiSound.confirm));
+    world.add(RouteTrailComponent(map.navigator)..priority = 1);
+    hubMap.value = map;
   }
 
   @override
@@ -146,24 +140,23 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     super.update(dt);
     clock.value += dt;
     dialog.value?.tick(dt);
-    // GRAFO: hubMap.value?.navigator.update(dt, playerFeet);
+    hubMap.value?.navigator.update(dt, playerFeet);
     _checkNpcContact();
   }
 
-  // GRAFO:
-  // void openMap() {
-  //   final map = hubMap.value;
-  //   if (map == null || inputLocked || paused) return;
-  //   keysPressed.clear();
-  //   UiSounds.instance.play(UiSound.open);
-  //   mapView.value = HubMapController(map, playerFeet, onPick: _goTo);
-  // }
-  //
-  // void closeMap() {
-  //   if (mapView.value == null) return;
-  //   UiSounds.instance.play(UiSound.close);
-  //   mapView.value = null;
-  // }
+  void openMap() {
+    final map = hubMap.value;
+    if (map == null || inputLocked || paused) return;
+    keysPressed.clear();
+    UiSounds.instance.play(UiSound.open);
+    mapView.value = HubMapController(map, playerFeet, onPick: _goTo);
+  }
+
+  void closeMap() {
+    if (mapView.value == null) return;
+    UiSounds.instance.play(UiSound.close);
+    mapView.value = null;
+  }
 
   void openAchievements() {
     if (inputLocked || paused) return;
@@ -178,19 +171,18 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     achievementsOpen.value = false;
   }
 
-  // GRAFO:
-  // void clearRoute() {
-  //   final nav = hubMap.value?.navigator;
-  //   if (nav == null || !nav.active) return;
-  //   UiSounds.instance.play(UiSound.select);
-  //   nav.clear();
-  // }
-  //
-  // void _goTo(NavDestination destination) {
-  //   hubMap.value?.navigator.navigateTo(destination, playerFeet);
-  //   UiSounds.instance.play(UiSound.confirm);
-  //   mapView.value = null;
-  // }
+  void clearRoute() {
+    final nav = hubMap.value?.navigator;
+    if (nav == null || !nav.active) return;
+    UiSounds.instance.play(UiSound.select);
+    nav.clear();
+  }
+
+  void _goTo(NavDestination destination) {
+    hubMap.value?.navigator.navigateTo(destination, playerFeet);
+    UiSounds.instance.play(UiSound.confirm);
+    mapView.value = null;
+  }
 
   bool npcBlocks(Rect feet) => npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
 
@@ -282,29 +274,28 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     return KeyEventResult.handled;
   }
 
-  // GRAFO:
-  // KeyEventResult _mapKey(HubMapController map, KeyEvent event) {
-  //   if (event is KeyUpEvent) return KeyEventResult.handled;
-  //   final key = event.logicalKey;
-  //   final settings = GameSettings.instance;
-  //   final down = event is KeyDownEvent;
-  //   if (key == LogicalKeyboardKey.escape || settings.matches(GameAction.map, key)) {
-  //     if (down) closeMap();
-  //   } else if (settings.matches(GameAction.moveUp, key) || settings.matches(GameAction.moveLeft, key)) {
-  //     map.moveSelection(-1);
-  //   } else if (settings.matches(GameAction.moveDown, key) || settings.matches(GameAction.moveRight, key)) {
-  //     map.moveSelection(1);
-  //   } else if (down &&
-  //       (settings.matches(GameAction.interact, key) ||
-  //           key == LogicalKeyboardKey.enter ||
-  //           key == LogicalKeyboardKey.numpadEnter ||
-  //           key == LogicalKeyboardKey.space)) {
-  //     map.confirm();
-  //   } else if (down && (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete)) {
-  //     clearRoute();
-  //   }
-  //   return KeyEventResult.handled;
-  // }
+  KeyEventResult _mapKey(HubMapController map, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.handled;
+    final key = event.logicalKey;
+    final settings = GameSettings.instance;
+    final down = event is KeyDownEvent;
+    if (key == LogicalKeyboardKey.escape || settings.matches(GameAction.map, key)) {
+      if (down) closeMap();
+    } else if (settings.matches(GameAction.moveUp, key) || settings.matches(GameAction.moveLeft, key)) {
+      map.moveSelection(-1);
+    } else if (settings.matches(GameAction.moveDown, key) || settings.matches(GameAction.moveRight, key)) {
+      map.moveSelection(1);
+    } else if (down &&
+        (settings.matches(GameAction.interact, key) ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter ||
+            key == LogicalKeyboardKey.space)) {
+      map.confirm();
+    } else if (down && (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete)) {
+      clearRoute();
+    }
+    return KeyEventResult.handled;
+  }
 
   @override
   void releaseHeldKeys() => keysPressed.clear();
@@ -318,12 +309,11 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
         ..addAll(keysPressed);
       return _dialogKey(open, event);
     }
-    // GRAFO:
-    // final map = mapView.value;
-    // if (map != null) {
-    //   this.keysPressed.clear();
-    //   return _mapKey(map, event);
-    // }
+    final map = mapView.value;
+    if (map != null) {
+      this.keysPressed.clear();
+      return _mapKey(map, event);
+    }
     if (achievementsOpen.value) {
       this.keysPressed.clear();
       final key = event.logicalKey;
@@ -337,21 +327,19 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
-    // GRAFO:
-    // if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.map, event.logicalKey)) {
-    //   openMap();
-    //   return KeyEventResult.handled;
-    // }
+    if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.map, event.logicalKey)) {
+      openMap();
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.achievements, event.logicalKey)) {
       openAchievements();
       return KeyEventResult.handled;
     }
-    // GRAFO:
-    // if (event is KeyDownEvent &&
-    //     (event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete)) {
-    //   clearRoute();
-    //   return KeyEventResult.handled;
-    // }
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete)) {
+      clearRoute();
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent &&
         GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
         onNextPhase != null) {

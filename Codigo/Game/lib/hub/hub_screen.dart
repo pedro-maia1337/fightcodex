@@ -14,9 +14,8 @@ import 'achievements/achievement_wall.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_game.dart';
-// GRAFO: descomentar quando o mapa do hub (lib/hub/map/) subir.
-// import 'map/map_overlay.dart';
-// import 'map/minimap.dart';
+import 'map/map_overlay.dart';
+import 'map/minimap.dart';
 
 /// Simple sequence: hub -> linked list -> binary tree -> hash -> hub.
 class HubScreen extends StatefulWidget {
@@ -94,13 +93,12 @@ class _HubScreenState extends State<HubScreen> {
           _ => 'Árvore binária',
         },
         children: [
-          // GRAFO:
-          // if (_game case final HubGame hub)
-          //   Positioned(
-          //     top: 12,
-          //     left: 12,
-          //     child: SafeArea(child: HubMinimap(game: hub)),
-          //   ),
+          if (_game case final HubGame hub)
+            Positioned(
+              top: 12,
+              left: 12,
+              child: SafeArea(child: HubMinimap(game: hub)),
+            ),
           if (_game case final HubGame hub)
             Positioned.fill(
               child: ValueListenableBuilder<NpcDialogController?>(
@@ -114,7 +112,7 @@ class _HubScreenState extends State<HubScreen> {
                       ),
               ),
             ),
-          // GRAFO: if (_game case final HubGame hub) Positioned.fill(child: HubMapOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: HubMapOverlay(game: hub)),
           if (_game case final HubGame hub)
             Positioned(
               top: 68,
@@ -131,12 +129,12 @@ class _HubScreenState extends State<HubScreen> {
                 child: ListenableBuilder(
                   listenable: Listenable.merge([
                     GameSettings.instance,
-                    // GRAFO: if (_game case final HubGame hub) hub.mapView,
+                    if (_game case final HubGame hub) hub.mapView,
                     if (_game case final HubGame hub) hub.achievementsOpen,
                   ]),
                   builder: (context, _) {
-                    // GRAFO: voltar `:final mapView` e `mapView.value != null ||`.
-                    if (_game case HubGame(:final achievementsOpen) when achievementsOpen.value) {
+                    if (_game case HubGame(:final mapView, :final achievementsOpen)
+                        when mapView.value != null || achievementsOpen.value) {
                       return const SizedBox.shrink();
                     }
                     final key = keysLabel(
