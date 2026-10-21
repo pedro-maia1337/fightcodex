@@ -10,7 +10,7 @@ import '../shared/settings/key_labels.dart';
 import '../sobre/sobre_assets.dart';
 import 'settings_widgets.dart';
 
-enum _Tab { audio, controls }
+enum _Tab { audio, controls, touch }
 
 /// Painel de configurações
 class SettingsPanel extends StatefulWidget {
@@ -150,10 +150,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
   }
 
   void _restoreDefaults() {
-    if (_tab == _Tab.audio) {
-      _settings.resetAudio();
-    } else {
-      _settings.resetControls();
+    switch (_tab) {
+      case _Tab.audio:
+        _settings.resetAudio();
+      case _Tab.controls:
+        _settings.resetControls();
+      case _Tab.touch:
+        _settings.resetTouch();
     }
     UiSounds.instance.play(UiSound.confirm);
     _endCapture(message: 'PADRÃO RESTAURADO');
@@ -302,6 +305,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
           ),
           SizedBox(width: 24 * _s),
           tab(_Tab.controls, 'CONTROLES', const Key('settings-tab-controls')),
+          SizedBox(width: 24 * _s),
+          tab(_Tab.touch, 'TOQUE', const Key('settings-tab-touch')),
         ],
       ),
     );
@@ -333,7 +338,11 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 child: SingleChildScrollView(
                   controller: _scrollController,
                   padding: EdgeInsets.symmetric(horizontal: 4 * s),
-                  child: _tab == _Tab.audio ? _audioTab() : _controlsTab(),
+                  child: switch (_tab) {
+                    _Tab.audio => _audioTab(),
+                    _Tab.controls => _controlsTab(),
+                    _Tab.touch => _touchTab(),
+                  },
                 ),
               ),
             ),
@@ -415,6 +424,100 @@ class _SettingsPanelState extends State<SettingsPanel> {
     );
   }
 
+  Widget _touchTab() {
+    final s = _s;
+    final small = pixelText(_font(10, 8), SettingsColors.muted, height: 1.6);
+    final required = _settings.touchRequired;
+    final enabled = _settings.touchControlsVisible;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: 10 * s),
+        _optionRow('MOSTRAR', [
+          if (required)
+            _OptionCap(
+              key: const Key('settings-touch-always'),
+              scale: s,
+              semantics: 'Controle na tela: sempre',
+              text: 'SEMPRE',
+              selected: true,
+            )
+          else ...[
+            _OptionCap(
+              key: const Key('settings-touch-on'),
+              scale: s,
+              semantics: 'Mostrar controle na tela',
+              text: 'SIM',
+              selected: enabled,
+              onTap: () => _settings.setTouchEnabled(true),
+            ),
+            _OptionCap(
+              key: const Key('settings-touch-off'),
+              scale: s,
+              semantics: 'Esconder controle na tela',
+              text: 'NÃO',
+              selected: !enabled,
+              onTap: () => _settings.setTouchEnabled(false),
+            ),
+          ],
+        ]),
+        SizedBox(height: 10 * s),
+        _optionRow('MOVIMENTO', [
+          for (final style in TouchMoveStyle.values)
+            _OptionCap(
+              key: Key('settings-touch-style-${style.name}'),
+              scale: s,
+              semantics: 'Movimento: ${style.label}',
+              text: style.label,
+              selected: _settings.touchStyle == style,
+              onTap: () => _settings.setTouchStyle(style),
+            ),
+        ]),
+        SizedBox(height: 14 * s),
+        Text(
+          required
+              ? 'NO CELULAR O CONTROLE NA TELA É OBRIGATÓRIO.'
+              : 'NO COMPUTADOR O CONTROLE NA TELA É OPCIONAL.',
+          style: small,
+        ),
+        SizedBox(height: 8 * s),
+        Text(
+          '← → ANDA SEMPRE NA MESMA VELOCIDADE. NO CÍRCULO, '
+          'QUANTO MAIS INCLINADO, MAIS RÁPIDO.',
+          style: small,
+        ),
+        SizedBox(height: 8 * s),
+        Text('NO HUB O MOVIMENTO É SEMPRE PELO CÍRCULO.', style: small),
+      ],
+    );
+  }
+
+  Widget _optionRow(String label, List<Widget> options) {
+    final s = _s;
+    return SizedBox(
+      height: math.max(48 * s, 32.0),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 190 * s,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: pixelText(_font(13, 9), SettingsColors.text),
+              ),
+            ),
+          ),
+          for (var i = 0; i < GameSettings.slotsPerAction; i++) ...[
+            if (i > 0) SizedBox(width: 14 * s),
+            Expanded(child: i < options.length ? options[i] : const SizedBox()),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _actionRow(GameAction action) {
     final s = _s;
     final keys = _settings.keysFor(action);
@@ -471,9 +574,11 @@ class _SettingsPanelState extends State<SettingsPanel> {
       text = _status!;
       color = _statusWarning ? SettingsColors.warning : SettingsColors.accent;
     } else {
-      text = _tab == _Tab.audio
-          ? '← → AJUSTAM O VOLUME SELECIONADO.'
-          : 'ESCOLHA UMA TECLA E APERTE A NOVA.';
+      text = switch (_tab) {
+        _Tab.audio => '← → AJUSTAM O VOLUME SELECIONADO.',
+        _Tab.controls => 'ESCOLHA UMA TECLA E APERTE A NOVA.',
+        _Tab.touch => 'CONTROLE NA TELA PARA JOGAR POR TOQUE.',
+      };
     }
     return SizedBox(
       height: math.max(30 * _s, 22),
@@ -788,6 +893,67 @@ class _KeyCapState extends State<_KeyCap> {
           children: [
             PixelNineSlice(
               image: lit
+                  ? SobreAssets.avatarFrameSelected
+                  : SobreAssets.avatarFrame,
+              centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
+              spriteScale: 0.75 * s,
+              minSourceSize: 34,
+              fill: SettingsColors.capFill,
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14 * s),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    text,
+                    style: pixelText(math.max(13 * s, 9), color),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _OptionCap extends StatelessWidget {
+  const _OptionCap({
+    super.key,
+    required this.scale,
+    required this.semantics,
+    required this.text,
+    required this.selected,
+    this.onTap,
+  });
+
+  final double scale;
+  final String semantics;
+  final String text;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    return PixelButton(
+      label: semantics,
+      selected: selected,
+      onTap: onTap,
+      builder: (context, highlighted) {
+        final Color color;
+        if (selected) {
+          color = SettingsColors.accent;
+        } else {
+          color = highlighted ? SettingsColors.text : SettingsColors.muted;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            PixelNineSlice(
+              image: selected || highlighted
                   ? SobreAssets.avatarFrameSelected
                   : SobreAssets.avatarFrame,
               centerSlice: const Rect.fromLTWH(16, 16, 64, 64),

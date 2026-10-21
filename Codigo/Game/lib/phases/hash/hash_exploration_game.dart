@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import '../../shared/fx/sprite_burst.dart';
+import '../../shared/input/touch_input.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
@@ -18,7 +19,8 @@ import 'fx/parallax_backdrop.dart';
 import 'fx/purple_waterfalls.dart';
 
 class JogoExploracaoHash extends FlameGame
-    with KeyboardEvents, HasCollisionDetection {
+    with KeyboardEvents, HasCollisionDetection
+    implements TouchActionTarget {
   JogoExploracaoHash({this.aoSair});
   
   final void Function()? aoSair;
@@ -117,6 +119,19 @@ class JogoExploracaoHash extends FlameGame
   /// Evita movimento continuo quando a janela perde o foco.
   void limparTeclas() => _teclas.clear();
 
+  bool _interagir() {
+    final sair = aoSair;
+    if (sair == null) return false;
+    _teclas.clear();
+    sair();
+    return true;
+  }
+
+  @override
+  void onTouchAction(GameAction acao) {
+    if (acao == GameAction.interact) _interagir();
+  }
+
   @override
   KeyEventResult onKeyEvent(
     KeyEvent evento,
@@ -127,9 +142,7 @@ class JogoExploracaoHash extends FlameGame
           GameAction.interact,
           evento.logicalKey,
         ) &&
-        aoSair != null) {
-      _teclas.clear();
-      aoSair!();
+        _interagir()) {
       return KeyEventResult.handled;
     }
     _teclas

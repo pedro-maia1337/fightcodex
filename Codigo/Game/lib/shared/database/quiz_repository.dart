@@ -1,0 +1,134 @@
+import 'local_database.dart';
+
+class Alternativa {
+  const Alternativa({required this.id, required this.texto, required this.correta});
+
+  factory Alternativa.fromRow(Map<String, Object?> row) => Alternativa(
+        id: row['id']! as String,
+        texto: row['texto']! as String,
+        correta: row['correta'] == 1,
+      );
+
+  final String id;
+  final String texto;
+  final bool correta;
+}
+
+class Pergunta {
+  const Pergunta({
+    required this.id,
+    required this.conteudo,
+    required this.alternativas,
+    this.explicacao,
+  });
+
+  final String id;
+  final String conteudo;
+
+  /// Comentário do professor mostrado na correção.
+  final String? explicacao;
+  final List<Alternativa> alternativas;
+}
+
+class Quiz {
+  const Quiz({required this.id, required this.nome, required this.perguntas});
+
+  final String id;
+  final String nome;
+  final List<Pergunta> perguntas;
+}
+
+class QuizRepository {
+  const QuizRepository([this._db]);
+
+  final LocalDatabase? _db;
+
+  /// Prova do professor [npcId], com perguntas e alternativas na ordem em
+  /// que foram cadastradas. Null se o professor não tem prova.
+  Future<Quiz?> findByNpc(String npcId) async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return null;
+    final quizzes = await db.query('quiz', where: 'id_npc = ?', whereArgs: [npcId], orderBy: 'rowid', limit: 1);
+    if (quizzes.isEmpty) return null;
+    final quiz = quizzes.first;
+    final quizId = quiz['id']! as String;
+    final perguntas = await db.query('pergunta', where: 'id_quiz = ?', whereArgs: [quizId], orderBy: 'rowid');
+    final alternativas = await db.rawQuery(
+      '''
+      SELECT a.id, a.id_pergunta, a.texto, a.correta
+      FROM alternativa a
+      JOIN pergunta p ON p.id = a.id_pergunta
+      WHERE p.id_quiz = ?
+      ORDER BY a.rowid''',
+      [quizId],
+    );
+    final porPergunta = <String, List<Alternativa>>{};
+    for (final row in alternativas) {
+      porPergunta.putIfAbsent(row['id_pergunta']! as String, () => []).add(Alternativa.fromRow(row));
+    }
+    return Quiz(
+      id: quizId,
+      nome: quiz['nome']! as String,
+      perguntas: [
+        for (final row in perguntas)
+          Pergunta(
+            id: row['id']! as String,
+            conteudo: row['conteudo']! as String,
+            explicacao: row['explicacao'] as String?,
+            alternativas: porPergunta[row['id']] ?? const [],
+          ),
+      ],
+    );
+  }
+
+  /// Guarda a última tentativa: [respostas] liga cada pergunta à alternativa
+  /// marcada. Perguntas em branco ficam sem resposta.
+  Future<void> saveAnswers(Quiz quiz, Map<String, String> respostas) async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return;
+    await db.transaction((txn) async {
+      for (final pergunta in quiz.perguntas) {
+        final alternativa = respostas[pergunta.id];
+        if (alternativa == null) {
+          await txn.delete('resposta', where: 'id_pergunta = ?', whereArgs: [pergunta.id]);
+        } else {
+          await txn.rawInsert(
+            'INSERT OR REPLACE INTO resposta (id_pergunta, id_alternativa) VALUES (?, ?)',
+            [pergunta.id, alternativa],
+          );
+        }
+      }
+    });
+  }
+
+  /// Acertos da última tentativa salva, ou null se o jogador nunca entregou.
+  Future<int?> lastScore(String quizId) async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return null;
+    final rows = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS respondidas, COALESCE(SUM(a.correta), 0) AS acertos
+      FROM resposta r
+      JOIN pergunta p ON p.id = r.id_pergunta
+      JOIN alternativa a ON a.id = r.id_alternativa
+      WHERE p.id_quiz = ?''',
+      [quizId],
+    );
+    final row = rows.first;
+    if (row['respondidas'] == 0) return null;
+    return (row['acertos']! as num).toInt();
+  }
+}
+
+class PerfilRepository {
+  const PerfilRepository([this._db]);
+
+  final LocalDatabase? _db;
+
+  Future<String?> nome() async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return null;
+    final rows = await db.query('perfil', columns: ['nome'], limit: 1);
+    return rows.isEmpty ? null : rows.first['nome'] as String?;
+  }
+}

@@ -29,6 +29,9 @@ lib/
     physics/
       player_platform.dart       # contrato: o que o player pode pisar
       arena_wall.dart            # parede sólida (cancela dash)
+    input/
+      touch_input.dart           # estado do controle na tela (botões segurados, círculo)
+      touch_controls.dart        # controle na tela: obrigatório no celular, opcional no PC
     hud/
       combat_hud.dart            # barra do boss + HP do player + ticker + legenda (parametrizado)
     fx/                          # câmera, sombra de contato, glow, parallax, curvas,

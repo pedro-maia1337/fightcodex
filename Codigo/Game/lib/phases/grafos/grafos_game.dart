@@ -13,6 +13,7 @@ import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/player/player.dart';
+import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'boss/cartographer_boss.dart';
@@ -29,7 +30,7 @@ import 'world/graph_overlay.dart';
 
 class GrafosGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
-    implements HeldKeysOwner {
+    implements HeldKeysOwner, TouchActionTarget {
   GrafosGame({this.onNextPhase, this.random});
 
   final void Function()? onNextPhase;
@@ -72,6 +73,23 @@ class GrafosGame extends PhaseGame
 
   @override
   void releaseHeldKeys() => _pressedKeys = {};
+
+  bool _interact() {
+    if (unlockedAchievement.value != null) {
+      unlockedAchievement.value = null;
+      return true;
+    }
+    final next = onNextPhase;
+    if (next == null) return false;
+    _pressedKeys = {};
+    next();
+    return true;
+  }
+
+  @override
+  void onTouchAction(GameAction action) {
+    if (action == GameAction.interact) _interact();
+  }
 
   /// Ponto logo acima do centro do chão da ilha [index], onde ela está agora.
   Vector2 islandStandPoint(int index) {
@@ -326,15 +344,7 @@ class GrafosGame extends PhaseGame
     // Com a conquista na tela, o primeiro E só fecha a animação.
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
-        unlockedAchievement.value != null) {
-      unlockedAchievement.value = null;
-      return KeyEventResult.handled;
-    }
-    if (event is KeyDownEvent &&
-        settings.matches(GameAction.interact, event.logicalKey) &&
-        onNextPhase != null) {
-      _pressedKeys = {};
-      onNextPhase!();
+        _interact()) {
       return KeyEventResult.handled;
     }
     _pressedKeys = keysPressed;

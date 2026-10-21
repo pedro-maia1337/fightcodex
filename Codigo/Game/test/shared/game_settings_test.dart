@@ -105,4 +105,33 @@ void main() {
     expect(settings.keysFor(GameAction.dash).first, LogicalKeyboardKey.keyC);
     expect(settings.keysFor(GameAction.attack).first, LogicalKeyboardKey.keyJ);
   });
+
+  test('touch controls are optional on desktop, saved and reset', () async {
+    await settings.load();
+    expect(settings.touchRequired, isFalse);
+    expect(settings.touchControlsVisible, isFalse);
+    expect(settings.touchStyle, TouchMoveStyle.buttons);
+
+    settings.setTouchEnabled(true);
+    settings.setTouchStyle(TouchMoveStyle.stick);
+    await pumpEventQueue();
+    settings.debugReset();
+    expect(settings.touchControlsVisible, isFalse);
+
+    await settings.load();
+    expect(settings.touchEnabled, isTrue);
+    expect(settings.touchControlsVisible, isTrue);
+    expect(settings.touchStyle, TouchMoveStyle.stick);
+
+    settings.resetTouch();
+    expect(settings.touchEnabled, isFalse);
+    expect(settings.touchStyle, TouchMoveStyle.buttons);
+  });
+
+  test('phones always show the touch controls', () {
+    settings.debugTouchRequired = true;
+    settings.setTouchEnabled(false);
+
+    expect(settings.touchControlsVisible, isTrue);
+  });
 }
