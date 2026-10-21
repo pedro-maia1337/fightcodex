@@ -3,16 +3,16 @@
 import 'package:flutter/foundation.dart';
 
 import '../../shared/audio/ui_sounds.dart';
+import 'typewriter.dart';
 
 enum DialogAction {
-  learnBinaryTree,
-  binaryTreeQuiz,
+  /// Aula com o professor (o hub resolve sozinho).
+  learn,
+
+  /// Prova do professor (o hub resolve sozinho).
+  quiz,
   fightBinaryTreeBoss,
-  learnLinkedList,
-  linkedListQuiz,
   fightLinkedListBoss,
-  learnGraphs,
-  graphsQuiz,
   fightGraphsBoss,
 }
 
@@ -53,14 +53,12 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
         'árvore binária. O que você quer fazer?',
     options: [
       DialogOption(
-        'Quero aprender árvores binárias',
-        DialogAction.learnBinaryTree,
-        enabled: false,
+        'Quero uma aula de árvores binárias',
+        DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer um quiz para ver se eu aprendi',
-        DialogAction.binaryTreeQuiz,
-        enabled: false,
+        'Quero fazer a prova para ver se aprendi',
+        DialogAction.quiz,
       ),
       DialogOption(
         'Quero enfrentar o boss da árvore binária',
@@ -76,14 +74,12 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
         'guarda um valor e aponta para o próximo da fila. O que você quer fazer?',
     options: [
       DialogOption(
-        'Quero aprender listas encadeadas',
-        DialogAction.learnLinkedList,
-        enabled: false,
+        'Quero uma aula de listas encadeadas',
+        DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer um quiz para ver se eu aprendi',
-        DialogAction.linkedListQuiz,
-        enabled: false,
+        'Quero fazer a prova para ver se aprendi',
+        DialogAction.quiz,
       ),
       DialogOption(
         'Quero enfrentar o boss da lista encadeada',
@@ -100,14 +96,12 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
         'arestas modelam mapas, redes e até este campus. O que você quer fazer?',
     options: [
       DialogOption(
-        'Quero aprender grafos',
-        DialogAction.learnGraphs,
-        enabled: false,
+        'Quero uma aula de grafos',
+        DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer um quiz para ver se eu aprendi',
-        DialogAction.graphsQuiz,
-        enabled: false,
+        'Quero fazer a prova para ver se aprendi',
+        DialogAction.quiz,
       ),
       DialogOption(
         'Quero enfrentar o boss dos grafos',
@@ -121,15 +115,10 @@ class NpcDialogController extends ChangeNotifier {
   NpcDialogController(this.script, {required this.onChoose})
       : selected = _firstEnabled(script.options);
 
-  static const double charsPerSecond = 40;
-
-  static const double _blipInterval = 0.1;
-
   final NpcDialogScript script;
   final void Function(DialogOption option) onChoose;
 
-  double _typed = 0;
-  double _sinceBlip = _blipInterval;
+  late final Typewriter _typewriter = Typewriter(script.text);
   int selected;
 
   static int _firstEnabled(List<DialogOption> options) {
@@ -137,28 +126,16 @@ class NpcDialogController extends ChangeNotifier {
     return i < 0 ? 0 : i;
   }
 
-  int get visibleChars => _typed.floor().clamp(0, script.text.length);
+  int get visibleChars => _typewriter.visibleChars;
 
-  bool get typing => visibleChars < script.text.length;
+  bool get typing => _typewriter.typing;
 
   void tick(double dt) {
-    if (!typing) return;
-    final before = visibleChars;
-    _typed += dt * charsPerSecond;
-    _sinceBlip += dt;
-    final now = visibleChars;
-    if (now == before) return;
-    if (_sinceBlip >= _blipInterval && script.text[now - 1] != ' ') {
-      _sinceBlip = 0;
-      UiSounds.instance.play(UiSound.tick);
-    }
-    notifyListeners();
+    if (_typewriter.tick(dt)) notifyListeners();
   }
 
   void skip() {
-    if (!typing) return;
-    _typed = script.text.length.toDouble();
-    notifyListeners();
+    if (_typewriter.skip()) notifyListeners();
   }
 
   void moveSelection(int delta) => highlight((selected + delta) % script.options.length);

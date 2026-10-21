@@ -2,6 +2,7 @@
 
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -26,6 +27,10 @@ const List<String> kMigrations = [
   'V15__insert_npc_theldo.sql',
   'V16__insert_conquista_arvore_binaria.sql',
   'V17__insert_npc_silvio.sql',
+  'V18__alter_pergunta_explicacao.sql',
+  'V19__insert_quiz_lista_encadeada.sql',
+  'V20__insert_quiz_arvore_binaria.sql',
+  'V21__insert_quiz_grafos.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';
@@ -33,6 +38,10 @@ const String _kDatabaseName = 'fightcodex.db';
 
 class LocalDatabase {
   LocalDatabase._();
+
+  /// Banco já aberto, para os testes usarem um SQLite em memória.
+  @visibleForTesting
+  LocalDatabase.withDatabase(Database db) : _opening = Future.value(db);
 
   static final LocalDatabase instance = LocalDatabase._();
 
@@ -53,8 +62,8 @@ class LocalDatabase {
         options: OpenDatabaseOptions(
           version: kMigrations.length,
           onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-          onCreate: (db, version) => _migrate(db, 0, version),
-          onUpgrade: _migrate,
+          onCreate: (db, version) => migrate(db, 0, version),
+          onUpgrade: migrate,
         ),
       );
     } catch (e, st) {
@@ -63,7 +72,8 @@ class LocalDatabase {
     }
   }
 
-  static Future<void> _migrate(Database db, int from, int to) async {
+  @visibleForTesting
+  static Future<void> migrate(Database db, int from, int to) async {
     for (var i = from; i < to; i++) {
       final sql = await rootBundle.loadString('$_kMigrationsDir${kMigrations[i]}');
       for (final statement in _splitStatements(sql)) {

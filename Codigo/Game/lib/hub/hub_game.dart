@@ -12,16 +12,20 @@ import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import '../shared/audio/ui_sounds.dart';
 import '../shared/database/npc_repository.dart';
+import '../shared/database/quiz_repository.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'dialog/npc_dialog.dart';
+import 'lesson/lesson_controller.dart';
+import 'lesson/lessons.dart';
 import 'map/hub_map.dart';
 import 'map/hub_navigator.dart';
 import 'map/route_trail.dart';
 import 'map_data.dart';
 import 'npc_component.dart';
 import 'playable_fog.dart';
+import 'quiz/quiz_controller.dart';
 
 const double kZoom = 2.5;
 
@@ -55,6 +59,14 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
   final ValueNotifier<NpcDialogController?> dialog = ValueNotifier(null);
 
+  /// Aula aberta com um professor.
+  final ValueNotifier<LessonController?> lesson = ValueNotifier(null);
+
+  /// Prova aberta com um professor.
+  final ValueNotifier<QuizController?> quiz = ValueNotifier(null);
+
+  bool _quizLoading = false;
+
   final ValueNotifier<HubMap?> hubMap = ValueNotifier(null);
 
   final ValueNotifier<HubMapController?> mapView = ValueNotifier(null);
@@ -70,8 +82,14 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
   MapData? mapData;
   CollisionMap? collision;
 
-  /// Diálogo, mapa ou mural aberto: o jogador não anda.
-  bool get inputLocked => dialog.value != null || mapView.value != null || achievementsOpen.value;
+  /// Diálogo, aula, prova, mapa ou mural aberto: o jogador não anda.
+  bool get inputLocked =>
+      dialog.value != null ||
+      lesson.value != null ||
+      quiz.value != null ||
+      _quizLoading ||
+      mapView.value != null ||
+      achievementsOpen.value;
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -140,6 +158,8 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     super.update(dt);
     clock.value += dt;
     dialog.value?.tick(dt);
+    lesson.value?.tick(dt);
+    quiz.value?.tick(dt);
     hubMap.value?.navigator.update(dt, playerFeet);
     _checkNpcContact();
   }
@@ -229,9 +249,72 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
       script,
       onChoose: (option) {
         dialog.value = null;
-        onDialogAction?.call(option.action);
+        switch (option.action) {
+          case DialogAction.learn:
+            openLesson(npc.npc);
+          case DialogAction.quiz:
+            openQuiz(npc.npc);
+          default:
+            onDialogAction?.call(option.action);
+        }
       },
     );
+  }
+
+  void openLesson(Npc npc) {
+    final script = kNpcDialogs[npc.nome];
+    final content = kLessons[npc.nome];
+    if (script == null || content == null) return;
+    keysPressed.clear();
+    UiSounds.instance.play(UiSound.open);
+    lesson.value = LessonController(
+      content,
+      script,
+      onFinish: (end) {
+        lesson.value = null;
+        if (end == LessonEnd.quiz) openQuiz(npc);
+      },
+    );
+  }
+
+  void closeLesson() {
+    if (lesson.value == null) return;
+    UiSounds.instance.play(UiSound.close);
+    lesson.value = null;
+  }
+
+  Future<void> openQuiz(Npc npc) async {
+    final script = kNpcDialogs[npc.nome];
+    if (script == null || _quizLoading || quiz.value != null) return;
+    keysPressed.clear();
+    _quizLoading = true;
+    try {
+      const repository = QuizRepository();
+      final data = await repository.findByNpc(npc.id);
+      if (data == null || data.perguntas.isEmpty) {
+        UiSounds.instance.play(UiSound.error);
+        return;
+      }
+      final previous = await repository.lastScore(data.id);
+      final student = await const PerfilRepository().nome();
+      UiSounds.instance.play(UiSound.open);
+      quiz.value = QuizController(
+        data,
+        teacher: script,
+        student: student ?? 'Jogador',
+        previousScore: previous,
+        onGraded: (answers) => repository.saveAnswers(data, answers),
+        onExit: () => quiz.value = null,
+      );
+    } finally {
+      _quizLoading = false;
+    }
+  }
+
+  void closeQuiz() {
+    if (quiz.value == null) return;
+    UiSounds.instance.play(UiSound.close);
+    quiz.value = null;
   }
 
   void closeDialog() {
@@ -274,6 +357,58 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     return KeyEventResult.handled;
   }
 
+  static bool _isConfirm(LogicalKeyboardKey key) =>
+      GameSettings.instance.matches(GameAction.interact, key) ||
+      key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter ||
+      key == LogicalKeyboardKey.space;
+
+  KeyEventResult _lessonKey(LessonController lesson, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.handled;
+    final key = event.logicalKey;
+    final settings = GameSettings.instance;
+    final down = event is KeyDownEvent;
+    if (key == LogicalKeyboardKey.escape) {
+      if (down) closeLesson();
+    } else if (settings.matches(GameAction.moveUp, key)) {
+      lesson.moveSelection(-1);
+    } else if (settings.matches(GameAction.moveDown, key)) {
+      lesson.moveSelection(1);
+    } else if (down && settings.matches(GameAction.moveLeft, key)) {
+      lesson.back();
+    } else if (down && settings.matches(GameAction.moveRight, key)) {
+      lesson.next();
+    } else if (down && _isConfirm(key)) {
+      lesson.advance();
+    } else if (down && _optionKeys.containsKey(key)) {
+      lesson.choose(_optionKeys[key]!);
+    }
+    return KeyEventResult.handled;
+  }
+
+  KeyEventResult _quizKey(QuizController quiz, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.handled;
+    final key = event.logicalKey;
+    final settings = GameSettings.instance;
+    final down = event is KeyDownEvent;
+    if (key == LogicalKeyboardKey.escape) {
+      if (down && !quiz.cancel()) closeQuiz();
+    } else if (settings.matches(GameAction.moveUp, key)) {
+      quiz.up();
+    } else if (settings.matches(GameAction.moveDown, key)) {
+      quiz.down();
+    } else if (settings.matches(GameAction.moveLeft, key)) {
+      quiz.left();
+    } else if (settings.matches(GameAction.moveRight, key)) {
+      quiz.right();
+    } else if (down && _isConfirm(key)) {
+      quiz.interact();
+    } else if (down && _optionKeys.containsKey(key)) {
+      quiz.mark(_optionKeys[key]!);
+    }
+    return KeyEventResult.handled;
+  }
+
   KeyEventResult _mapKey(HubMapController map, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.handled;
     final key = event.logicalKey;
@@ -302,6 +437,20 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    final openQuiz = quiz.value;
+    if (openQuiz != null) {
+      this.keysPressed.clear();
+      return _quizKey(openQuiz, event);
+    }
+    final openLesson = lesson.value;
+    if (openLesson != null) {
+      this.keysPressed.clear();
+      return _lessonKey(openLesson, event);
+    }
+    if (_quizLoading) {
+      this.keysPressed.clear();
+      return KeyEventResult.handled;
+    }
     final open = dialog.value;
     if (open != null) {
       this.keysPressed

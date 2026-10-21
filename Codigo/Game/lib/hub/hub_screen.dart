@@ -15,8 +15,12 @@ import 'achievements/achievement_wall.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_game.dart';
+import 'lesson/lesson_controller.dart';
+import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
+import 'quiz/quiz_controller.dart';
+import 'quiz/quiz_overlay.dart';
 
 /// Simple sequence: hub -> linked list -> binary tree -> hash -> grafos -> hub.
 class HubScreen extends StatefulWidget {
@@ -42,12 +46,8 @@ class _HubScreenState extends State<HubScreen> {
         _openLinkedList();
       case DialogAction.fightGraphsBoss:
         _openGrafos();
-      case DialogAction.learnBinaryTree:
-      case DialogAction.binaryTreeQuiz:
-      case DialogAction.learnLinkedList:
-      case DialogAction.linkedListQuiz:
-      case DialogAction.learnGraphs:
-      case DialogAction.graphsQuiz:
+      case DialogAction.learn:
+      case DialogAction.quiz:
         break;
     }
   }
@@ -136,6 +136,23 @@ class _HubScreenState extends State<HubScreen> {
               child: SafeArea(child: HubAchievementButton(game: hub)),
             ),
           if (_game case final HubGame hub) Positioned.fill(child: HubAchievementWall(game: hub)),
+          if (_game case final HubGame hub)
+            Positioned.fill(
+              child: ValueListenableBuilder<LessonController?>(
+                valueListenable: hub.lesson,
+                builder: (context, lesson, _) => lesson == null
+                    ? const SizedBox.shrink()
+                    : LessonOverlay(key: ObjectKey(lesson), controller: lesson, onClose: hub.closeLesson),
+              ),
+            ),
+          if (_game case final HubGame hub)
+            Positioned.fill(
+              child: ValueListenableBuilder<QuizController?>(
+                valueListenable: hub.quiz,
+                builder: (context, quiz, _) =>
+                    quiz == null ? const SizedBox.shrink() : QuizOverlay(key: ObjectKey(quiz), controller: quiz),
+              ),
+            ),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           Positioned(
             top: 28,
@@ -147,10 +164,15 @@ class _HubScreenState extends State<HubScreen> {
                     GameSettings.instance,
                     if (_game case final HubGame hub) hub.mapView,
                     if (_game case final HubGame hub) hub.achievementsOpen,
+                    if (_game case final HubGame hub) hub.lesson,
+                    if (_game case final HubGame hub) hub.quiz,
                   ]),
                   builder: (context, _) {
-                    if (_game case HubGame(:final mapView, :final achievementsOpen)
-                        when mapView.value != null || achievementsOpen.value) {
+                    if (_game case HubGame(:final mapView, :final achievementsOpen, :final lesson, :final quiz)
+                        when mapView.value != null ||
+                            achievementsOpen.value ||
+                            lesson.value != null ||
+                            quiz.value != null) {
                       return const SizedBox.shrink();
                     }
                     final key = keysLabel(
