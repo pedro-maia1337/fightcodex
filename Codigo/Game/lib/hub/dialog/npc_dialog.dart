@@ -68,9 +68,28 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
   ),
   'Theldo': NpcDialogScript(
     speaker: 'THELDO',
+    role: 'PROFESSOR DE FUNDAMENTOS',
     portrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
     text:
-        'Olá! Eu sou o Theldo. Hoje o assunto é lista encadeada: cada nó '
+        'Olá! Eu sou o Theldo, professor de fundamentos de programação. Antes '
+        'das estruturas de dados vem a base: if/else, for e while. O que você quer fazer?',
+    options: [
+      DialogOption(
+        'Quero uma aula de fundamentos',
+        DialogAction.learn,
+      ),
+      DialogOption(
+        'Quero fazer a prova para ver se aprendi',
+        DialogAction.quiz,
+      ),
+    ],
+  ),
+  'Ilo': NpcDialogScript(
+    speaker: 'ILO',
+    role: 'PROFESSOR DE LISTAS',
+    portrait: 'assets/hub/npcs/ilo/ilo_portrait.png',
+    text:
+        'Olá! Eu sou o Ilo. Hoje o assunto é lista encadeada: cada nó '
         'guarda um valor e aponta para o próximo da fila. O que você quer fazer?',
     options: [
       DialogOption(

@@ -95,6 +95,14 @@ const NpcSheet _kSilvioSheet = NpcSheet(
   footY: 104,
 );
 
+const NpcSheet _kIloSheet = NpcSheet(
+  'npcs/ilo/ilo_sheet.png',
+  frameW: 80,
+  frameH: 108,
+  bodyH: 94,
+  footY: 104,
+);
+
 const Map<String, NpcSpriteDef> kNpcSprites = {
   'Max': NpcSpriteDef(
     front: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2)], stepTime: 0.45),
@@ -134,6 +142,17 @@ const Map<String, NpcSpriteDef> kNpcSprites = {
       NpcAnim(_kSilvioSheet, [(3, 0)]),
     ],
     wave: NpcAnim(_kSilvioSheet, [(1, 3)]),
+  ),
+  'Ilo': NpcSpriteDef(
+    front: NpcAnim(_kIloSheet, [(0, 0), (0, 2)], stepTime: 0.6),
+    walkLeft: NpcAnim(_kIloSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.16),
+    standLeft: NpcAnim(_kIloSheet, [(2, 0)]),
+    poses: [
+      NpcAnim(_kIloSheet, [(1, 3)]),
+      NpcAnim(_kIloSheet, [(2, 3)]),
+      NpcAnim(_kIloSheet, [(3, 3)]),
+    ],
+    wave: NpcAnim(_kIloSheet, [(0, 3)]),
   ),
 };
 

@@ -35,13 +35,217 @@ class Lesson {
 }
 
 const Map<String, Lesson> kLessons = {
-  'Theldo': _linkedList,
+  'Theldo': _fundamentals,
+  'Ilo': _linkedList,
   'Max': _binaryTree,
   'Silvio': _graphs,
 };
 
 // ---------------------------------------------------------------------------
-// Lista encadeada (Theldo)
+// Fundamentos de programação (Theldo)
+
+const _fbVars = Board(
+  nodes: [
+    BoardNode('IDADE', .2, .15, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('20', .2, .6, shape: BoardShape.cell),
+    BoardNode('NOTA', .5, .15, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('75', .5, .6, shape: BoardShape.cell),
+    BoardNode('VIDAS', .8, .15, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('3', .8, .6, shape: BoardShape.cell),
+  ],
+  edges: [BoardEdge(0, 1, chalk: Chalk.cyan), BoardEdge(2, 3, chalk: Chalk.cyan), BoardEdge(4, 5, chalk: Chalk.cyan)],
+  note: 'VARIÁVEL = NOME QUE GUARDA UM VALOR',
+);
+
+const _fbIf = Board(
+  nodes: [
+    BoardNode('NOTA >= 60 ?', .5, .08, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('APROVADO', .2, .88, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('REPROVADO', .8, .88, shape: BoardShape.label, chalk: Chalk.pink),
+    BoardNode('SIM (IF)', .2, .45, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('NÃO (ELSE)', .8, .45, shape: BoardShape.label, chalk: Chalk.pink),
+  ],
+  edges: [BoardEdge(0, 1, chalk: Chalk.cyan), BoardEdge(0, 2, chalk: Chalk.pink)],
+  note: 'IF / ELSE: SÓ UM DOS CAMINHOS RODA',
+);
+
+const _fbOps = Board(
+  nodes: [
+    BoardNode('=', .28, .05, shape: BoardShape.label, chalk: Chalk.pink),
+    BoardNode('GUARDA: X = 5', .62, .05, shape: BoardShape.label),
+    BoardNode('==', .28, .35, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('IGUAL A', .62, .35, shape: BoardShape.label),
+    BoardNode('!=', .28, .65, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('DIFERENTE DE', .62, .65, shape: BoardShape.label),
+    BoardNode('< > <= >=', .28, .95, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('MENOR / MAIOR', .62, .95, shape: BoardShape.label),
+  ],
+  note: 'UM = GUARDA, DOIS == COMPARAM',
+);
+
+const _fbWhile = Board(
+  nodes: [
+    BoardNode('X = 0', .14, .1, shape: BoardShape.label),
+    BoardNode('X < 3 ?', .5, .1, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('ESCREVA(X)', .5, .5, shape: BoardShape.label),
+    BoardNode('X = X + 1', .5, .9, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('FIM', .86, .1, shape: BoardShape.label, chalk: Chalk.dim),
+    BoardNode('SAÍDA: 0 1 2', .84, .7, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('SIM', .57, .3, shape: BoardShape.label, chalk: Chalk.cyan),
+  ],
+  edges: [
+    BoardEdge(0, 1),
+    BoardEdge(1, 2, chalk: Chalk.cyan),
+    BoardEdge(2, 3),
+    BoardEdge(3, 1, chalk: Chalk.cyan, bend: -0.9),
+    BoardEdge(1, 4, label: 'NÃO', chalk: Chalk.pink),
+  ],
+  note: 'WHILE: REPETE ENQUANTO FOR VERDADE',
+);
+
+const _fbInfinite = Board(
+  nodes: [
+    BoardNode('X = 0', .14, .1, shape: BoardShape.label),
+    BoardNode('X < 3 ?', .5, .1, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('ESCREVA(X)', .5, .62, shape: BoardShape.label),
+    BoardNode('FIM', .86, .1, shape: BoardShape.label, chalk: Chalk.dim),
+    BoardNode('SAÍDA: 0 0 0 0...', .5, .95, shape: BoardShape.label, chalk: Chalk.pink),
+    BoardNode('SIM', .57, .36, shape: BoardShape.label, chalk: Chalk.cyan),
+  ],
+  edges: [
+    BoardEdge(0, 1),
+    BoardEdge(1, 2, chalk: Chalk.cyan),
+    BoardEdge(2, 1, chalk: Chalk.pink, bend: -1.6),
+    BoardEdge(1, 3, label: 'NÃO', chalk: Chalk.dim),
+  ],
+  note: 'O X NUNCA MUDA: LAÇO INFINITO',
+);
+
+const _fbFor = Board(
+  nodes: [
+    BoardNode('FOR (I = 0; I < 3; I++)', .5, .08, shape: BoardShape.label),
+    BoardNode('INÍCIO', .18, .55, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('CONDIÇÃO', .5, .55, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('PASSO', .82, .55, shape: BoardShape.label, chalk: Chalk.pink),
+    BoardNode('NO COMEÇO', .18, .85, shape: BoardShape.label, chalk: Chalk.dim),
+    BoardNode('TODA VOLTA', .5, .85, shape: BoardShape.label, chalk: Chalk.dim),
+    BoardNode('FIM DA VOLTA', .82, .85, shape: BoardShape.label, chalk: Chalk.dim),
+  ],
+  edges: [
+    BoardEdge(1, 0, chalk: Chalk.cyan),
+    BoardEdge(2, 0, chalk: Chalk.yellow),
+    BoardEdge(3, 0, chalk: Chalk.pink),
+  ],
+  note: 'I VALE 0, 1 E 2: O CORPO RODA 3 VEZES',
+);
+
+const _fbChoice = Board(
+  nodes: [
+    BoardNode('FOR', .25, .12, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('WHILE', .75, .12, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('SEI QUANTAS', .25, .55, shape: BoardShape.label),
+    BoardNode('VEZES REPETIR', .25, .72, shape: BoardShape.label),
+    BoardNode('REPITO ATÉ', .75, .55, shape: BoardShape.label),
+    BoardNode('ALGO MUDAR', .75, .72, shape: BoardShape.label),
+  ],
+  edges: [BoardEdge(0, 2, chalk: Chalk.cyan), BoardEdge(1, 4, chalk: Chalk.yellow)],
+  note: 'OS DOIS REPETEM, MUDA O JEITO',
+);
+
+const _fbSummary = Board(
+  nodes: [
+    BoardNode('VARIÁVEL GUARDA UM VALOR', .5, .05, shape: BoardShape.label),
+    BoardNode('IF/ELSE ESCOLHE UM CAMINHO', .5, .28, shape: BoardShape.label, chalk: Chalk.yellow),
+    BoardNode('= GUARDA   == COMPARA', .5, .51, shape: BoardShape.label),
+    BoardNode('FOR: SEI QUANTAS VEZES', .5, .74, shape: BoardShape.label, chalk: Chalk.cyan),
+    BoardNode('WHILE: ATÉ A CONDIÇÃO MUDAR', .5, .97, shape: BoardShape.label, chalk: Chalk.pink),
+  ],
+);
+
+const _fundamentals = Lesson(
+  title: 'AULA: FUNDAMENTOS',
+  steps: [
+    LessonStep(
+      'Bem-vindo! Programar é dar ordens ao computador, uma depois da outra. Para lembrar das '
+      'coisas usamos VARIÁVEIS: um nome que guarda um valor.',
+      board: _fbVars,
+    ),
+    LessonStep(
+      'Com o IF o programa toma decisões. Ele testa uma condição: se for verdadeira, roda um '
+      'bloco; senão, o ELSE roda o outro. Nunca os dois!',
+      board: _fbIf,
+    ),
+    LessonStep(
+      'Pergunta rápida: com NOTA = 45, o que esse programa escreve?',
+      check: LessonCheck(
+        ['REPROVADO', 'APROVADO', 'Os dois'],
+        answer: 0,
+        right: 'Isso! 45 >= 60 é falso, então só o caminho do ELSE roda.',
+        wrong: 'Compare o 45 com o 60 com calma: a condição é verdadeira ou falsa?',
+      ),
+    ),
+    LessonStep(
+      'As condições usam comparações: == (igual), != (diferente), <, >, <= e >=. Cuidado: '
+      'um = sozinho não compara, ele GUARDA um valor na variável.',
+      board: _fbOps,
+    ),
+    LessonStep(
+      'Qual destes testa se o X é IGUAL a 10?',
+      check: LessonCheck(
+        ['X == 10', 'X = 10', 'X != 10'],
+        answer: 0,
+        right: 'Exato! Dois iguais comparam. X = 10 guardaria o 10 dentro do X.',
+        wrong: 'Lembre: um = guarda, dois == comparam.',
+      ),
+    ),
+    LessonStep(
+      'Agora, repetição! O WHILE repete um bloco ENQUANTO a condição for verdadeira. A cada '
+      'volta ele testa de novo; quando ela ficar falsa, o laço acaba.',
+      board: _fbWhile,
+    ),
+    LessonStep(
+      'Cuidado: se nada dentro do laço muda a condição, ela nunca fica falsa e o programa fica '
+      'preso para sempre. É o famoso LAÇO INFINITO.',
+      board: _fbInfinite,
+    ),
+    LessonStep(
+      'Então me diga: o que faz um while terminar?',
+      check: LessonCheck(
+        ['A condição ficar falsa', 'Rodar 10 vezes', 'Chegar no ELSE'],
+        answer: 0,
+        right: 'Perfeito! Por isso algo dentro do laço precisa mudar a condição.',
+        wrong: 'O while não conta voltas sozinho. Olhe de novo para o teste no topo do quadro.',
+      ),
+    ),
+    LessonStep(
+      'O FOR junta tudo numa linha: o INÍCIO (i = 0), a CONDIÇÃO (i < 3) e o PASSO (i++). '
+      'Assim o i vale 0, 1 e 2, e o corpo roda 3 vezes.',
+      board: _fbFor,
+    ),
+    LessonStep(
+      'Quantas vezes roda o corpo de for (i = 0; i < 4; i++)?',
+      check: LessonCheck(
+        ['4', '3', '5'],
+        answer: 0,
+        right: 'Isso aí! O i vale 0, 1, 2 e 3. No 4 a condição falha e o laço para.',
+        wrong: 'Conte os valores do i a partir do 0 enquanto i < 4 for verdade.',
+      ),
+    ),
+    LessonStep(
+      'E quando usar cada um? O FOR é ótimo quando você já sabe quantas vezes repetir. O WHILE '
+      'é melhor quando repete até alguma coisa acontecer.',
+      board: _fbChoice,
+    ),
+    LessonStep(
+      'Resumindo: variável guarda valor, if/else escolhe um caminho, == compara, for repete um '
+      'número certo de vezes e while repete até a condição mudar. Pronto para a prova?',
+      board: _fbSummary,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Lista encadeada (Ilo)
 
 const _llNode = Board(
   nodes: [
