@@ -125,6 +125,7 @@ flutter:
     - assets/hub/map_data.json
     - assets/hub/npcs/max/
     - assets/hub/npcs/theldo/
+    - assets/hub/npcs/silvio/
     - assets/database/migrations/
     - assets/achievements/
     - assets/hub/assetsPuc/

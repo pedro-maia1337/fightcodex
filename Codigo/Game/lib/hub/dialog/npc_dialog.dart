@@ -11,6 +11,9 @@ enum DialogAction {
   learnLinkedList,
   linkedListQuiz,
   fightLinkedListBoss,
+  learnGraphs,
+  graphsQuiz,
+  fightGraphsBoss,
 }
 
 class DialogOption {
@@ -85,6 +88,30 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
       DialogOption(
         'Quero enfrentar o boss da lista encadeada',
         DialogAction.fightLinkedListBoss,
+      ),
+    ],
+  ),
+  'Silvio': NpcDialogScript(
+    speaker: 'SILVIO',
+    role: 'PROFESSOR DE GRAFOS',
+    portrait: 'assets/hub/npcs/silvio/silvio_portrait.png',
+    text:
+        'Olá! Eu sou o Silvio, professor de grafos. Vértices ligados por '
+        'arestas modelam mapas, redes e até este campus. O que você quer fazer?',
+    options: [
+      DialogOption(
+        'Quero aprender grafos',
+        DialogAction.learnGraphs,
+        enabled: false,
+      ),
+      DialogOption(
+        'Quero fazer um quiz para ver se eu aprendi',
+        DialogAction.graphsQuiz,
+        enabled: false,
+      ),
+      DialogOption(
+        'Quero enfrentar o boss dos grafos',
+        DialogAction.fightGraphsBoss,
       ),
     ],
   ),

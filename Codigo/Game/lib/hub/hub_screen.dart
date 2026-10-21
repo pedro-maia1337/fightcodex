@@ -2,6 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../phases/binary_tree/binary_tree_game.dart';
+import '../phases/grafos/grafos_game.dart';
 import '../settings/settings_overlay.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/achievements/achievement_unlock_overlay.dart';
@@ -17,7 +18,7 @@ import 'hub_game.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
 
-/// Simple sequence: hub -> linked list -> binary tree -> hash -> hub.
+/// Simple sequence: hub -> linked list -> binary tree -> hash -> grafos -> hub.
 class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
 
@@ -39,10 +40,14 @@ class _HubScreenState extends State<HubScreen> {
         _openTree();
       case DialogAction.fightLinkedListBoss:
         _openLinkedList();
+      case DialogAction.fightGraphsBoss:
+        _openGrafos();
       case DialogAction.learnBinaryTree:
       case DialogAction.binaryTreeQuiz:
       case DialogAction.learnLinkedList:
       case DialogAction.linkedListQuiz:
+      case DialogAction.learnGraphs:
+      case DialogAction.graphsQuiz:
         break;
     }
   }
@@ -71,8 +76,18 @@ class _HubScreenState extends State<HubScreen> {
     setState(() => _phase = 3);
   }
 
+  void _openGrafos() {
+    if (_phase != 0 && _phase != 3) return;
+    _game.pauseEngine();
+    setState(() {
+      _phase = 4;
+      _game = GrafosGame(onNextPhase: _backToHub);
+    });
+  }
+
   void _backToHub() {
-    if (_phase != 3) return;
+    if (_phase != 4) return;
+    _game.pauseEngine();
     setState(() {
       _phase = 0;
       _game = _newHub();
@@ -81,7 +96,7 @@ class _HubScreenState extends State<HubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_phase == 3) return TelaHash(aoSair: _backToHub);
+    if (_phase == 3) return TelaHash(aoSair: _openGrafos);
     return Scaffold(
       backgroundColor: Colors.black,
       body: GameSettingsHost(
@@ -90,7 +105,8 @@ class _HubScreenState extends State<HubScreen> {
         loadingLabel: switch (_phase) {
           0 => 'Hub',
           1 => 'Lista encadeada',
-          _ => 'Árvore binária',
+          2 => 'Árvore binária',
+          _ => 'Grafos',
         },
         children: [
           if (_game case final HubGame hub)
@@ -144,7 +160,8 @@ class _HubScreenState extends State<HubScreen> {
                       switch (_phase) {
                         0 => '$key - LISTA ENCADEADA',
                         1 => '$key - ÁRVORE BINÁRIA',
-                        _ => '$key - HASH',
+                        2 => '$key - HASH',
+                        _ => '$key - HUB',
                       },
                       style: pixelText(
                         12,

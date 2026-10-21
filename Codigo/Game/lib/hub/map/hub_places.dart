@@ -48,4 +48,10 @@ const Map<String, NpcFace> kNpcFaces = {
     crop: Rect.fromLTWH(0, 0, 470, 470),
     color: Color(0xFFFFC857),
   ),
+  'Silvio': NpcFace(
+    title: 'PROF. SILVIO',
+    image: 'npcs/silvio/silvio_portrait.png',
+    crop: Rect.fromLTWH(15, 30, 300, 300),
+    color: Color(0xFF8FD694),
+  ),
 };

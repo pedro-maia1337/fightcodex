@@ -87,6 +87,14 @@ const NpcSheet _kTheldoLeft = NpcSheet(
   footY: 250,
 );
 
+const NpcSheet _kSilvioSheet = NpcSheet(
+  'npcs/silvio/silvio_sheet.png',
+  frameW: 80,
+  frameH: 108,
+  bodyH: 95,
+  footY: 104,
+);
+
 const Map<String, NpcSpriteDef> kNpcSprites = {
   'Max': NpcSpriteDef(
     front: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2)], stepTime: 0.45),
@@ -116,6 +124,16 @@ const Map<String, NpcSpriteDef> kNpcSprites = {
     restMin: 4,
     restMax: 10,
     heightScale: 0.85,
+  ),
+  'Silvio': NpcSpriteDef(
+    front: NpcAnim(_kSilvioSheet, [(0, 3), (3, 3)], stepTime: 0.6),
+    walkLeft: NpcAnim(_kSilvioSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.16),
+    standLeft: NpcAnim(_kSilvioSheet, [(2, 0)]),
+    poses: [
+      NpcAnim(_kSilvioSheet, [(2, 3)]),
+      NpcAnim(_kSilvioSheet, [(3, 0)]),
+    ],
+    wave: NpcAnim(_kSilvioSheet, [(1, 3)]),
   ),
 };
 
