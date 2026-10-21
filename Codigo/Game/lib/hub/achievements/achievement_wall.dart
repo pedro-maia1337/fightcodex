@@ -35,10 +35,9 @@ class HubAchievementButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      // GRAFO: voltar `game.mapView` na lista e `game.mapView.value != null ||` no if.
-      listenable: Listenable.merge([/* game.mapView, */ game.achievementsOpen, GameSettings.instance]),
+      listenable: Listenable.merge([game.mapView, game.achievementsOpen, GameSettings.instance]),
       builder: (context, _) {
-        if (/* game.mapView.value != null || */ game.achievementsOpen.value) return const SizedBox.shrink();
+        if (game.mapView.value != null || game.achievementsOpen.value) return const SizedBox.shrink();
         final key = keyLabel(GameSettings.instance.keysFor(GameAction.achievements).firstOrNull);
         return Tooltip(
           message: 'Conquistas ($key)',
