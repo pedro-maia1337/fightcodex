@@ -6,6 +6,7 @@ import '../phases/grafos/grafos_game.dart';
 import '../settings/settings_overlay.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/achievements/achievement_unlock_overlay.dart';
+import '../shared/input/touch_controls.dart';
 import '../shared/phases/phase_game.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
@@ -102,6 +103,8 @@ class _HubScreenState extends State<HubScreen> {
       body: GameSettingsHost(
         key: ObjectKey(_game),
         game: _game,
+        touchLayout: _game is HubGame ? TouchLayout.hub : TouchLayout.platformer,
+        touchHidden: _game is HubGame ? (_game as HubGame).touchLocked : null,
         loadingLabel: switch (_phase) {
           0 => 'Hub',
           1 => 'Lista encadeada',
@@ -175,9 +178,10 @@ class _HubScreenState extends State<HubScreen> {
                             quiz.value != null) {
                       return const SizedBox.shrink();
                     }
-                    final key = keysLabel(
-                      GameSettings.instance.keysFor(GameAction.interact),
-                    );
+                    final settings = GameSettings.instance;
+                    final key = settings.touchControlsVisible
+                        ? touchLabel(GameAction.interact)
+                        : keysLabel(settings.keysFor(GameAction.interact));
                     return Text(
                       switch (_phase) {
                         0 => '$key - LISTA ENCADEADA',

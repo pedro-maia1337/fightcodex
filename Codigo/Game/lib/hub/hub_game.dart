@@ -6,13 +6,14 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flame/sprite.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import 'package:flutter/material.dart' show EdgeInsets, Colors;
+import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import '../shared/audio/ui_sounds.dart';
 import '../shared/database/npc_repository.dart';
 import '../shared/database/quiz_repository.dart';
+import '../shared/input/touch_input.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
@@ -46,14 +47,15 @@ const int kMapMaxTileX = 277;
 const int kMapMinTileY = -99;
 const int kMapMaxTileY = 142;
 
-class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
+class HubGame extends FlameGame
+    with KeyboardEvents
+    implements HeldKeysOwner, TouchActionTarget {
   HubGame({this.onNextPhase, this.onDialogAction});
 
   final void Function()? onNextPhase;
 
   final void Function(DialogAction action)? onDialogAction;
   late final PlayerComponent player;
-  late final JoystickComponent joystick;
   final Set<LogicalKeyboardKey> keysPressed = {};
   final List<NpcComponent> npcs = [];
 
@@ -76,6 +78,8 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
 
   /// Tempo de jogo em segundos. O mapa e o minimapa redesenham quando muda.
   final ValueNotifier<double> clock = ValueNotifier(0);
+
+  final ValueNotifier<bool> touchLocked = ValueNotifier(false);
 
   NpcComponent? _touching;
 
@@ -141,13 +145,6 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     camera.viewfinder.zoom = kZoom;
     camera.follow(player);
 
-    joystick = JoystickComponent(
-      knob: CircleComponent(radius: 18, paint: Paint()..color = Colors.white.withOpacity(0.85)),
-      background: CircleComponent(radius: 48, paint: Paint()..color = Colors.white.withOpacity(0.35)),
-      margin: const EdgeInsets.only(left: 32, bottom: 32),
-    );
-    camera.viewport.add(joystick);
-
     final map = await HubMap.build(this, onArrive: (_) => UiSounds.instance.play(UiSound.confirm));
     world.add(RouteTrailComponent(map.navigator)..priority = 1);
     hubMap.value = map;
@@ -162,6 +159,7 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     quiz.value?.tick(dt);
     hubMap.value?.navigator.update(dt, playerFeet);
     _checkNpcContact();
+    touchLocked.value = inputLocked;
   }
 
   void openMap() {
@@ -435,6 +433,19 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
   @override
   void releaseHeldKeys() => keysPressed.clear();
 
+  bool _interact() {
+    final next = onNextPhase;
+    if (next == null) return false;
+    keysPressed.clear();
+    next();
+    return true;
+  }
+
+  @override
+  void onTouchAction(GameAction action) {
+    if (action == GameAction.interact && !inputLocked && !paused) _interact();
+  }
+
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
     final openQuiz = quiz.value;
@@ -491,9 +502,7 @@ class HubGame extends FlameGame with KeyboardEvents implements HeldKeysOwner {
     }
     if (event is KeyDownEvent &&
         GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
-        onNextPhase != null) {
-      this.keysPressed.clear();
-      onNextPhase!();
+        _interact()) {
       return KeyEventResult.handled;
     }
     this.keysPressed
@@ -574,9 +583,8 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     final dir = Vector2.zero();
 
     if (!game.inputLocked) {
-      if (game.joystick.direction != JoystickDirection.idle) {
-        dir.setFrom(game.joystick.relativeDelta);
-      }
+      final stick = TouchInput.instance.stickDirection;
+      dir.setValues(stick.dx, stick.dy);
 
       final keys = game.keysPressed;
       final bindings = GameSettings.instance;

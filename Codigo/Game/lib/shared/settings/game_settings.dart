@@ -1,4 +1,4 @@
-// Configurações do jogador (volume e teclas), salvas com shared_preferences.
+// Configurações do jogador (volume, teclas e controle na tela), salvas com shared_preferences.
 
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -28,6 +28,15 @@ enum GameAction {
 
   final String label;
   final List<LogicalKeyboardKey?> defaults;
+}
+
+enum TouchMoveStyle {
+  buttons('← →'),
+  stick('CÍRCULO');
+
+  const TouchMoveStyle(this.label);
+
+  final String label;
 }
 
 enum VolumeChannel {
@@ -74,6 +83,12 @@ class GameSettings extends ChangeNotifier {
 
   static const String _volumePrefix = 'settings.volume.';
   static const String _keysPrefix = 'settings.keys.';
+  static const String _touchEnabledKey = 'settings.touch.enabled';
+  static const String _touchStyleKey = 'settings.touch.style';
+
+  static bool get _isTouchPlatform =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   final Map<VolumeChannel, double> _volumes = {
     for (final channel in VolumeChannel.values) channel: 1.0,
@@ -81,6 +96,9 @@ class GameSettings extends ChangeNotifier {
   final Map<GameAction, List<LogicalKeyboardKey?>> _bindings = {
     for (final action in GameAction.values) action: List.of(action.defaults),
   };
+  bool _touchRequired = _isTouchPlatform;
+  bool _touchEnabled = false;
+  TouchMoveStyle _touchStyle = TouchMoveStyle.buttons;
   SharedPreferences? _prefs;
 
   /// Lê o que foi salvo. Sem armazenamento disponível, fica nos padrões.
@@ -103,6 +121,12 @@ class GameSettings extends ChangeNotifier {
       loaded[action] = [for (final id in stored) _decodeKey(id)];
     }
     if (_isValid({..._bindings, ...loaded})) _bindings.addAll(loaded);
+    _touchEnabled = prefs.getBool(_touchEnabledKey) ?? false;
+    final style = prefs.getString(_touchStyleKey);
+    _touchStyle = TouchMoveStyle.values.firstWhere(
+      (s) => s.name == style,
+      orElse: () => TouchMoveStyle.buttons,
+    );
     notifyListeners();
   }
 
@@ -211,6 +235,42 @@ class GameSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get touchRequired => _touchRequired;
+
+  bool get touchEnabled => _touchEnabled;
+
+  bool get touchControlsVisible => _touchRequired || _touchEnabled;
+
+  TouchMoveStyle get touchStyle => _touchStyle;
+
+  void setTouchEnabled(bool value) {
+    if (_touchEnabled == value) return;
+    _touchEnabled = value;
+    _save((p) => p.setBool(_touchEnabledKey, value));
+    notifyListeners();
+  }
+
+  void setTouchStyle(TouchMoveStyle style) {
+    if (_touchStyle == style) return;
+    _touchStyle = style;
+    _save((p) => p.setString(_touchStyleKey, style.name));
+    notifyListeners();
+  }
+
+  void resetTouch() {
+    _touchEnabled = false;
+    _touchStyle = TouchMoveStyle.buttons;
+    _save((p) => p.setBool(_touchEnabledKey, false));
+    _save((p) => p.setString(_touchStyleKey, TouchMoveStyle.buttons.name));
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  set debugTouchRequired(bool value) {
+    _touchRequired = value;
+    notifyListeners();
+  }
+
   /// Volta tudo ao padrão sem gravar; só para testes.
   @visibleForTesting
   void debugReset() {
@@ -220,6 +280,9 @@ class GameSettings extends ChangeNotifier {
     for (final action in GameAction.values) {
       _bindings[action] = List.of(action.defaults);
     }
+    _touchRequired = false;
+    _touchEnabled = false;
+    _touchStyle = TouchMoveStyle.buttons;
     _prefs = null;
     notifyListeners();
   }

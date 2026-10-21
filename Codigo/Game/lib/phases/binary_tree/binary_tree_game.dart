@@ -16,6 +16,7 @@ import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/physics/static_platform.dart';
 import '../../shared/player/player.dart';
+import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'audio/binary_tree_audio.dart';
@@ -35,7 +36,7 @@ import 'fury/fury_hud.dart';
 
 class BinaryTreeGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
-    implements HeldKeysOwner {
+    implements HeldKeysOwner, TouchActionTarget {
   BinaryTreeGame({this.onNextPhase});
 
   final void Function()? onNextPhase;
@@ -75,6 +76,23 @@ class BinaryTreeGame extends PhaseGame
 
   @override
   void releaseHeldKeys() => _pressedKeys = {};
+
+  bool _interact() {
+    if (unlockedAchievement.value != null) {
+      unlockedAchievement.value = null;
+      return true;
+    }
+    final next = onNextPhase;
+    if (next == null) return false;
+    _pressedKeys = {};
+    next();
+    return true;
+  }
+
+  @override
+  void onTouchAction(GameAction action) {
+    if (action == GameAction.interact) _interact();
+  }
 
   @override
   Future<void> onLoad() async {
@@ -417,15 +435,7 @@ class BinaryTreeGame extends PhaseGame
     // Com a conquista na tela, o primeiro E só fecha a animação.
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
-        unlockedAchievement.value != null) {
-      unlockedAchievement.value = null;
-      return KeyEventResult.handled;
-    }
-    if (event is KeyDownEvent &&
-        settings.matches(GameAction.interact, event.logicalKey) &&
-        onNextPhase != null) {
-      _pressedKeys = {};
-      onNextPhase!();
+        _interact()) {
       return KeyEventResult.handled;
     }
     _pressedKeys = keysPressed;

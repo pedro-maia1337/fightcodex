@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/audio/ui_sounds.dart';
+import '../shared/input/touch_controls.dart';
+import '../shared/input/touch_input.dart';
 import '../shared/loading/game_loading_cover.dart';
 import '../shared/settings/held_keys.dart';
 import '../sobre/sobre_assets.dart';
@@ -18,6 +21,8 @@ class GameSettingsHost extends StatefulWidget {
     required this.game,
     this.children = const [],
     this.loadingLabel,
+    this.touchLayout = TouchLayout.platformer,
+    this.touchHidden,
   });
 
   final FlameGame game;
@@ -25,6 +30,9 @@ class GameSettingsHost extends StatefulWidget {
   final String? loadingLabel;
 
   final List<Widget> children;
+
+  final TouchLayout touchLayout;
+  final ValueListenable<bool>? touchHidden;
 
   static const panelSize = Size(660, 770);
   static const maxPanelWidth = 860.0;
@@ -56,6 +64,7 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
     if (_open || _loading) return;
     final game = widget.game;
     if (game is HeldKeysOwner) (game as HeldKeysOwner).releaseHeldKeys();
+    TouchInput.instance.releaseAll();
     _wasPaused = game.paused;
     if (!_wasPaused) game.pauseEngine();
     UiSounds.instance.play(UiSound.open);
@@ -110,6 +119,14 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
             ),
           ),
           ...widget.children,
+          if (!_open && !_loading)
+            Positioned.fill(
+              child: TouchControls(
+                game: widget.game,
+                layout: widget.touchLayout,
+                hidden: widget.touchHidden,
+              ),
+            ),
           if (!_open && !_loading)
             Positioned(
               top: 12,

@@ -23,6 +23,7 @@ import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/player/player.dart';
+import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'audio/linked_list_audio.dart';
@@ -112,7 +113,7 @@ const double respawnDropHeight = 150;
 /// ([HasCollisionDetection] — no hand-rolled overlap detection).
 class VagoneiroArenaGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
-    implements HeldKeysOwner {
+    implements HeldKeysOwner, TouchActionTarget {
   VagoneiroArenaGame({this.onNextPhase});
 
   final void Function()? onNextPhase;
@@ -192,6 +193,20 @@ class VagoneiroArenaGame extends PhaseGame
   /// key handler writes.
   @override
   void releaseHeldKeys() => _pressedKeys = {};
+
+  bool _interact() {
+    final next = onNextPhase;
+    if (next == null) return false;
+    _pressedKeys = {};
+    next();
+    return true;
+  }
+
+  @override
+  void onTouchAction(GameAction action) {
+    if (cinematics.introPlaying) cinematics.skipIntro();
+    if (action == GameAction.interact) _interact();
+  }
 
   void debugSetPressedKeysForTest(Set<LogicalKeyboardKey> keys) {
     _pressedKeys = Set.of(keys);
@@ -921,9 +936,7 @@ class VagoneiroArenaGame extends PhaseGame
     }
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
-        onNextPhase != null) {
-      _pressedKeys = {};
-      onNextPhase!();
+        _interact()) {
       return KeyEventResult.handled;
     }
 

@@ -12,6 +12,7 @@ import 'package:flame/effects.dart';
 import '../fx/contact_shadow.dart';
 import '../fx/fx_config.dart';
 import '../fx/game_curves.dart';
+import '../input/touch_input.dart';
 import '../physics/arena_wall.dart';
 import '../physics/player_platform.dart';
 import '../settings/game_settings.dart';
@@ -370,13 +371,16 @@ class Player extends PositionComponent with CollisionCallbacks {
     // próprio em vez de toque duplo na direção).
     final keys = getPressedKeys();
     final bindings = GameSettings.instance;
-    var movingLeft = bindings.isPressed(GameAction.moveLeft, keys);
-    var movingRight = bindings.isPressed(GameAction.moveRight, keys);
+    final touch = TouchInput.instance;
+    bool pressed(GameAction action) =>
+        bindings.isPressed(action, keys) || touch.isHeld(action);
+    var movingLeft = pressed(GameAction.moveLeft);
+    var movingRight = pressed(GameAction.moveRight);
     var jumpPressed =
-        bindings.isPressed(GameAction.jump, keys) ||
-        bindings.isPressed(GameAction.moveUp, keys);
-    var dashPressed = bindings.isPressed(GameAction.dash, keys);
-    var attackPressed = bindings.isPressed(GameAction.attack, keys);
+        pressed(GameAction.jump) || bindings.isPressed(GameAction.moveUp, keys);
+    var dashPressed = pressed(GameAction.dash);
+    var attackPressed = pressed(GameAction.attack);
+    var analogInput = touch.horizontal;
 
     // Módulo 14: a stagger is a brief loss of control, not a freeze.
     if (isStaggered) {
@@ -385,6 +389,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       jumpPressed = false;
       dashPressed = false;
       attackPressed = false;
+      analogInput = 0;
       dash.cancel(DashCancelReason.interrupted);
     }
 
@@ -395,9 +400,10 @@ class Player extends PositionComponent with CollisionCallbacks {
     _dashKeyWasDown = dashPressed;
     _attackKeyWasDown = attackPressed;
 
-    final horizontalInput = movingLeft == movingRight
-        ? 0
+    final double horizontalSpeed = movingLeft == movingRight
+        ? (movingLeft ? 0 : analogInput)
         : (movingLeft ? -1 : 1);
+    final horizontalInput = horizontalSpeed.sign.toInt();
     _horizontalInput = horizontalInput;
 
     if (attackJustPressed) {
@@ -434,7 +440,7 @@ class Player extends PositionComponent with CollisionCallbacks {
           ? 1.0
           : (_isOnGround ? sword.groundMoveFactor : sword.airMoveFactor);
       if (horizontalInput != 0) {
-        position.x += movement.moveSpeed * dt * horizontalInput * moveFactor;
+        position.x += movement.moveSpeed * dt * horizontalSpeed * moveFactor;
         // Facing follows the input in the air too. It used to switch only
         // while grounded, so a mid-jump reversal moved the player the new
         // way while the art kept facing the old one until landing — which

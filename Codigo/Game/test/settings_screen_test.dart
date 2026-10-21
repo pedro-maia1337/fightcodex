@@ -86,6 +86,60 @@ void main() {
     expect(settings.keysFor(GameAction.attack).first, LogicalKeyboardKey.keyJ);
   });
 
+  testWidgets('TOQUE turns the on-screen controls on and picks the style', (
+    tester,
+  ) async {
+    await openFromMenu(tester);
+    await tester.tap(find.byKey(const Key('settings-tab-touch')));
+    await tester.pump();
+    expect(find.byKey(const Key('settings-touch-always')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('settings-touch-on')));
+    await tester.tap(find.byKey(const Key('settings-touch-style-stick')));
+    await tester.pump();
+    expect(settings.touchControlsVisible, isTrue);
+    expect(settings.touchStyle, TouchMoveStyle.stick);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('settings.touch.enabled'), isTrue);
+    expect(prefs.getString('settings.touch.style'), 'stick');
+
+    await tester.tap(find.byKey(const Key('settings-reset')));
+    await tester.pump();
+    expect(settings.touchControlsVisible, isFalse);
+    expect(settings.touchStyle, TouchMoveStyle.buttons);
+  });
+
+  testWidgets('on a phone TOQUE cannot turn the controls off', (
+    tester,
+  ) async {
+    settings.debugTouchRequired = true;
+    await openFromMenu(tester);
+    await tester.tap(find.byKey(const Key('settings-tab-touch')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('settings-touch-always')), findsOneWidget);
+    expect(find.byKey(const Key('settings-touch-off')), findsNothing);
+  });
+
+  testWidgets('the game shows the controls and hides them under the panel', (
+    tester,
+  ) async {
+    settings.setTouchEnabled(true);
+    await tester.binding.setSurfaceSize(const Size(1280, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: GameSettingsHost(game: FlameGame())),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('touch-jump')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('touch-jump')), findsNothing);
+  });
+
   testWidgets('in game, Esc pauses the game and opens the panel', (
     tester,
   ) async {
@@ -143,7 +197,7 @@ void main() {
   });
 
   for (final size in const [Size(1672, 941), Size(780, 360), Size(1024, 768)]) {
-    for (final tab in const ['audio', 'controls']) {
+    for (final tab in const ['audio', 'controls', 'touch']) {
       testWidgets('settings lay out without overflow at $size ($tab)', (
         tester,
       ) async {
