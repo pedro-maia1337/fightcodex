@@ -1,0 +1,24 @@
+{
+  "canvas": {
+    "width": 2400,
+    "height": 1600
+  },
+  "islandSprites": {
+    "scale": 0.8,
+    "islands": [
+      { "id": "principal", "assetPath": "islands/ilha_principal.png", "ground": { "y": 22, "left": 4, "right": 395 } },
+      { "id": "ilha", "assetPath": "islands/ilha.png", "ground": { "y": 17, "left": 4, "right": 179 } }
+    ]
+  },
+  "center": { "sprite": "principal", "x": 1200, "groundY": 820 },
+  "orbitCenter": { "x": 1200, "y": 840 },
+  "rings": [
+    { "sprite": "ilha", "count": 5, "radiusX": 400, "radiusY": 180, "angularSpeed": 0.11, "phase": 0.4 },
+    { "sprite": "ilha", "count": 9, "radiusX": 660, "radiusY": 340, "angularSpeed": -0.065, "phase": 0.0 }
+  ],
+  "reach": { "maxGap": 170, "maxRise": 230 },
+  "deathZone": {
+    "type": "horizontal_line",
+    "y": 1450
+  }
+}

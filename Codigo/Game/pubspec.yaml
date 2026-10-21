@@ -116,6 +116,11 @@ flutter:
     - assets/phases/binary_tree/fury/
     - assets/phases/binary_tree/audio/music/
     - assets/phases/binary_tree/audio/sfx/
+    # Phase: grafos
+    - assets/phases/grafos/background/
+    - assets/phases/grafos/boss/
+    - assets/phases/grafos/islands/
+    - assets/phases/grafos/level/
     - assets/ui/audio/
     - assets/hub/map_data.json
     - assets/hub/npcs/max/

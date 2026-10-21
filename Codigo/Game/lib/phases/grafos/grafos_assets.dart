@@ -1,0 +1,27 @@
+library;
+
+const String grafosAssetRoot = 'phases/grafos/';
+
+const String grafosLevelConfigPath =
+    'assets/${grafosAssetRoot}level/grafos_config.json';
+
+const String grafosSkyAssetPath = '${grafosAssetRoot}background/sky.jpg';
+
+/// Duas camadas de nuvens: as distantes (menores, mais frias) e as
+/// próximas (maiores, mais detalhadas, emoldurando o centro).
+const String grafosCloudsFarAssetPath =
+    '${grafosAssetRoot}background/clouds_far.png';
+const String grafosCloudsNearAssetPath =
+    '${grafosAssetRoot}background/clouds_near.png';
+
+/// A ilha pequena reaparece, esmaecida, nas camadas de fundo.
+const String grafosFarIslandAssetPath = '${grafosAssetRoot}islands/ilha.png';
+
+/// O Cartógrafo Perdido: idle em 4 frames de 81×92, virados para a direita.
+const String grafosBossIdleAssetPath = '${grafosAssetRoot}boss/idle.png';
+
+/// Ataque (lançar a tinta): 4 frames no mesmo quadro do idle.
+const String grafosBossAttackAssetPath = '${grafosAssetRoot}boss/ataque.png';
+
+/// Derrota (cai e vira uma pilha de capa): 4 frames de 113×87.
+const String grafosBossDefeatAssetPath = '${grafosAssetRoot}boss/derrotado.png';

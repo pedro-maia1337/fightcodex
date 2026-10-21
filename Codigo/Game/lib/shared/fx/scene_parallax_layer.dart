@@ -12,9 +12,13 @@ class SceneParallaxLayer extends Component {
 
   final Vector2 referencePosition;
 
-  final Paint _paint = Paint()
+  /// Opacidade da camada (1 = opaca); o valor vem da fase.
+  final double opacity;
+
+  late final Paint _paint = Paint()
     ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..isAntiAlias = false
+    ..color = Color.fromRGBO(255, 255, 255, opacity);
 
   SceneParallaxLayer({
     required this.camera,
@@ -24,6 +28,7 @@ class SceneParallaxLayer extends Component {
     required this.position,
     required this.referencePosition,
     required int priority,
+    this.opacity = 1,
   }) : super(priority: priority);
 
   static Future<SceneParallaxLayer> load({
