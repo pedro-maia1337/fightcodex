@@ -109,6 +109,12 @@ class AttackDirector extends Component with GameTimeWaits {
   /// Set to true once the fight is over (either side).
   bool _finished = false;
 
+  /// When false, the scheduler never starts a combo on its own; attacks
+  /// called explicitly ([runNextAttack], [inserirNo], [removerNo]) still
+  /// run. Exists for the snapshot tool (`SNAPSHOT_NO_ATTACKS`), so frames
+  /// taken from different versions show the same scene.
+  bool autoSchedule = true;
+
   /// Bumped by [restart]/[finish]. An attack captures it when it starts and
   /// stops at its next wait if it changed — so a fight restarted mid-
   /// telegraph never lets the old attack land on the new fight, and two
@@ -132,7 +138,11 @@ class AttackDirector extends Component with GameTimeWaits {
   @override
   void update(double dt) {
     super.update(dt);
-    if (_finished || _busy || boss.isDefeated || player.isDefeated) {
+    if (!autoSchedule ||
+        _finished ||
+        _busy ||
+        boss.isDefeated ||
+        player.isDefeated) {
       return;
     }
 

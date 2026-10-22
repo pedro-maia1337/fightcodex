@@ -498,6 +498,8 @@ flutter test test/scene_snapshot_tool.dart \
   --dart-define=SNAPSHOT_SETTLE_FRAMES=330
 ```
 
+`SNAPSHOT_NO_ATTACKS=true` impede o Boss de iniciar combos sozinho durante o settle (`AttackDirector.autoSchedule = false`), para que snapshots de versões diferentes mostrem a mesma cena; os ataques pedidos por outras opções (`SNAPSHOT_INSERIR`, `SNAPSHOT_FANTASMA_SLOT`) continuam rodando.
+
 - Conferido em render: sombra encostada na base das rodas sem gap; vagão do slot 7 pegando a lanterna sem lavar; Boss sem contorno, com luz só na aba do quepe/ombro/topo do casaco; corrente do lado do Boss saindo da parede e sumindo atrás dele; âncora da esquerda ligada ao vagão 7; sequência tremor → queda → impacto → slot vazio com as correntes rompendo junto.
 
 ### Critérios de aceite

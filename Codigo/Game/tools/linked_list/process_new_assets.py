@@ -521,6 +521,60 @@ def lava():
 # tile espelhado, cobririam os vagões ao passar na frente da câmera.
 FOREGROUND_CROP_X = (150, 1990)
 
+# Névoa sobre as torres lilás claras dentro dos arcos do layer-mid: eram os
+# pixels mais claros da tela, bem atrás dos vagões. Só entram áreas frias
+# (sem lava/lanternas) cujo brilho local passa de MID_FOG_LUM, e só abaixo
+# da linha MID_FOG_TOP (as estalactites do topo ficam como estão).
+MID_FOG_COLOR = (34, 26, 48)
+MID_FOG_STRENGTH = 0.6
+MID_FOG_LUM = (70, 110)
+MID_FOG_TOP = (280, 330)
+
+# Foreground como silhueta contra a luz: menos saturação e menos brilho,
+# para ler como plano da frente e não como chão onde se pisa.
+FOREGROUND_DESATURATE = 0.45
+FOREGROUND_DARKEN = 0.7
+
+
+def _ramp(x, lo, hi):
+    return np.clip((x - lo) / (hi - lo), 0, 1)
+
+
+def calm_mid_highlights(rgba):
+    """Puxa para ``MID_FOG_COLOR`` as áreas claras e frias do layer-mid.
+
+    A máscara é o brilho **local** (média gaussiana dos pixels frios), não
+    o do pixel, para cobrir a torre inteira — inclusive as sombras dela —
+    em vez de pontilhar só os realces; depois é suavizada para não deixar
+    contorno.
+    """
+    rgb = rgba[..., :3].astype(float)
+    opaque = rgba[..., 3] > 0
+    lum = rgb @ [0.299, 0.587, 0.114]
+    cool = rgb[..., 2] >= rgb[..., 0] - 4
+    pale = np.where(opaque & cool, lum, 0)
+    local = ndimage.gaussian_filter(pale, 6) / np.maximum(
+        ndimage.gaussian_filter(opaque.astype(float), 6), 1e-3)
+    rows = _ramp(np.arange(rgba.shape[0]), *MID_FOG_TOP)[:, None]
+    mask = ndimage.gaussian_filter(_ramp(local, *MID_FOG_LUM) * rows, 3)
+    mask *= opaque & cool
+    k = (MID_FOG_STRENGTH * mask)[..., None]
+    out = rgba.copy()
+    out[..., :3] = np.clip(rgb * (1 - k) + np.array(MID_FOG_COLOR) * k + 0.5, 0, 255)
+    print(f"  layer-mid: névoa sobre {(mask > 0.05).mean():.1%} da área")
+    return out
+
+
+def silhouette(rgba):
+    """Dessatura e escurece a camada (alfa intacto)."""
+    rgb = rgba[..., :3].astype(float)
+    grey = (rgb @ [0.299, 0.587, 0.114])[..., None]
+    rgb = rgb + (grey - rgb) * FOREGROUND_DESATURATE
+    out = rgba.copy()
+    out[..., :3] = np.clip(rgb * FOREGROUND_DARKEN + 0.5, 0, 255)
+    out[out[..., 3] == 0, :3] = 0
+    return out
+
 
 def backdrop():
     """As três camadas do fundo, na resolução nova (2137x736).
@@ -531,9 +585,10 @@ def backdrop():
       :func:`remove_checkerboard` reconhece. Aqui o critério é mais simples,
       porque a camada não tem branco próprio (lanternas e lava são quentes,
       saturadas): todo pixel claro e sem saturação é fundo, mais uma franja
-      de 2px do contorno suavizado contra o branco;
-    * ``foreground-frame``: alfa real; limpa a névoa e corta as pontas
-      (ver ``FOREGROUND_CROP_X``).
+      de 2px do contorno suavizado contra o branco. Depois, névoa sobre as
+      torres claras dos arcos (:func:`calm_mid_highlights`);
+    * ``foreground-frame``: alfa real; limpa a névoa, corta as pontas
+      (ver ``FOREGROUND_CROP_X``) e vira silhueta (:func:`silhouette`).
 
     As três são desenhadas com tile espelhado (``ParallaxLayer``), então
     não precisam emendar sozinhas.
@@ -555,11 +610,11 @@ def backdrop():
     mid[..., 3] = np.where(background, 0, 255)
     mid = clean_alpha(mid, min_island=20)
     print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
-    save(mid, "background/layer-mid.png")
+    save(calm_mid_highlights(mid), "background/layer-mid.png")
 
     fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
     x0, x1 = FOREGROUND_CROP_X
-    save(fg[:, x0:x1], "background/foreground-frame.png")
+    save(silhouette(fg[:, x0:x1]), "background/foreground-frame.png")
 
 
 def main():

@@ -339,7 +339,10 @@ const double bossRimLightArcHalfWidth = 0.8;
 /// Rounded to 0.105. At that scale the whole 867x501 asset renders ≈91x53
 /// world px, with its bolted wall plate ≈38px tall — a plausible fixture
 /// beside a 45px wagon.
-const double chainAnchorRenderScale = 0.16; // Módulo 16: elos v2 mais grossos
+///
+/// Módulo 16 raised it to 0.16 for the thicker v2 links next to 108px
+/// wagons; with the 84px wagons it follows `chainLinkRenderScale` 20% down.
+const double chainAnchorRenderScale = 0.128;
 
 /// Where the plate/tip land inside the anchor art, in native px, measured
 /// with an alpha > 10 scan. The two files are exact mirrors of each other.

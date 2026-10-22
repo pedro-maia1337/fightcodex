@@ -37,6 +37,9 @@ import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.
 ///    the track.
 ///  * `SNAPSHOT_INSERIR=true` runs one InserirNo before the frame is taken,
 ///    for reviewing the push and the relabel it leaves behind.
+///  * `SNAPSHOT_NO_ATTACKS=true` stops the boss from starting combos on his
+///    own during the settle loop, so frames from different versions are
+///    comparable. The switches above that fire an attack still fire it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,6 +54,7 @@ void main() {
   const phase = int.fromEnvironment('SNAPSHOT_PHASE', defaultValue: 1);
   const inserir = bool.fromEnvironment('SNAPSHOT_INSERIR');
   const exposed = bool.fromEnvironment('SNAPSHOT_EXPOSED');
+  const noAttacks = bool.fromEnvironment('SNAPSHOT_NO_ATTACKS');
 
   test('render one arena frame to a png', () async {
     if (outPath.isEmpty) {
@@ -66,6 +70,7 @@ void main() {
     // ignore: invalid_use_of_internal_member
     game.mount();
     await game.ready();
+    game.attackDirector.autoSchedule = !noAttacks;
 
     if (clean) {
       // Debug scaffolding only — removing it changes nothing about what

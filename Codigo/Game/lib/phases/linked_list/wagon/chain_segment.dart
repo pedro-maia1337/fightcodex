@@ -41,9 +41,11 @@ enum ChainLinkKind {
 const double _chainLinkNativePitch = 321;
 
 /// Render scale applied to every link tile: a link 192 native px tall
-/// draws ~17px thick, readable next to a 108px wagon (the Módulo 15 links
-/// were ~7px and disappeared into the background).
-const double chainLinkRenderScale = 0.09;
+/// draws ~14px thick, in proportion with the 84px wagons. It was 0.09
+/// (~17px) when the wagons were 108px, and read as too heavy once they
+/// shrank; 20% down follows the wagon (the Módulo 15 links were ~7px and
+/// disappeared into the background).
+const double chainLinkRenderScale = 0.072;
 
 double get chainLinkWorldPitch => _chainLinkNativePitch * chainLinkRenderScale;
 
