@@ -35,6 +35,8 @@ const List<String> kMigrations = [
   'V23__insert_quiz_fundamentos.sql',
   'V24__update_npc_posicoes.sql',
   'V25__create_sync_pendente.sql',
+  'V26__insert_fase.sql',
+  'V27__insert_conquista_lista_encadeada.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

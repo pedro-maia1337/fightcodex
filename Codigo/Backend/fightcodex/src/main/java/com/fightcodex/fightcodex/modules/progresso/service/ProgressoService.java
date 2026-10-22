@@ -4,6 +4,8 @@ import com.fightcodex.fightcodex.common.exception.ConflitoException;
 import com.fightcodex.fightcodex.common.exception.NaoEncontradoException;
 import com.fightcodex.fightcodex.modules.fase.entity.FaseEntity;
 import com.fightcodex.fightcodex.modules.fase.repository.IFaseRepository;
+import com.fightcodex.fightcodex.modules.player.entity.PlayerEntity;
+import com.fightcodex.fightcodex.modules.player.repository.IPlayerRepository;
 import com.fightcodex.fightcodex.modules.progresso.dto.ProgressoCreateDTO;
 import com.fightcodex.fightcodex.modules.progresso.dto.ProgressoResponseDTO;
 import com.fightcodex.fightcodex.modules.progresso.dto.ProgressoUpdateDTO;
@@ -25,10 +27,13 @@ public class ProgressoService {
 
     private static final String NAO_ENCONTRADO = "Progresso não encontrado";
     private static final String FASE_NAO_ENCONTRADA = "Fase não encontrada";
+    private static final String PLAYER_NAO_ENCONTRADO = "Player não encontrado";
     private static final String PROGRESSO_EXISTENTE = "Já existe progresso registrado para esta fase.";
+    private static final int MOEDAS_POR_FASE = 50;
 
     private final IProgressoRepository progressoRepository;
     private final IFaseRepository faseRepository;
+    private final IPlayerRepository playerRepository;
 
     public Page<ProgressoResponseDTO> listAll(UUID idPlayer, Pageable pageable) {
         return progressoRepository.findAllByIdIdPlayer(idPlayer, pageable).map(this::toResponseDTO);
@@ -49,6 +54,12 @@ public class ProgressoService {
         if (progressoRepository.existsById(id)) {
             throw new ConflitoException(PROGRESSO_EXISTENTE);
         }
+
+        PlayerEntity player = playerRepository.findById(idPlayer)
+                .orElseThrow(() -> new NaoEncontradoException(PLAYER_NAO_ENCONTRADO));
+
+        player.setSaldo(player.getSaldo() + MOEDAS_POR_FASE);
+        playerRepository.save(player);
 
         ProgressoEntity created = progressoRepository.save(ProgressoEntity.builder()
                 .id(id)

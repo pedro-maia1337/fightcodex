@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
 
@@ -114,9 +115,7 @@ const double respawnDropHeight = 150;
 class VagoneiroArenaGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
     implements HeldKeysOwner, TouchActionTarget {
-  VagoneiroArenaGame({this.onNextPhase});
-
-  final void Function()? onNextPhase;
+  VagoneiroArenaGame({super.onExit});
 
   @override
   PhaseDefinition get definition => linkedListPhase;
@@ -195,10 +194,8 @@ class VagoneiroArenaGame extends PhaseGame
   void releaseHeldKeys() => _pressedKeys = {};
 
   bool _interact() {
-    final next = onNextPhase;
-    if (next == null) return false;
+    if (!handleInteract()) return false;
     _pressedKeys = {};
-    next();
     return true;
   }
 
@@ -728,6 +725,7 @@ class VagoneiroArenaGame extends PhaseGame
     cinematics.bossDefeated(bossFocus: _bossFocus());
     combatHud.showOperation('lista estabilizada');
     cameraDirector.shake(amplitude: 12, duration: 0.8);
+    unawaited(onPhaseCompleted());
   }
 
   /// Ends the fight if the player has run out of hit points, and resets
@@ -738,6 +736,7 @@ class VagoneiroArenaGame extends PhaseGame
     if (!player.isDefeated) {
       return;
     }
+    registrarMorte();
     audio.defeat();
     cinematics.playerDefeated();
     // The attack in flight is cancelled first, so it cannot land on the

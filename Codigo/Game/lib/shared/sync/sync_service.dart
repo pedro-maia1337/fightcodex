@@ -156,6 +156,8 @@ class SyncService extends ChangeNotifier {
             await _enviarConquista(pendente.chave);
           case TipoPendente.resposta:
             await _enviarResposta(pendente.chave);
+          case TipoPendente.progresso:
+            await _enviarProgresso(pendente.chave);
         }
       } on ApiErro catch (e) {
         if (e.status == 401 || e.status >= 500) rethrow;
@@ -171,6 +173,17 @@ class SyncService extends ChangeNotifier {
       await _ignorando(409, () => _api.desbloquearConquista(id));
     } else {
       await _ignorando(404, () => _api.removerConquista(id));
+    }
+  }
+
+  Future<void> _enviarProgresso(String idFase) async {
+    final mortes = await _save.mortesNaFase(idFase);
+    if (mortes == null) return;
+    try {
+      await _api.criarProgresso(idFase, mortes);
+    } on ApiErro catch (e) {
+      if (e.status != 409) rethrow;
+      await _api.atualizarProgresso(idFase, mortes);
     }
   }
 

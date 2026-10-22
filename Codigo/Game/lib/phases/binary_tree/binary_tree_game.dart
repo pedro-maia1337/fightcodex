@@ -37,9 +37,8 @@ import 'fury/fury_hud.dart';
 class BinaryTreeGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
     implements HeldKeysOwner, TouchActionTarget {
-  BinaryTreeGame({this.onNextPhase});
+  BinaryTreeGame({super.onExit});
 
-  final void Function()? onNextPhase;
   @override
   PhaseDefinition get definition => binaryTreePhase;
 
@@ -78,14 +77,8 @@ class BinaryTreeGame extends PhaseGame
   void releaseHeldKeys() => _pressedKeys = {};
 
   bool _interact() {
-    if (unlockedAchievement.value != null) {
-      unlockedAchievement.value = null;
-      return true;
-    }
-    final next = onNextPhase;
-    if (next == null) return false;
+    if (!handleInteract()) return false;
     _pressedKeys = {};
-    next();
     return true;
   }
 
@@ -121,6 +114,7 @@ class BinaryTreeGame extends PhaseGame
       getPressedKeys: () => _pressedKeys,
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
+      onDeath: registrarMorte,
       onLanded: (footPosition, impactSpeed) {
         _spawnLandingDust(footPosition);
         audio.land(impactSpeed);
@@ -331,6 +325,7 @@ class BinaryTreeGame extends PhaseGame
       hud: hud,
       audio: audio,
       onVictory: onPhaseCompleted,
+      onDefeat: registrarMorte,
     );
     await camera.viewport.add(hud);
     await add(fury);

@@ -31,9 +31,7 @@ import 'world/graph_overlay.dart';
 class GrafosGame extends PhaseGame
     with KeyboardEvents, HasCollisionDetection
     implements HeldKeysOwner, TouchActionTarget {
-  GrafosGame({this.onNextPhase, this.random});
-
-  final void Function()? onNextPhase;
+  GrafosGame({super.onExit, this.random});
 
   /// Sorteio dos alvos do Cartógrafo; fixo nos testes.
   final math.Random? random;
@@ -75,14 +73,8 @@ class GrafosGame extends PhaseGame
   void releaseHeldKeys() => _pressedKeys = {};
 
   bool _interact() {
-    if (unlockedAchievement.value != null) {
-      unlockedAchievement.value = null;
-      return true;
-    }
-    final next = onNextPhase;
-    if (next == null) return false;
+    if (!handleInteract()) return false;
     _pressedKeys = {};
-    next();
     return true;
   }
 
@@ -122,6 +114,7 @@ class GrafosGame extends PhaseGame
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
       respawnPointProvider: () => islandStandPoint(_checkpointIsland),
+      onDeath: registrarMorte,
       platformIndexOf: _islandIndexOf,
       onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
       onSwordContact: (target) => director.onSwordContact(target),
@@ -293,6 +286,7 @@ class GrafosGame extends PhaseGame
       cameraDirector: cameraDirector,
       onVictory: onPhaseCompleted,
       onRestart: () {
+        registrarMorte();
         _checkpointIsland = 0;
         archipelago.standingIsland = 0;
         player.position.setFrom(islandStandPoint(0));

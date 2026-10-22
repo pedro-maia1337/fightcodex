@@ -19,11 +19,13 @@ class SettingsPanel extends StatefulWidget {
     super.key,
     required this.scale,
     required this.onBack,
+    this.onExitToHub,
     this.settings,
   });
 
   final double scale;
   final VoidCallback onBack;
+  final VoidCallback? onExitToHub;
   final GameSettings? settings;
 
   @override
@@ -616,6 +618,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
   }
 
   Widget _bottomRow() {
+    final exitToHub = widget.onExitToHub;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -627,6 +630,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
             label: 'PADRÃO',
             semantics: 'Restaurar padrão',
             onTap: _restoreDefaults,
+          ),
+        if (exitToHub != null)
+          _textButton(
+            key: const Key('settings-exit-hub'),
+            label: 'IR AO HUB',
+            semantics: 'Sair da fase e voltar ao hub sem salvar',
+            onTap: exitToHub,
           ),
         // O som de fechar sai de quem fecha o painel (também pelo Esc).
         _textButton(

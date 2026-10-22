@@ -46,6 +46,7 @@ class FuryDirector extends Component {
     required this.hud,
     required this.audio,
     this.onVictory,
+    this.onDefeat,
   });
 
   final World world;
@@ -62,6 +63,8 @@ class FuryDirector extends Component {
 
   /// Chamado uma vez, quando o boss cai.
   final void Function()? onVictory;
+
+  final void Function()? onDefeat;
 
   final BossHealth health = BossHealth();
 
@@ -434,6 +437,7 @@ class FuryDirector extends Component {
     if (_stage == FuryStage.defeated || _stage == FuryStage.victory) {
       return;
     }
+    onDefeat?.call();
     strike
       ..abort()
       ..hold = true;
@@ -480,7 +484,7 @@ class FuryDirector extends Component {
       ..letterbox = true
       ..mode = CinematicTextMode.card
       ..title = 'FURIA CONTIDA'
-      ..caption = 'a árvore se aquieta · [E] seguir'
+      ..caption = 'a árvore se aquieta'
       ..flash(rootStrikeVioletHot, alpha: 0.7, duration: 1.2);
     dim.target = 0.5;
     time

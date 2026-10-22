@@ -75,6 +75,12 @@ class FightCodexApi {
 
   Future<List<Json>> progressos() => _listarTudo('/v1/progresso');
 
+  Future<void> criarProgresso(String idFase, int quantidadeMortes) =>
+      _send('POST', '/v1/progresso', body: {'idFase': idFase, 'quantidadeMortes': quantidadeMortes});
+
+  Future<void> atualizarProgresso(String idFase, int quantidadeMortes) =>
+      _send('PUT', '/v1/progresso/$idFase', body: {'quantidadeMortes': quantidadeMortes});
+
   Future<List<Json>> inventario() => _listarTudo('/v1/inventario');
 
   Future<List<Json>> _listarTudo(String path) async {

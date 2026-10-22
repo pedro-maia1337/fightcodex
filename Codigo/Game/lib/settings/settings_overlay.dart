@@ -23,6 +23,7 @@ class GameSettingsHost extends StatefulWidget {
     this.loadingLabel,
     this.touchLayout = TouchLayout.platformer,
     this.touchHidden,
+    this.onExitToHub,
   });
 
   final FlameGame game;
@@ -33,6 +34,8 @@ class GameSettingsHost extends StatefulWidget {
 
   final TouchLayout touchLayout;
   final ValueListenable<bool>? touchHidden;
+
+  final VoidCallback? onExitToHub;
 
   static const panelSize = Size(660, 770);
   static const maxPanelWidth = 860.0;
@@ -165,7 +168,11 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
           child: SizedBox(
             width: width * scale,
             height: size.height * scale,
-            child: SettingsPanel(scale: scale, onBack: _closeSettings),
+            child: SettingsPanel(
+              scale: scale,
+              onBack: _closeSettings,
+              onExitToHub: widget.onExitToHub,
+            ),
           ),
         );
       },

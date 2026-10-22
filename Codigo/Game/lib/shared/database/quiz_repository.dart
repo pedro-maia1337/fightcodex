@@ -134,4 +134,11 @@ class PerfilRepository {
     final rows = await db.query('perfil', columns: ['nome'], limit: 1);
     return rows.isEmpty ? null : rows.first['nome'] as String?;
   }
+
+  Future<int> saldo() async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return 0;
+    final rows = await db.query('perfil', columns: ['saldo'], limit: 1);
+    return rows.isEmpty ? 0 : (rows.first['saldo'] as int? ?? 0);
+  }
 }

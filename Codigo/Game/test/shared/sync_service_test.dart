@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:linked_list_first_phase/shared/database/conquista_repository.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
+import 'package:linked_list_first_phase/shared/database/progresso_repository.dart';
 import 'package:linked_list_first_phase/shared/database/quiz_repository.dart';
 import 'package:linked_list_first_phase/shared/database/sync_pendente_repository.dart';
 import 'package:linked_list_first_phase/shared/sync/fightcodex_api.dart';
@@ -17,12 +18,17 @@ const _npcMax = '6d1f3c2a-8b4e-4f7a-9c5d-2e8b7a1f4c30';
 const _pergunta = 'c11cfc48-548f-445b-80a1-6550669d7e22';
 const _certa = '15effc82-4672-409b-a286-a164ee9483bb';
 const _errada = 'fb5309f6-d25f-450b-b86c-ca5b77b37406';
+const _faseLista = '3b0f5c1e-7a2d-4e8b-9f61-2c4d8a7e1b05';
+const _faseArvore = 'a7c2e9d4-1f6b-4c3a-8e57-9d0b2f4a6c18';
 
 class _FakeApi {
   bool online = true;
   String conta = 'conta-1';
   final conquistas = <String, String>{};
   final respostas = <String, String>{};
+  final progressos = <String, int>{_faseArvore: 3};
+  int saldo = 30;
+  bool aceitaProgresso = true;
   final pedidos = <String>[];
 
   late final client = MockClient(_handle);
@@ -51,7 +57,7 @@ class _FakeApi {
     if (request.headers['Authorization'] != 'Bearer jwt-$conta') return http.Response('', 401);
     switch (pedido) {
       case 'GET /v1/player/me':
-        return json({'id': conta, 'nome': 'Ana', 'email': 'ana@puc.br', 'saldo': 30});
+        return json({'id': conta, 'nome': 'Ana', 'email': 'ana@puc.br', 'saldo': saldo});
       case 'GET /v1/player-conquista':
         return page([
           for (final e in conquistas.entries) {'idConquista': e.key, 'data': e.value},
@@ -73,10 +79,22 @@ class _FakeApi {
         return json(body, 201);
       case 'GET /v1/progresso':
         return page([
-          {'idFase': 'a7c2e9d4-1f6b-4c3a-8e57-9d0b2f4a6c18', 'nomeFase': 'Árvore Binária', 'data': '2026-10-20T12:00:00Z', 'quantidadeMortes': 3},
+          for (final e in progressos.entries)
+            {'idFase': e.key, 'nomeFase': 'Fase', 'data': '2026-10-20T12:00:00Z', 'quantidadeMortes': e.value},
         ]);
+      case 'POST /v1/progresso':
+        if (!aceitaProgresso) return texto('Fase não encontrada', 404);
+        final id = body!['idFase'] as String;
+        if (progressos.containsKey(id)) return texto('Já existe progresso registrado para esta fase.', 409);
+        progressos[id] = body['quantidadeMortes'] as int;
+        saldo += 50;
+        return json(body, 201);
       case 'GET /v1/inventario':
         return page([]);
+    }
+    if (request.method == 'PUT' && path.startsWith('/v1/progresso/')) {
+      progressos[path.split('/').last] = body!['quantidadeMortes'] as int;
+      return json(body);
     }
     if (request.method == 'PUT' && path.startsWith('/v1/resposta/')) {
       respostas[path.split('/').last] = body!['idAlternativa'] as String;
@@ -118,6 +136,9 @@ void main() {
     await QuizRepository(local).saveAnswers(quiz, {_pergunta: alternativa});
   }
 
+  Future<Conquista> conquistaArvore() async =>
+      (await ConquistaRepository(local).findAll()).firstWhere((c) => c.id == _conquista);
+
   Future<String?> respostaLocal() async {
     final rows = await db.query('resposta', where: 'id_pergunta = ?', whereArgs: [_pergunta]);
     return rows.isEmpty ? null : rows.first['id_alternativa'] as String;
@@ -139,8 +160,7 @@ void main() {
     await expectLater(sync.entrar('ana@puc.br', 'senha123'), throwsA(isA<ApiOffline>()));
 
     expect(sync.conectado, isFalse);
-    final conquistas = await ConquistaRepository(local).findAll();
-    expect(conquistas.single.desbloqueada, isTrue);
+    expect((await conquistaArvore()).desbloqueada, isTrue);
   });
 
   test('primeiro login envia o que foi jogado sem conta e traz o save', () async {
@@ -200,7 +220,7 @@ void main() {
     await sync.entrar('ana@puc.br', 'senha123');
     await sync.sincronizar();
 
-    final conquista = (await ConquistaRepository(local).findAll()).single;
+    final conquista = (await conquistaArvore());
     expect(conquista.desbloqueada, isTrue);
     expect(await respostaLocal(), _errada);
     expect(await QuizRepository(local).lastScore(_quizArvore), 0);
@@ -219,7 +239,7 @@ void main() {
     await sync.entrar('bia@puc.br', 'senha123');
     await sync.sincronizar();
 
-    expect((await ConquistaRepository(local).findAll()).single.desbloqueada, isFalse);
+    expect((await conquistaArvore()).desbloqueada, isFalse);
     expect(api.conquistas, isEmpty);
   });
 
@@ -249,6 +269,62 @@ void main() {
 
     expect(sync.estado, SyncEstado.sessaoExpirada);
     expect(sync.conectado, isFalse);
+    expect(await SyncPendenteRepository(local).count(), 1);
+  });
+
+  Future<int> saldoLocal() async => (await db.query('perfil')).single['saldo']! as int;
+
+  test('concluir uma fase dá as moedas só na primeira vez', () async {
+    final primeira = await ProgressoRepository(local).concluir(_faseLista, 2);
+    final segunda = await ProgressoRepository(local).concluir(_faseLista, 0);
+
+    expect(primeira.moedas, kMoedasPorFase);
+    expect(segunda.moedas, 0);
+    expect(await saldoLocal(), kMoedasPorFase);
+    expect(await ProgressoRepository(local).mortes(_faseLista), 0);
+  });
+
+  test('fase concluída sobe para a API, que credita as moedas', () async {
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+    expect(await saldoLocal(), 30);
+
+    await ProgressoRepository(local).concluir(_faseLista, 4);
+    expect(await saldoLocal(), 80);
+    await sync.sincronizar();
+
+    expect(api.pedidos, contains('POST /v1/progresso'));
+    expect(api.progressos[_faseLista], 4);
+    expect(api.saldo, 80);
+    expect(await saldoLocal(), 80);
+    expect(await SyncPendenteRepository(local).count(), 0);
+  });
+
+  test('refazer uma fase atualiza as mortes sem dar moedas', () async {
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+
+    final resultado = await ProgressoRepository(local).concluir(_faseArvore, 1);
+    await sync.sincronizar();
+
+    expect(resultado.moedas, 0);
+    expect(api.pedidos, contains('PUT /v1/progresso/$_faseArvore'));
+    expect(api.progressos[_faseArvore], 1);
+    expect(api.saldo, 30);
+    expect(await saldoLocal(), 30);
+  });
+
+  test('moedas de fase ainda não aceita pela API continuam no aparelho', () async {
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+    api.aceitaProgresso = false;
+
+    await ProgressoRepository(local).concluir(_faseLista, 0);
+    await sync.sincronizar();
+
+    expect(sync.estado, SyncEstado.sincronizado);
+    expect(await saldoLocal(), 80);
+    expect(await ProgressoRepository(local).mortes(_faseLista), 0);
     expect(await SyncPendenteRepository(local).count(), 1);
   });
 }

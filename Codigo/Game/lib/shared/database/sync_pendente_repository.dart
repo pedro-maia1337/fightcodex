@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'local_database.dart';
 
-enum TipoPendente { conquista, resposta }
+enum TipoPendente { conquista, resposta, progresso }
 
 class Pendente {
   const Pendente({required this.tipo, required this.chave, required this.versao});

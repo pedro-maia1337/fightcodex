@@ -30,6 +30,8 @@ class PhaseDefinition {
   /// primeira vez; null se a fase não dá conquista.
   final String? achievementId;
 
+  final String faseId;
+
   const PhaseDefinition({
     required this.id,
     required this.title,
@@ -37,6 +39,7 @@ class PhaseDefinition {
     required this.assetRoot,
     required this.levelConfigPath,
     required this.createGame,
+    required this.faseId,
     this.achievementId,
   });
 }

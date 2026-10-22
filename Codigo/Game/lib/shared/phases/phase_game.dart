@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../database/conquista_repository.dart';
+import '../database/progresso_repository.dart';
 import 'phase_definition.dart';
 
 /// The game a phase runs. Every phase's game extends this, so the app (and,
@@ -13,6 +14,8 @@ import 'phase_definition.dart';
 /// Today each phase is its own [FlameGame]; the shared pieces (player, HUD,
 /// fx, debug) are components the phase adds to itself.
 abstract class PhaseGame extends FlameGame {
+  PhaseGame({this.onExit});
+
   /// The declaration this game was created from.
   PhaseDefinition get definition;
 
@@ -27,16 +30,52 @@ abstract class PhaseGame extends FlameGame {
   /// mostra a animação de desbloqueio enquanto não for null.
   final ValueNotifier<Conquista?> unlockedAchievement = ValueNotifier(null);
 
-  /// A fase chama quando [isCompleted] passa a valer: registra a conquista
-  /// de [PhaseDefinition.achievementId] se o jogador ainda não a tinha.
+  final ValueNotifier<ResultadoFase?> resultado = ValueNotifier(null);
+
+  final ValueNotifier<bool> aguardandoSaida = ValueNotifier(false);
+
+  final void Function()? onExit;
+
+  int _mortes = 0;
+  int get mortes => _mortes;
+
+  bool _concluida = false;
+
+  void registrarMorte() {
+    if (!_concluida) _mortes++;
+  }
+
   Future<void> onPhaseCompleted() async {
-    final id = definition.achievementId;
-    if (id == null) return;
+    if (_concluida) return;
+    _concluida = true;
+    var resultado = ResultadoFase(mortes: _mortes, moedas: 0);
     try {
-      final unlocked = await const ConquistaRepository().unlock(id);
-      if (unlocked != null) unlockedAchievement.value = unlocked;
+      resultado = await const ProgressoRepository().concluir(definition.faseId, _mortes);
     } catch (e, st) {
-      developer.log('Falha ao registrar a conquista', name: 'PhaseGame', error: e, stackTrace: st);
+      developer.log('Falha ao salvar o progresso', name: 'PhaseGame', error: e, stackTrace: st);
     }
+    final id = definition.achievementId;
+    if (id != null) {
+      try {
+        final unlocked = await const ConquistaRepository().unlock(id);
+        if (unlocked != null) unlockedAchievement.value = unlocked;
+      } catch (e, st) {
+        developer.log('Falha ao registrar a conquista', name: 'PhaseGame', error: e, stackTrace: st);
+      }
+    }
+    this.resultado.value = resultado;
+  }
+
+  bool handleInteract() {
+    if (unlockedAchievement.value != null) {
+      unlockedAchievement.value = null;
+      return true;
+    }
+    if (aguardandoSaida.value) {
+      aguardandoSaida.value = false;
+      onExit?.call();
+      return true;
+    }
+    return false;
   }
 }

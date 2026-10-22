@@ -49,9 +49,7 @@ const int kMapMaxTileY = 142;
 class HubGame extends FlameGame
     with KeyboardEvents
     implements HeldKeysOwner, TouchActionTarget {
-  HubGame({this.onNextPhase, this.onDialogAction});
-
-  final void Function()? onNextPhase;
+  HubGame({this.onDialogAction});
 
   final void Function(DialogAction action)? onDialogAction;
   late final PlayerComponent player;
@@ -432,18 +430,8 @@ class HubGame extends FlameGame
   @override
   void releaseHeldKeys() => keysPressed.clear();
 
-  bool _interact() {
-    final next = onNextPhase;
-    if (next == null) return false;
-    keysPressed.clear();
-    next();
-    return true;
-  }
-
   @override
-  void onTouchAction(GameAction action) {
-    if (action == GameAction.interact && !inputLocked && !paused) _interact();
-  }
+  void onTouchAction(GameAction action) {}
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
@@ -497,11 +485,6 @@ class HubGame extends FlameGame
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete)) {
       clearRoute();
-      return KeyEventResult.handled;
-    }
-    if (event is KeyDownEvent &&
-        GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
-        _interact()) {
       return KeyEventResult.handled;
     }
     this.keysPressed

@@ -1,4 +1,5 @@
 import 'local_database.dart';
+import 'progresso_repository.dart';
 import 'sync_pendente_repository.dart';
 
 typedef ProgressoRemoto = ({String idFase, String nomeFase, String? data, int quantidadeMortes});
@@ -44,6 +45,8 @@ class SaveRepository {
     return rows.isEmpty ? null : rows.first['id_alternativa'] as String?;
   }
 
+  Future<int?> mortesNaFase(String idFase) => ProgressoRepository(_db).mortes(idFase);
+
   Future<void> marcarTudoParaEnvio() async {
     final db = await (_db ?? LocalDatabase.instance).database;
     if (db == null) return;
@@ -53,6 +56,9 @@ class SaveRepository {
       }
       for (final row in await txn.query('resposta', columns: ['id_pergunta'])) {
         await SyncPendenteRepository.marcar(txn, TipoPendente.resposta, row['id_pergunta']! as String);
+      }
+      for (final row in await txn.query('progresso', columns: ['id_fase'])) {
+        await SyncPendenteRepository.marcar(txn, TipoPendente.progresso, row['id_fase']! as String);
       }
     });
   }
@@ -79,8 +85,15 @@ class SaveRepository {
       }
       final conquistasPendentes = pendentes[TipoPendente.conquista]!;
       final respostasPendentes = pendentes[TipoPendente.resposta]!;
+      final progressosPendentes = pendentes[TipoPendente.progresso]!;
 
-      await txn.update('perfil', {'nome': remoto.nome, 'saldo': remoto.saldo});
+      final fasesRemotas = {for (final p in remoto.progressos) p.idFase};
+      final locais = await txn.query('progresso', columns: ['id_fase']);
+      final aCreditar = locais
+          .map((row) => row['id_fase']! as String)
+          .where((id) => progressosPendentes.contains(id) && !fasesRemotas.contains(id))
+          .length;
+      await txn.update('perfil', {'nome': remoto.nome, 'saldo': remoto.saldo + aCreditar * kMoedasPorFase});
 
       for (final row in await txn.query('player_conquista', columns: ['id_conquista'])) {
         final id = row['id_conquista']! as String;
@@ -111,14 +124,19 @@ class SaveRepository {
         );
       }
 
-      await txn.delete('progresso');
+      for (final row in locais) {
+        final id = row['id_fase']! as String;
+        if (!progressosPendentes.contains(id) && !fasesRemotas.contains(id)) {
+          await txn.delete('progresso', where: 'id_fase = ?', whereArgs: [id]);
+        }
+      }
       for (final p in remoto.progressos) {
+        if (progressosPendentes.contains(p.idFase)) continue;
         await txn.rawInsert('INSERT OR IGNORE INTO fase (id, nome) VALUES (?, ?)', [p.idFase, p.nomeFase]);
-        await txn.insert('progresso', {
-          'id_fase': p.idFase,
-          'data': _utc(p.data),
-          'quantidade_mortes': p.quantidadeMortes,
-        });
+        await txn.rawInsert(
+          'INSERT OR REPLACE INTO progresso (id_fase, data, quantidade_mortes) VALUES (?, ?, ?)',
+          [p.idFase, _utc(p.data), p.quantidadeMortes],
+        );
       }
 
       await txn.delete('inventario');

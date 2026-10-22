@@ -9,4 +9,5 @@ const PhaseDefinition grafosPhase = PhaseDefinition(
   assetRoot: grafosAssetRoot,
   levelConfigPath: grafosLevelConfigPath,
   createGame: GrafosGame.new,
+  faseId: '5e8d1a3f-9c4b-4b2e-a716-0f3c6d9e2a47',
 );

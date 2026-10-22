@@ -164,6 +164,40 @@ void main() {
     expect(game.paused, isFalse);
   });
 
+  testWidgets('IR AO HUB only shows inside a phase and leaves it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var exits = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GameSettingsHost(game: FlameGame(), onExitToHub: () => exits++),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings-open')));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('settings-exit-hub')));
+    await tester.pump();
+    expect(exits, 1);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GameSettingsHost(key: const ValueKey('hub'), game: FlameGame()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('settings-exit-hub')), findsNothing);
+  });
+
   testWidgets('closing the panel gives the keyboard back to the game', (
     tester,
   ) async {
@@ -214,7 +248,9 @@ void main() {
         final game = FlameGame();
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(body: GameSettingsHost(game: game)),
+            home: Scaffold(
+              body: GameSettingsHost(game: game, onExitToHub: () {}),
+            ),
           ),
         );
         await tester.pump();
