@@ -8,9 +8,10 @@ import '../shared/audio/ui_sounds.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
 import '../sobre/sobre_assets.dart';
+import 'settings_account.dart';
 import 'settings_widgets.dart';
 
-enum _Tab { audio, controls, touch }
+enum _Tab { audio, controls, touch, account }
 
 /// Painel de configurações
 class SettingsPanel extends StatefulWidget {
@@ -149,6 +150,14 @@ class _SettingsPanelState extends State<SettingsPanel> {
     return KeyEventResult.handled;
   }
 
+  void _showStatus(String? message, {bool warning = false}) {
+    if (!mounted) return;
+    setState(() {
+      _status = message;
+      _statusWarning = warning;
+    });
+  }
+
   void _restoreDefaults() {
     switch (_tab) {
       case _Tab.audio:
@@ -157,6 +166,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
         _settings.resetControls();
       case _Tab.touch:
         _settings.resetTouch();
+      case _Tab.account:
+        return;
     }
     UiSounds.instance.play(UiSound.confirm);
     _endCapture(message: 'PADRÃO RESTAURADO');
@@ -307,6 +318,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
           tab(_Tab.controls, 'CONTROLES', const Key('settings-tab-controls')),
           SizedBox(width: 24 * _s),
           tab(_Tab.touch, 'TOQUE', const Key('settings-tab-touch')),
+          SizedBox(width: 24 * _s),
+          tab(_Tab.account, 'CONTA', const Key('settings-tab-account')),
         ],
       ),
     );
@@ -342,6 +355,10 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     _Tab.audio => _audioTab(),
                     _Tab.controls => _controlsTab(),
                     _Tab.touch => _touchTab(),
+                    _Tab.account => SettingsAccountTab(
+                      scale: s,
+                      onStatus: _showStatus,
+                    ),
                   },
                 ),
               ),
@@ -435,7 +452,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         SizedBox(height: 10 * s),
         _optionRow('MOSTRAR', [
           if (required)
-            _OptionCap(
+            PixelOptionCap(
               key: const Key('settings-touch-always'),
               scale: s,
               semantics: 'Controle na tela: sempre',
@@ -443,7 +460,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
               selected: true,
             )
           else ...[
-            _OptionCap(
+            PixelOptionCap(
               key: const Key('settings-touch-on'),
               scale: s,
               semantics: 'Mostrar controle na tela',
@@ -451,7 +468,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
               selected: enabled,
               onTap: () => _settings.setTouchEnabled(true),
             ),
-            _OptionCap(
+            PixelOptionCap(
               key: const Key('settings-touch-off'),
               scale: s,
               semantics: 'Esconder controle na tela',
@@ -464,7 +481,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         SizedBox(height: 10 * s),
         _optionRow('MOVIMENTO', [
           for (final style in TouchMoveStyle.values)
-            _OptionCap(
+            PixelOptionCap(
               key: Key('settings-touch-style-${style.name}'),
               scale: s,
               semantics: 'Movimento: ${style.label}',
@@ -578,6 +595,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         _Tab.audio => '← → AJUSTAM O VOLUME SELECIONADO.',
         _Tab.controls => 'ESCOLHA UMA TECLA E APERTE A NOVA.',
         _Tab.touch => 'CONTROLE NA TELA PARA JOGAR POR TOQUE.',
+        _Tab.account => 'SALVE SEU PROGRESSO NA SUA CONTA.',
       };
     }
     return SizedBox(
@@ -601,12 +619,15 @@ class _SettingsPanelState extends State<SettingsPanel> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _textButton(
-          key: const Key('settings-reset'),
-          label: 'PADRÃO',
-          semantics: 'Restaurar padrão',
-          onTap: _restoreDefaults,
-        ),
+        if (_tab == _Tab.account)
+          const SizedBox.shrink()
+        else
+          _textButton(
+            key: const Key('settings-reset'),
+            label: 'PADRÃO',
+            semantics: 'Restaurar padrão',
+            onTap: _restoreDefaults,
+          ),
         // O som de fechar sai de quem fecha o painel (também pelo Esc).
         _textButton(
           key: const Key('settings-back'),
@@ -893,67 +914,6 @@ class _KeyCapState extends State<_KeyCap> {
           children: [
             PixelNineSlice(
               image: lit
-                  ? SobreAssets.avatarFrameSelected
-                  : SobreAssets.avatarFrame,
-              centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
-              spriteScale: 0.75 * s,
-              minSourceSize: 34,
-              fill: SettingsColors.capFill,
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14 * s),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    text,
-                    style: pixelText(math.max(13 * s, 9), color),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _OptionCap extends StatelessWidget {
-  const _OptionCap({
-    super.key,
-    required this.scale,
-    required this.semantics,
-    required this.text,
-    required this.selected,
-    this.onTap,
-  });
-
-  final double scale;
-  final String semantics;
-  final String text;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    return PixelButton(
-      label: semantics,
-      selected: selected,
-      onTap: onTap,
-      builder: (context, highlighted) {
-        final Color color;
-        if (selected) {
-          color = SettingsColors.accent;
-        } else {
-          color = highlighted ? SettingsColors.text : SettingsColors.muted;
-        }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            PixelNineSlice(
-              image: selected || highlighted
                   ? SobreAssets.avatarFrameSelected
                   : SobreAssets.avatarFrame,
               centerSlice: const Rect.fromLTWH(16, 16, 64, 64),

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../shared/audio/ui_sounds.dart';
+import '../sobre/sobre_assets.dart';
 import '../sobre/sobre_panel.dart';
 
 abstract final class SettingsColors {
@@ -329,4 +330,65 @@ class _GearPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GearPainter old) => old.color != color;
+}
+
+class PixelOptionCap extends StatelessWidget {
+  const PixelOptionCap({
+    super.key,
+    required this.scale,
+    required this.semantics,
+    required this.text,
+    required this.selected,
+    this.onTap,
+  });
+
+  final double scale;
+  final String semantics;
+  final String text;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    return PixelButton(
+      label: semantics,
+      selected: selected,
+      onTap: onTap,
+      builder: (context, highlighted) {
+        final Color color;
+        if (selected) {
+          color = SettingsColors.accent;
+        } else {
+          color = highlighted ? SettingsColors.text : SettingsColors.muted;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            PixelNineSlice(
+              image: selected || highlighted
+                  ? SobreAssets.avatarFrameSelected
+                  : SobreAssets.avatarFrame,
+              centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
+              spriteScale: 0.75 * s,
+              minSourceSize: 34,
+              fill: SettingsColors.capFill,
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14 * s),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    text,
+                    style: pixelText(math.max(13 * s, 9), color),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'local_database.dart';
+import 'sync_pendente_repository.dart';
 
 class Conquista {
   const Conquista({
@@ -52,12 +53,15 @@ class ConquistaRepository {
   Future<Conquista?> unlock(String id) async {
     final db = await (_db ?? LocalDatabase.instance).database;
     if (db == null) return null;
-    return db.transaction((txn) async {
+    final unlocked = await db.transaction((txn) async {
       final before = await txn.rawQuery('$_select WHERE c.id = ?', [id]);
       if (before.isEmpty || before.first['data'] != null) return null;
       await txn.insert('player_conquista', {'id_conquista': id});
+      await SyncPendenteRepository.marcar(txn, TipoPendente.conquista, id);
       final after = await txn.rawQuery('$_select WHERE c.id = ?', [id]);
       return Conquista.fromRow(after.first);
     });
+    if (unlocked != null) SyncPendenteRepository.avisar();
+    return unlocked;
   }
 }

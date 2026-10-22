@@ -197,7 +197,7 @@ void main() {
   });
 
   for (final size in const [Size(1672, 941), Size(780, 360), Size(1024, 768)]) {
-    for (final tab in const ['audio', 'controls', 'touch']) {
+    for (final tab in const ['audio', 'controls', 'touch', 'account']) {
       testWidgets('settings lay out without overflow at $size ($tab)', (
         tester,
       ) async {

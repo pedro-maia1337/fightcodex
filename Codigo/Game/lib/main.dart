@@ -6,11 +6,14 @@ import 'hub/hub_screen.dart';
 import 'menu/menu_screen.dart';
 import 'shared/audio/ui_sounds.dart';
 import 'shared/settings/game_settings.dart';
+import 'shared/sync/sync_badge.dart';
+import 'shared/sync/sync_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GameSettings.instance.load();
   unawaited(UiSounds.instance.load());
+  unawaited(SyncService.instance.start());
   runApp(const FightCodexApp());
 }
 
@@ -24,6 +27,12 @@ class FightCodexApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: const MenuScreen(),
       routes: {HubScreen.routeName: (_) => const HubScreen()},
+      builder: (context, child) => Stack(
+        children: [
+          ?child,
+          const Positioned(left: 8, bottom: 8, child: SafeArea(child: SyncBadge())),
+        ],
+      ),
     );
   }
 }

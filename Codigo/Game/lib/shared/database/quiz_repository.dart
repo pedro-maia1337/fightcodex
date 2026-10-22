@@ -1,4 +1,5 @@
 import 'local_database.dart';
+import 'sync_pendente_repository.dart';
 
 class Alternativa {
   const Alternativa({required this.id, required this.texto, required this.correta});
@@ -97,8 +98,10 @@ class QuizRepository {
             [pergunta.id, alternativa],
           );
         }
+        await SyncPendenteRepository.marcar(txn, TipoPendente.resposta, pergunta.id);
       }
     });
+    SyncPendenteRepository.avisar();
   }
 
   /// Acertos da última tentativa salva, ou null se o jogador nunca entregou.

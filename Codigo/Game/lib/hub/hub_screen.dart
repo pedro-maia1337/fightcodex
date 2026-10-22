@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
@@ -10,6 +12,7 @@ import '../shared/input/touch_controls.dart';
 import '../shared/phases/phase_game.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
+import '../shared/sync/sync_service.dart';
 import '../phases/hash/hash_screen.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
 import 'achievements/achievement_wall.dart';
@@ -36,6 +39,12 @@ class HubScreen extends StatefulWidget {
 class _HubScreenState extends State<HubScreen> {
   late FlameGame _game = _newHub();
   int _phase = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(SyncService.instance.sincronizar());
+  }
 
   HubGame _newHub() => HubGame(onNextPhase: _openLinkedList, onDialogAction: _onDialogAction);
 
