@@ -18,6 +18,7 @@ import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'dialog/npc_dialog.dart';
+import 'layer_renderer.dart';
 import 'lesson/lesson_controller.dart';
 import 'lesson/lessons.dart';
 import 'map/hub_map.dart';
@@ -40,11 +41,9 @@ const double kStartTileX = 15;
 const double kStartTileY = -9;
 const int kPlayerPriority = 100;
 
-const double kRenderRadiusWorld = 720;
-
 const int kMapMinTileX = -121;
-const int kMapMaxTileX = 277;
-const int kMapMinTileY = -99;
+const int kMapMaxTileX = 238;
+const int kMapMinTileY = -101;
 const int kMapMaxTileY = 142;
 
 class HubGame extends FlameGame
@@ -688,47 +687,29 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 class TileLayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final LayerDef layer;
   final MapData mapData;
-  final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
+  final LayerRenderer _renderer;
 
   TileLayerComponent({required this.layer, required this.mapData})
-      : super(scale: Vector2.all(kMapScale));
+      : _renderer = LayerRenderer(mapData, layer),
+        super(scale: Vector2.all(kMapScale));
 
   @override
   void render(Canvas canvas) {
-    final tw = mapData.tileWidth;
-    final th = mapData.tileHeight;
+    final view = game.camera.visibleWorldRect;
+    _renderer.render(
+      canvas,
+      Rect.fromLTRB(
+        view.left / kMapScale,
+        view.top / kMapScale,
+        view.right / kMapScale,
+        view.bottom / kMapScale,
+      ),
+    );
+  }
 
-    final int minTx, maxTx, minTy, maxTy;
-    if (layer.id == '1') {
-      final view = game.camera.visibleWorldRect;
-      minTx = (view.left / kMapScale / tw).floor() - 1;
-      maxTx = (view.right / kMapScale / tw).ceil() + 1;
-      minTy = (view.top / kMapScale / th).floor() - 1;
-      maxTy = (view.bottom / kMapScale / th).ceil() + 1;
-    } else {
-      final playerTileX = (game.player.position.x / kMapScale / tw).floor();
-      final playerTileY = (game.player.position.y / kMapScale / th).floor();
-      final radius = (kRenderRadiusWorld / (tw * kMapScale)).ceil();
-      minTx = playerTileX - radius;
-      maxTx = playerTileX + radius;
-      minTy = playerTileY - radius;
-      maxTy = playerTileY + radius;
-    }
-
-    const bs = LayerDef.bucketSize;
-    final minBx = (minTx / bs).floor();
-    final maxBx = (maxTx / bs).floor();
-    final minBy = (minTy / bs).floor();
-    final maxBy = (maxTy / bs).floor();
-
-    for (var bx = minBx; bx <= maxBx; bx++) {
-      for (var by = minBy; by <= maxBy; by++) {
-        final bucket = layer.buckets['$bx,$by'];
-        if (bucket == null) continue;
-        for (final tile in bucket) {
-          mapData.drawTile(canvas, layer, tile, _paint);
-        }
-      }
-    }
+  @override
+  void onRemove() {
+    _renderer.dispose();
+    super.onRemove();
   }
 }

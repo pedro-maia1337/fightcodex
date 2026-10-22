@@ -7,14 +7,27 @@ import 'package:linked_list_first_phase/hub/hub_game.dart';
 import 'package:linked_list_first_phase/hub/map/hub_map.dart';
 import 'package:linked_list_first_phase/hub/map/hub_places.dart';
 import 'package:linked_list_first_phase/hub/map_data.dart';
+import 'package:linked_list_first_phase/shared/database/local_database.dart';
 import 'package:linked_list_first_phase/shared/graph/dijkstra.dart';
 
+/// Posição final de cada professor, aplicando as migrations na ordem.
 List<(String, double, double)> npcSpawns() {
-  final insert = RegExp(r"INSERT INTO npc[^;]*VALUES\s*\('[^']*',\s*'([^']+)',\s*(-?[\d.]+),\s*(-?[\d.]+)\)");
+  final insert = RegExp(r"INSERT INTO npc[^;]*VALUES\s*\('([^']*)',\s*'([^']+)',\s*(-?[\d.]+),\s*(-?[\d.]+)\)");
+  final update = RegExp(r"UPDATE npc SET x = (-?[\d.]+), y = (-?[\d.]+) WHERE id = '([^']*)'");
+  final names = <String, String>{};
+  final spawns = <String, (double, double)>{};
+  for (final migration in kMigrations) {
+    final sql = File('assets/database/migrations/$migration').readAsStringSync();
+    for (final m in insert.allMatches(sql)) {
+      names[m[1]!] = m[2]!;
+      spawns[m[1]!] = (double.parse(m[3]!), double.parse(m[4]!));
+    }
+    for (final m in update.allMatches(sql)) {
+      spawns[m[3]!] = (double.parse(m[1]!), double.parse(m[2]!));
+    }
+  }
   return [
-    for (final file in Directory('assets/database/migrations').listSync().whereType<File>())
-      for (final m in insert.allMatches(file.readAsStringSync()))
-        (m[1]!, double.parse(m[2]!), double.parse(m[3]!)),
+    for (final MapEntry(key: id, value: (x, y)) in spawns.entries) (names[id]!, x, y),
   ];
 }
 

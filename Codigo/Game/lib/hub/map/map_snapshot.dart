@@ -39,7 +39,10 @@ class HubMapSnapshot {
     canvas.scale(scale);
     canvas.translate(-area.left, -area.top);
 
-    final paint = Paint()..filterQuality = FilterQuality.medium;
+    // Sem antialias as bordas dos tiles encostam sem deixar fresta.
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..isAntiAlias = false;
     final layers = [
       ...data.layers.where((l) => l.id == '1'),
       ...data.layers.where((l) => l.id != '1'),

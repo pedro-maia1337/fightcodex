@@ -23,13 +23,6 @@ class CollisionMap {
     chunk[(cy - chy * _chunk) * _chunk + (cx - chx * _chunk)] = 1;
   }
 
-  bool _isSolid(int cx, int cy) {
-    final chx = cx >> 6;
-    final chy = cy >> 6;
-    final chunk = _chunks[_chunkKey(chx, chy)];
-    return chunk != null && chunk[(cy - chy * _chunk) * _chunk + (cx - chx * _chunk)] != 0;
-  }
-
   static Future<CollisionMap> build(MapData data) async {
     final chunks = <int, Uint8List>{};
     final pixels = <String, _Pixels>{};
@@ -77,6 +70,18 @@ class CollisionMap {
         }
       }
     }
+
+    for (final rect in data.colliders) {
+      final minCx = (rect.left / kCollisionCell).floor();
+      final maxCx = ((rect.right - 1) / kCollisionCell).floor();
+      final minCy = (rect.top / kCollisionCell).floor();
+      final maxCy = ((rect.bottom - 1) / kCollisionCell).floor();
+      for (var cy = minCy; cy <= maxCy; cy++) {
+        for (var cx = minCx; cx <= maxCx; cx++) {
+          _mark(chunks, cx, cy);
+        }
+      }
+    }
     return CollisionMap._(chunks);
   }
 
@@ -85,9 +90,22 @@ class CollisionMap {
     final maxCx = (right / kCollisionCell).floor();
     final minCy = (top / kCollisionCell).floor();
     final maxCy = (bottom / kCollisionCell).floor();
-    for (var cx = minCx; cx <= maxCx; cx++) {
-      for (var cy = minCy; cy <= maxCy; cy++) {
-        if (_isSolid(cx, cy)) return true;
+    // Busca cada chunk uma vez só: o grafo de navegação chama isto centenas
+    // de milhares de vezes no carregamento.
+    for (var chy = minCy >> 6; chy <= maxCy >> 6; chy++) {
+      for (var chx = minCx >> 6; chx <= maxCx >> 6; chx++) {
+        final chunk = _chunks[_chunkKey(chx, chy)];
+        if (chunk == null) continue;
+        final x0 = (minCx - chx * _chunk).clamp(0, _chunk - 1);
+        final x1 = (maxCx - chx * _chunk).clamp(0, _chunk - 1);
+        final y0 = (minCy - chy * _chunk).clamp(0, _chunk - 1);
+        final y1 = (maxCy - chy * _chunk).clamp(0, _chunk - 1);
+        for (var y = y0; y <= y1; y++) {
+          final row = y * _chunk;
+          for (var x = x0; x <= x1; x++) {
+            if (chunk[row + x] != 0) return true;
+          }
+        }
       }
     }
     return false;

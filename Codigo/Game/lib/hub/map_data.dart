@@ -155,6 +155,9 @@ class MapData {
   final List<TilesetDef> tilesets;
   final List<LayerDef> layers;
   final PlayableArea playable;
+
+  /// Retângulos de colisão desenhados no Tiled, em pixels do mapa.
+  final List<ui.Rect> colliders;
   final Map<String, ui.Image> images = {};
   final List<String> failedImages = [];
 
@@ -164,6 +167,7 @@ class MapData {
     required this.tilesets,
     required this.layers,
     this.playable = PlayableArea.empty,
+    this.colliders = const [],
   });
 
   TilesetDef? findTileset(int gid) {
@@ -229,6 +233,15 @@ class MapData {
           .toList(),
     );
 
+    final colliders = ((j['colliders'] as List?) ?? const [])
+        .map((r) => ui.Rect.fromLTWH(
+              (r[0] as num).toDouble(),
+              (r[1] as num).toDouble(),
+              (r[2] as num).toDouble(),
+              (r[3] as num).toDouble(),
+            ))
+        .toList();
+
     final mapJson = j['map'] as Map<String, dynamic>;
     final data = MapData(
       tileWidth: mapJson['tilewidth'] as int,
@@ -236,6 +249,7 @@ class MapData {
       tilesets: tilesets,
       layers: layers,
       playable: playable,
+      colliders: colliders,
     );
 
     final paths = tilesets.map((t) => t.image).toSet();
