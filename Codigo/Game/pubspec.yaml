@@ -71,10 +71,12 @@ flutter:
         - asset: assets/fonts/press_start_2p/PressStart2P-Regular.ttf
 
   assets:
-    - assets/phases/hash/background/hash-hive-purple.png
-    - assets/phases/hash/background/purple-waterfall-8frames.png
-    - assets/phases/hash/player/
-    - assets/phases/hash/boss/
+    - assets/phases/logica/temple/
+    - assets/phases/logica/boss/
+    - assets/phases/logica/shared/player/spritesheets/
+    - assets/phases/logica/shared/player/effects/particles/
+    - assets/phases/logica/shared/effects/
+    - assets/phases/logica/shared/effects/particles/
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
     - assets/shared/effects/particles/
