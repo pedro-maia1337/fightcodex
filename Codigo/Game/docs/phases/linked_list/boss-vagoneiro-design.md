@@ -795,6 +795,21 @@ Medido no snapshot da visão normal: pixels claros e frios caíram de 101 para 1
 
 O `hitReact` do boss passou a achatar só o desenho (em `render`), não o `scale`. Antes, a `bodyHitbox` encolhia junto e mudava a colisão do golpe seguinte.
 
+### 16.10 Física das correntes ao derrubar um vagão
+Antes, cada `ChainSegment` só observava o vagão de uma ponta (`farSlot`). Ao derrubar um vagão, o segmento do outro lado dele continuava inteiro, preso ao slot vazio, e a metade que sobrava do segmento rompido ficava congelada no formato de catenária, terminando no ar. As duas se encontravam sobre o buraco.
+
+Agora o segmento observa **as duas pontas** (`nearSlot` e `farSlot`; a ponta sem slot, como a âncora de parede da cauda, é fixa):
+
+- Inteiro enquanto os dois vagões estão lá. Mostra a quebra (tremor, elo do meio rachando, elo partido) conforme a arte do vagão mais adiantado na queda.
+- Quando a arte do vagão chega aos quadros de queda, a corrente **parte no elo do meio**. Cada metade vira uma corda de Verlet (`chainRopeGravity`, `chainRopeDamping`, `chainRopeIterations`): os elos mantêm o espaçamento e os presos atrás do carrinho (até `chainSideOffset` do centro) acompanham a arte dele.
+  - A metade presa ao vizinho que ficou pende do lado dele e balança até assentar na vertical.
+  - A metade presa ao vagão que caiu é arrastada junto com a arte (`WagonPlunge`). Quando o vagão sai do slot, ela cai solta e some em `chainRopeFadeTime`.
+- Um vagão novo no buraco religa o segmento na catenária de repouso.
+
+Limitação: as duas correntes que saem da doca até o slot 0 fazem parte da arte da doca (`doca-v2.png`), então continuam desenhadas mesmo se o vagão do slot 0 cair.
+
+Validação: `test/phases/linked_list/chain_physics_test.dart`.
+
 ---
 
 ## Apêndice — Mapa de caminhos após a reorganização compartilhado × fase

@@ -729,6 +729,12 @@ class VagoneiroArenaGame extends PhaseGame
         toAnchor: Vector2(connection.toAnchor.x, connection.toAnchor.y),
         segmentDistance: connection.distance,
         farSlot: track.slotAt(connection.to),
+        // Both ends: when either wagon falls, the chain parts.
+        // ("boss" as the near end is fixed scenery.)
+        nearSlot: switch (connection.from) {
+          final int index => track.slotAt(index),
+          _ => null,
+        },
         listIndex: listIndex,
         segmentCount: segmentCount,
       );

@@ -187,41 +187,77 @@ final Map<String, _SegmentMode> _modeForVagaoAsset = {
   for (final frame in vagaoFallingFrames.skip(4))
     frame.assetPath: _SegmentMode.ruptured,
 };
+/// Gravity on the loose halves of a broken chain, world px/s².
+const double chainRopeGravity = 1500;
+
+/// Share of velocity a loose link keeps per second (air drag), so a
+/// dangling half swings a few times and settles instead of forever.
+const double chainRopeDamping = 0.35;
+
+/// Constraint passes per frame: enough for the links to read as rigid.
+const int chainRopeIterations = 12;
+
+/// Seconds a half that lost both its anchors takes to fade out as it falls.
+const double chainRopeFadeTime = 0.6;
+
+/// How far from a wagon's centre (where the chain's end point sits) the
+/// chain leaves the cart's side — the link it hangs from once broken.
+const double chainSideOffset = 38;
+
 /// Purely decorative chain segment between two adjacent track points
-/// (boss<->slot0, or slot[i]<->slot[i+1]), rendered as a row of
+/// (slot[i]<->slot[i+1], or a wall anchor<->the tail), rendered as a row of
 /// individual, individually-rotated link tiles distributed along a
 /// catenary-like curve — see module prompt for the full rationale behind
 /// replacing the old single-stretched-image `ChainLink`.
 ///
-/// Reacts to (never drives) the wagon occupying [farSlot], mirroring the
-/// exact same synchronization contract the old component had:
-/// - Invisible until [farSlot] is occupied for the first time.
-/// - While occupied, mirrors [Vagao.currentAssetPath] via
-///   [_modeForVagaoAsset] every frame.
-/// - Once ruptured (the wagon starts actually falling) and the boss then
-///   clears the slot, `farSlot.vagao` becomes null — this component just
-///   stops polling and keeps showing the frozen ruptured layout (a full
-///   near-side run of intact links ending in a [ChainLinkKind.brokenTip]
-///   terminator), with no special-cased "removed" branch.
-/// - A new [Vagao] later occupying the same slot is a different instance
-///   (reference inequality) and resets the segment back to fully intact.
+/// Reacts to (never drives) the wagons at **both** ends:
+/// - With both ends present it hangs as the static catenary, and mirrors
+///   the art of whichever end wagon is shaking loose via
+///   [_modeForVagaoAsset] (rattle, cracking middle link, broken link).
+/// - When an end wagon falls, the chain **parts at its middle link**: the
+///   half on the side that is still there dangles from the cart's side and
+///   swings down under gravity; the half on the falling side is dragged
+///   down with the cart's art and, once the cart is gone, falls free and
+///   fades. A simple Verlet rope does the motion — links keep their
+///   spacing, nothing stretches.
+/// - Before, only the end called `farSlot` was watched: the segment on the
+///   other side of a fallen wagon stayed attached to the empty slot, and
+///   the broken half stayed frozen in its catenary shape, so the two met
+///   in mid-air over the hole.
+/// - A new wagon in the missing slot re-links the segment (back to the
+///   static catenary).
 ///
-/// Never touches `farSlot.vagao`, colliders, or physics.
+/// An end with no slot ([nearSlot] null) is fixed scenery (the wall anchor
+/// at the tail) and is always present.
+///
+/// Never touches either slot's wagon, colliders, or physics.
 class ChainSegment extends PositionComponent {
-  final Vector2 fromAnchor; // near-boss side, fixed anchor.
-  final Vector2 toAnchor; // far-from-boss side, the side that "hangs" here.
+  final Vector2 fromAnchor;
+  final Vector2 toAnchor;
   final double segmentDistance; // from slots_config.json, not re-derived.
+
+  /// The slot at [fromAnchor]'s end, or null for a fixed anchor.
+  final Slot? nearSlot;
+
+  /// The slot at [toAnchor]'s end.
   final Slot farSlot;
 
   late final _CatenaryCurve _curve;
   final List<SpriteComponent> _links = [];
+  final List<Vector2> _restPositions = [];
   int _middleIndex = 0;
 
   SpriteSheet? _sheet;
-  Vagao? _lastVagao;
-  String? _lastVagaoAsset;
   _SegmentMode _mode = _SegmentMode.intact;
   final List<double> _restAngles = [];
+
+  /// The loose halves while the chain is parted, or null while it is whole.
+  List<_RopeHalf>? _halves;
+
+  /// Wagons the current halves were built against, so a different wagon
+  /// arriving at either end is noticed.
+  Vagao? _nearAtPart;
+  Vagao? _farAtPart;
 
   /// Position of this segment along the list, from the head (0) — the
   /// `next` pulse reaches segment `i` after `i / segmentCount` of its run.
@@ -234,6 +270,7 @@ class ChainSegment extends PositionComponent {
     required this.toAnchor,
     required this.segmentDistance,
     required this.farSlot,
+    this.nearSlot,
     this.listIndex = 0,
     this.segmentCount = 1,
     super.priority,
@@ -241,6 +278,15 @@ class ChainSegment extends PositionComponent {
   // This component itself stays at the world origin, unrotated — every
   // link is placed directly in world coordinates, since they each need
   // an independent position/rotation along the curve, not a shared one.
+
+  /// Whether the chain is currently parted (test/debug hook).
+  bool get isParted => _halves != null;
+
+  /// World positions of the links that are drawn (test/debug hook).
+  List<Vector2> get visibleLinkPositions => [
+        for (final link in _links)
+          if (link.opacity > 0) link.position.clone(),
+      ];
 
   @override
   Future<void> onLoad() async {
@@ -265,6 +311,7 @@ class ChainSegment extends PositionComponent {
       link.opacity = 0;
       _links.add(link);
       _restAngles.add(placement.angle);
+      _restPositions.add(placement.position.clone());
       await add(link);
     }
   }
@@ -317,34 +364,188 @@ class ChainSegment extends PositionComponent {
     return 1.0;
   }
 
+  // --- Ends ---------------------------------------------------------------------
+
+  /// A wagon that still holds its end of the chain: present, not falling.
+  static bool _holds(Vagao? vagao) =>
+      vagao != null &&
+      !vagao.isRemoved &&
+      vagao.state != VagaoState.falling &&
+      vagao.state != VagaoState.removed;
+
+  /// How far [vagao]'s drawn art is from rest (jolt, sway, plunge...).
+  /// Zero until the wagon has loaded its art: one created this frame (an
+  /// insertion, a respawn) has nothing drawn to follow yet.
+  static Vector2 _artOffset(Vagao vagao) => vagao.isLoaded
+      ? vagao.debugVisualPosition - vagao.visualRestingOffset
+      : Vector2.zero();
+
+  /// The furthest-along break shown by either end wagon's art: one end
+  /// trembling while the other already snapped is a snapped chain.
+  _SegmentMode get _endMode {
+    var mode = _SegmentMode.intact;
+    for (final vagao in [farSlot.vagao, nearSlot?.vagao]) {
+      if (vagao == null || vagao.isRemoved) continue;
+      final m = _modeForVagaoAsset[vagao.currentAssetPath];
+      if (m != null && m.index > mode.index) mode = m;
+    }
+    return mode;
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
     _time += dt;
 
-    if (_sheet == null) {
+    if (_sheet == null || _links.isEmpty) {
       return;
     }
 
-    final vagao = farSlot.vagao;
-    if (vagao != null) {
-      if (!identical(vagao, _lastVagao)) {
-        _lastVagao = vagao;
-        _lastVagaoAsset = null; // force a state re-apply below.
+    final near = nearSlot?.vagao;
+    final far = farSlot.vagao;
+    final nearExists = nearSlot == null || (near != null && !near.isRemoved);
+    final farExists = far != null && !far.isRemoved;
+
+    // Whole while both ends are there and neither cart's art has snapped
+    // yet — a cart still showing its cracking/breaking frames keeps the
+    // chain on, so it parts on the frame the art says it does.
+    _mode = _endMode;
+    final whole = nearExists && farExists && _mode != _SegmentMode.ruptured;
+
+    if (whole) {
+      if (_halves != null) {
+        _halves = null; // a new wagon re-linked the chain.
       }
-      final asset = vagao.currentAssetPath;
-      if (asset != _lastVagaoAsset) {
-        _lastVagaoAsset = asset;
-        _mode = _modeForVagaoAsset[asset] ?? _SegmentMode.intact;
-      }
-    }
-    // A slot that was never occupied stays invisible; one whose wagon was
-    // just removed keeps showing the frozen ruptured layout.
-    if (_lastVagao == null) {
+      _renderWhole();
       return;
     }
-    _render();
+
+    if (!nearExists && !farExists && _halves == null) {
+      // Neither end ever there (or both long gone): nothing to draw.
+      for (final link in _links) {
+        link.opacity = 0;
+      }
+      return;
+    }
+
+    // Parted. Build the halves once, from where the links are now, and
+    // rebuild if a different wagon turned up at either end meanwhile.
+    if (_halves == null ||
+        (near != null && !identical(near, _nearAtPart) && _holds(near)) ||
+        (far != null && !identical(far, _farAtPart) && _holds(far))) {
+      _part(near, far);
+    }
+    _simulate(dt.clamp(0.0, 1 / 30), near, far);
+    _renderHalves();
   }
+
+  /// Splits the chain at its middle link into two ropes, each pinned to
+  /// its end (wagon side link, or the fixed anchor) for as long as that
+  /// end has something to hang from.
+  void _part(Vagao? near, Vagao? far) {
+    _nearAtPart = near;
+    _farAtPart = far;
+    final count = _links.length;
+    // From each end towards the break.
+    final nearIdx = [for (var i = 0; i <= _middleIndex; i++) i];
+    final farIdx = [for (var i = count - 1; i > _middleIndex; i--) i];
+    // A link already faded out (a half that fell away earlier) comes back
+    // from its rest place, not from wherever it ended up.
+    Vector2 start(int i) => _links[i].opacity > 0
+        ? _links[i].position.clone()
+        : _restPositions[i].clone();
+    _halves = [
+      if (nearIdx.isNotEmpty)
+        _RopeHalf(
+          indices: nearIdx,
+          positions: [for (final i in nearIdx) start(i)],
+          pinCount: _pinCount(nearIdx, fromAnchor),
+          end: _End.near,
+        ),
+      if (farIdx.isNotEmpty)
+        _RopeHalf(
+          indices: farIdx,
+          positions: [for (final i in farIdx) start(i)],
+          pinCount: _pinCount(farIdx, toAnchor),
+          end: _End.far,
+        ),
+    ];
+  }
+
+  /// How many links, from the end, sit behind the cart (or at the wall
+  /// anchor) and move rigidly with it: everything up to the first link
+  /// outside [chainSideOffset]. A fixed anchor pins just its first link.
+  int _pinCount(List<int> indices, Vector2 endPoint) {
+    var n = 1;
+    while (n < indices.length &&
+        (_restPositions[indices[n - 1]].x - endPoint.x).abs() < chainSideOffset) {
+      n++;
+    }
+    return n;
+  }
+
+  /// Where an end's pinned links are now, as an offset from rest, or null
+  /// when nothing holds that end any more.
+  Vector2? _endOffset(_End end, Vagao? near, Vagao? far) {
+    if (end == _End.near) {
+      if (nearSlot == null) return Vector2.zero(); // fixed anchor
+      final v = identical(near, _nearAtPart) ? near : null;
+      return v == null || v.isRemoved ? null : _artOffset(v);
+    }
+    final v = identical(far, _farAtPart) ? far : null;
+    return v == null || v.isRemoved ? null : _artOffset(v);
+  }
+
+  void _simulate(double dt, Vagao? near, Vagao? far) {
+    final pitch = chainLinkWorldPitch;
+    final keep = math.pow(chainRopeDamping, dt).toDouble();
+    for (final half in _halves!) {
+      final offset = _endOffset(half.end, near, far);
+      final pinned = offset == null ? 0 : half.pinCount;
+      if (offset == null) {
+        half.freeTime += dt;
+      }
+      // Pinned links ride the cart (or stay at the anchor).
+      for (var k = 0; k < pinned; k++) {
+        final rest = _restPositions[half.indices[k]];
+        half.positions[k].setFrom(rest + offset!);
+        half.previous[k].setFrom(half.positions[k]);
+      }
+      // Verlet integration for the rest.
+      for (var k = pinned; k < half.positions.length; k++) {
+        final p = half.positions[k];
+        final velocity = (p - half.previous[k])..scale(keep);
+        half.previous[k].setFrom(p);
+        p
+          ..add(velocity)
+          ..y += chainRopeGravity * dt * dt;
+      }
+      // Keep consecutive links one pitch apart; pinned ones never move.
+      for (var it = 0; it < chainRopeIterations; it++) {
+        for (var k = 0; k + 1 < half.positions.length; k++) {
+          final a = half.positions[k];
+          final b = half.positions[k + 1];
+          final delta = b - a;
+          final distance = delta.length;
+          if (distance < 1e-6) continue;
+          final error = (distance - pitch) / distance;
+          final aFixed = k < pinned;
+          final bFixed = k + 1 < pinned;
+          if (aFixed && bFixed) continue;
+          if (aFixed) {
+            b.sub(delta * error);
+          } else if (bFixed) {
+            a.add(delta * error);
+          } else {
+            a.add(delta * (error / 2));
+            b.sub(delta * (error / 2));
+          }
+        }
+      }
+    }
+  }
+
+  // --- Drawing ------------------------------------------------------------------
 
   /// Where the head->tail pulse is right now, in segment units, or null
   /// between runs.
@@ -356,16 +557,18 @@ class ChainSegment extends PositionComponent {
     return t / chainPulseTravel * segmentCount;
   }
 
-  void _render() {
-    final sheet = _sheet!;
-    Sprite sprite(ChainLinkKind kind) => sheet.getSprite(kind.row, kind.column);
+  Sprite _sprite(ChainLinkKind kind) => _sheet!.getSprite(kind.row, kind.column);
+
+  void _renderWhole() {
     final pulse = _pulsePosition;
     final count = _links.length;
 
     for (var i = 0; i < count; i++) {
       final link = _links[i];
-      link.opacity = 1;
-      link.angle = _restAngles[i];
+      link
+        ..opacity = 1
+        ..position.setFrom(_restPositions[i])
+        ..angle = _restAngles[i];
 
       var kind = ChainLinkKind.intact;
       switch (_mode) {
@@ -379,25 +582,65 @@ class ChainSegment extends PositionComponent {
         case _SegmentMode.breakingCenter:
           if (i == _middleIndex) kind = ChainLinkKind.broken;
         case _SegmentMode.ruptured:
-          if (i == _middleIndex) {
-            kind = ChainLinkKind.broken;
-          } else if (i > _middleIndex) {
-            // The far side fell with the wagon.
-            link.opacity = 0;
-          }
+          break;
       }
 
-      if (kind == ChainLinkKind.intact &&
-          pulse != null &&
-          _mode != _SegmentMode.ruptured) {
+      if (kind == ChainLinkKind.intact && pulse != null) {
         final along = listIndex + (i + 0.5) / count;
         if ((along - pulse).abs() <= chainPulseHalfWidth) {
           kind = ChainLinkKind.glowIntact;
         }
       }
-      link.sprite = sprite(kind);
+      link.sprite = _sprite(kind);
     }
   }
+
+  void _renderHalves() {
+    for (final half in _halves!) {
+      final fade = (1 - half.freeTime / chainRopeFadeTime).clamp(0.0, 1.0);
+      final n = half.positions.length;
+      for (var k = 0; k < n; k++) {
+        final link = _links[half.indices[k]];
+        final here = half.positions[k];
+        // Along the rope, from the end towards the break.
+        final towards = k + 1 < n
+            ? half.positions[k + 1] - here
+            : here - half.positions[k - 1 < 0 ? 0 : k - 1];
+        link
+          ..opacity = fade
+          ..position.setFrom(here)
+          ..angle = towards.length2 < 1e-9
+              ? _restAngles[half.indices[k]]
+              : math.atan2(towards.y, towards.x);
+        // The last link is the one that snapped.
+        link.sprite = _sprite(
+          k == n - 1 ? ChainLinkKind.broken : ChainLinkKind.intact,
+        );
+      }
+    }
+  }
+}
+
+enum _End { near, far }
+
+/// One loose half of a parted chain: its links (by index, ordered from the
+/// end it hangs from towards the break) and their Verlet state.
+class _RopeHalf {
+  _RopeHalf({
+    required this.indices,
+    required this.positions,
+    required this.pinCount,
+    required this.end,
+  }) : previous = [for (final p in positions) p.clone()];
+
+  final List<int> indices;
+  final List<Vector2> positions;
+  final List<Vector2> previous;
+  final int pinCount;
+  final _End end;
+
+  /// Seconds since nothing holds this half (it fades out falling).
+  double freeTime = 0;
 }
 
 class _LinkPlacement {
