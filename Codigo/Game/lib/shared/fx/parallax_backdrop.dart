@@ -115,7 +115,12 @@ class ParallaxLayer extends Component {
   /// do not match still repeats without a seam (each edge meets itself).
   final bool mirrorTiles;
 
+  /// Optional heat shimmer over the layer's lower band (see [HeatWarp]).
+  /// Null draws every tile exactly as before.
+  final HeatWarp? heatWarp;
+
   final Paint _paint;
+  double _time = 0;
 
   ParallaxLayer({
     required this.camera,
@@ -129,6 +134,7 @@ class ParallaxLayer extends Component {
     this.scale = 1,
     this.originX = 0,
     this.mirrorTiles = false,
+    this.heatWarp,
   })  : _paint = Paint()
           // Pixel art at native size: never let the sampler blend
           // neighbouring texels, which would soften the art and reintroduce
@@ -155,6 +161,7 @@ class ParallaxLayer extends Component {
     double scale = 1,
     double? centreX,
     bool mirrorTiles = false,
+    HeatWarp? heatWarp,
   }) async {
     final image = await Flame.images.load(assetPath);
     return ParallaxLayer(
@@ -163,6 +170,7 @@ class ParallaxLayer extends Component {
       // `cameraX == referenceX`.
       originX: centreX == null ? 0 : centreX - image.width * scale / 2,
       mirrorTiles: mirrorTiles,
+      heatWarp: heatWarp,
       camera: camera,
       sprite: Sprite(image),
       parallaxFactor: parallaxFactor,
@@ -174,6 +182,46 @@ class ParallaxLayer extends Component {
     );
   }
 
+  /// World x of tile 0's left edge at the current camera position.
+  double get _shift =>
+      originX +
+      (1 - parallaxFactor) * (camera.viewfinder.position.x - referenceX);
+
+  /// Indices of the tiles that intersect the camera's visible rect.
+  Iterable<int> get visibleTiles sync* {
+    final tileWidth = sprite.srcSize.x * scale;
+    if (tileWidth <= 0) {
+      return;
+    }
+    final visible = camera.visibleWorldRect;
+    final shift = _shift;
+    final first = ((visible.left - shift) / tileWidth).floor();
+    final last = ((visible.right - shift) / tileWidth).ceil();
+    for (var i = first; i <= last; i++) {
+      yield i;
+    }
+  }
+
+  /// World position, at the current camera, of [imagePoint] (image px) as
+  /// drawn in tile [tile] — mirrored tiles included. Lets something be
+  /// pinned to a detail painted in the layer (a glow on a painted lantern)
+  /// and scroll with it.
+  Vector2 worldPointOf(Vector2 imagePoint, {int tile = 0}) {
+    final x = mirrorTiles && tile.isOdd
+        ? sprite.srcSize.x - imagePoint.x
+        : imagePoint.x;
+    return Vector2(
+      _shift + (tile + x / sprite.srcSize.x) * sprite.srcSize.x * scale,
+      baselineY - (sprite.srcSize.y - imagePoint.y) * scale,
+    );
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _time += dt;
+  }
+
   @override
   void render(Canvas canvas) {
     final visible = camera.visibleWorldRect;
@@ -183,31 +231,38 @@ class ParallaxLayer extends Component {
       return;
     }
 
-    final shift = originX +
-        (1 - parallaxFactor) * (camera.viewfinder.position.x - referenceX);
+    final shift = _shift;
     final top = baselineY - tileHeight;
 
-    final firstIndex = ((visible.left - shift) / tileWidth).floor();
-    final lastIndex = ((visible.right - shift) / tileWidth).ceil();
-
     final size = Vector2(tileWidth, tileHeight);
-    for (var i = firstIndex; i <= lastIndex; i++) {
+    for (final i in visibleTiles) {
       final left = shift + i * tileWidth;
       if (mirrorTiles && i.isOdd) {
         canvas
           ..save()
           ..translate(left + tileWidth, 0)
           ..scale(-1, 1);
-        sprite.render(
-          canvas,
-          position: Vector2(0, top),
-          size: size,
-          overridePaint: _paint,
-          bleed: 0.5,
-        );
+        _renderTile(canvas, 0, top, size, mirrored: true);
         canvas.restore();
         continue;
       }
+      _renderTile(canvas, left, top, size);
+    }
+
+    _renderTopFade(canvas, visible, top);
+  }
+
+  void _renderTile(
+    Canvas canvas,
+    double left,
+    double top,
+    Vector2 size, {
+    bool mirrored = false,
+  }) {
+    final warp = heatWarp;
+    final bottom = top + size.y;
+    final warpTop = warp == null ? bottom : warp.bottomY - warp.height;
+    if (warp == null || warpTop >= bottom) {
       sprite.render(
         canvas,
         position: Vector2(left, top),
@@ -215,9 +270,38 @@ class ParallaxLayer extends Component {
         overridePaint: _paint,
         bleed: 0.5,
       );
+      return;
     }
 
-    _renderTopFade(canvas, visible, top);
+    // Above the band: one draw, as without the warp. Inside it: horizontal
+    // strips, each pushed sideways by its own phase of the wave. A mirrored
+    // tile negates the push so neighbouring tiles move the same way and
+    // their seam stays closed.
+    final image = sprite.image;
+    final src = sprite.src;
+    final srcPerWorld = src.height / size.y;
+    final split = warpTop.clamp(top, bottom);
+    if (split > top) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(
+            src.left, src.top, src.right, src.top + (split - top) * srcPerWorld),
+        Rect.fromLTRB(left - 0.5, top - 0.5, left + size.x + 0.5, split + 0.5),
+        _paint,
+      );
+    }
+    final sign = mirrored ? -1.0 : 1.0;
+    for (var y = split; y < bottom; y += warp.stripHeight) {
+      final y1 = math.min(y + warp.stripHeight, bottom);
+      final dx = sign * warp.offsetAt(y, _time);
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(src.left, src.top + (y - top) * srcPerWorld, src.right,
+            src.top + (y1 - top) * srcPerWorld),
+        Rect.fromLTRB(left + dx - 0.5, y, left + size.x + dx + 0.5, y1 + 0.5),
+        _paint,
+      );
+    }
   }
 
   /// Dissolves this layer's hard top edge into [SkyFill]'s colour — see
@@ -258,6 +342,55 @@ class ParallaxLayer extends Component {
           ],
         ),
     );
+  }
+}
+
+/// Heat shimmer for a [ParallaxLayer]: the band above a hot surface is drawn
+/// in thin horizontal strips, each shifted sideways by a travelling sine.
+///
+/// Done on the layer's own draw rather than as a fragment shader over the
+/// frame: Flutter's canvas cannot sample what is already behind a draw
+/// (backdrop shaders are Impeller-only), and the strips give the same
+/// read on every backend.
+class HeatWarp {
+  const HeatWarp({
+    required this.bottomY,
+    required this.height,
+    required this.amplitude,
+    this.wavelength = 26,
+    this.speed = 2.6,
+    this.stripHeight = 2,
+  });
+
+  /// World y where the shimmer is strongest (the hot surface).
+  final double bottomY;
+
+  /// World px above [bottomY] over which it fades to nothing.
+  final double height;
+
+  /// Peak sideways push, world px.
+  final double amplitude;
+
+  /// Vertical distance between two crests, world px.
+  final double wavelength;
+
+  /// Radians per second the wave travels at.
+  final double speed;
+
+  /// Height of each redrawn strip, world px.
+  final double stripHeight;
+
+  /// Sideways push of the row at world [y] at time [t].
+  double offsetAt(double y, double t) {
+    final strength = (1 - (bottomY - y) / height).clamp(0.0, 1.0);
+    if (strength == 0) {
+      return 0;
+    }
+    // Two waves at unrelated rates, so the ripple never reads as a
+    // single regular sine scrolling upwards.
+    final wave = 0.65 * math.sin(y / wavelength * 2 * math.pi + t * speed) +
+        0.35 * math.sin(y / (wavelength * 0.43) * 2 * math.pi - t * speed * 1.7);
+    return amplitude * strength * strength * wave;
   }
 }
 

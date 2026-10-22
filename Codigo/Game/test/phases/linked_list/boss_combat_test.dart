@@ -179,14 +179,14 @@ void main() {
         closeTo((bossFrameSize - 1) - totalBottom / bossIdleFrameCount, 1.0),
       );
 
-      // The rendered height is the Módulo 16 target (240px, 2.2x the
-      // player), derived from the measured art rather than restated.
+      // The rendered height is the 210px target (1.9x the player), derived
+      // from the measured art rather than restated.
       expect(
         bossOpaqueHeightNative * bossDisplayScale,
         closeTo(bossRenderedHeight, 0.5),
       );
-      expect(bossRenderedHeight, closeTo(240, 0.01));
-      expect(bossFrameSize * bossDisplayScale / 240, greaterThan(1));
+      expect(bossRenderedHeight, closeTo(210, 0.01));
+      expect(bossFrameSize * bossDisplayScale / 210, greaterThan(1));
     });
 
     test('every BossState maps to cells inside the grid', () async {
@@ -1060,7 +1060,10 @@ void main() {
       final tailRest = tail.visualRestingOffset.x;
       expect((head.debugVisualPosition.x - headRest).abs(), greaterThan(2),
           reason: 'the head is already kicking');
-      expect(tail.debugVisualPosition.x, closeTo(tailRest, 1e-3),
+      // The player spawns onto the tail, so it may still be swinging from
+      // that landing — only the jolt is under test here.
+      expect(tail.debugVisualPosition.x - tail.landingOffset.x,
+          closeTo(tailRest, 1e-3),
           reason: 'the tail has not been reached yet');
 
       await settle(game, frames: 60);

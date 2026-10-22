@@ -39,6 +39,7 @@ import 'fx/lava_floor.dart';
 import 'fx/overhead_rail.dart';
 import 'fx/boss_overheat_fx.dart';
 import 'fx/boss_rim_light.dart';
+import 'fx/cave_atmosphere.dart';
 import 'fx/linked_list_effects.dart';
 import 'fx/linked_list_fx_config.dart';
 import 'fx/list_plaques.dart';
@@ -313,6 +314,7 @@ class VagoneiroArenaGame extends PhaseGame
       onLanded: (footPosition, impactSpeed) {
         _spawnLandingDust(footPosition);
         audio.land(impactSpeed);
+        _rockLandedWagon(footPosition, impactSpeed);
       },
       onJumped: (air) => audio.jump(air: air),
       onDashStarted: audio.dash,
@@ -552,6 +554,7 @@ class VagoneiroArenaGame extends PhaseGame
     }
     final lavaBottom = arenaConfig.lavaBottomY;
     if (lavaBottom != null) {
+      await world.add(WagonLavaLightObserver(track: track));
       await world.add(
         LavaFloor(
           fromX: -200,
@@ -1051,40 +1054,85 @@ class VagoneiroArenaGame extends PhaseGame
     // the canvas centre, i.e. where the camera starts — and where each
     // panorama is centred.
     final referenceX = arenaConfig.canvas.width / 2;
+    final lavaSurface = _lavaSurfaceY;
+    final heatWarp = lavaSurface == null
+        ? null
+        : HeatWarp(
+            bottomY: lavaSurface,
+            height: heatWarpHeight,
+            amplitude: heatWarpAmplitude,
+          );
 
     await world.add(SkyFill(camera: camera, color: parallaxSkyFillColor));
 
+    final far = await ParallaxLayer.load(
+      camera: camera,
+      assetPath: backgroundLayerFarAssetPath,
+      parallaxFactor: parallaxFactorFar,
+      baselineY: baselineY,
+      referenceX: referenceX,
+      topFadeHeight: parallaxTopFadeFar,
+      skyFillColor: parallaxSkyFillColor,
+      priority: fxPriorityLayerFar,
+      scale: parallaxScaleFar,
+      centreX: referenceX,
+      mirrorTiles: true,
+      heatWarp: heatWarp,
+    );
+    await world.add(far);
     await world.add(
-      await ParallaxLayer.load(
-        camera: camera,
-        assetPath: backgroundLayerFarAssetPath,
-        parallaxFactor: parallaxFactorFar,
-        baselineY: baselineY,
-        referenceX: referenceX,
-        topFadeHeight: parallaxTopFadeFar,
-        skyFillColor: parallaxSkyFillColor,
-        priority: fxPriorityLayerFar,
-        scale: parallaxScaleFar,
-        centreX: referenceX,
-        mirrorTiles: true,
+      PaintedLanternGlows(
+        layer: far,
+        lanterns: layerFarLanterns,
+        opacity: paintedLanternOpacityFar,
+        priority: fxPriorityFarLanternGlow,
       ),
+    );
+    await world.add(
+      DepthHaze(camera: camera, topY: depthHazeTopY, bottomY: baselineY),
     );
 
+    final mid = await ParallaxLayer.load(
+      camera: camera,
+      assetPath: backgroundLayerMidAssetPath,
+      parallaxFactor: parallaxFactorMid,
+      baselineY: baselineY,
+      referenceX: referenceX,
+      topFadeHeight: parallaxTopFadeMid,
+      skyFillColor: parallaxSkyFillColor,
+      priority: fxPriorityLayerMid,
+      scale: parallaxScaleMid,
+      centreX: referenceX,
+      mirrorTiles: true,
+      heatWarp: heatWarp,
+    );
+    await world.add(mid);
     await world.add(
-      await ParallaxLayer.load(
-        camera: camera,
-        assetPath: backgroundLayerMidAssetPath,
-        parallaxFactor: parallaxFactorMid,
-        baselineY: baselineY,
-        referenceX: referenceX,
-        topFadeHeight: parallaxTopFadeMid,
-        skyFillColor: parallaxSkyFillColor,
-        priority: fxPriorityLayerMid,
-        scale: parallaxScaleMid,
-        centreX: referenceX,
-        mirrorTiles: true,
+      PaintedLanternGlows(
+        layer: mid,
+        lanterns: layerMidLanterns,
+        opacity: paintedLanternOpacityMid,
+        priority: fxPriorityMidLanternGlow,
       ),
     );
+    if (lavaSurface != null) {
+      await world.add(LavaUplight(camera: camera, surfaceY: lavaSurface));
+    }
+
+    // Embers and ash at three depths, each with its own seed so the layers
+    // never line up.
+    for (final (i, depth)
+        in [moteDepthFar, moteDepthMid, moteDepthNear].indexed) {
+      await world.add(
+        DriftingMotes(
+          camera: camera,
+          depth: depth,
+          topY: 0,
+          bottomY: lavaSurface ?? baselineY,
+          seed: 17 + i,
+        ),
+      );
+    }
 
     await world.add(
       await ParallaxLayer.load(
@@ -1100,6 +1148,44 @@ class VagoneiroArenaGame extends PhaseGame
         centreX: referenceX,
         mirrorTiles: true,
       ),
+    );
+  }
+
+  /// World y of the lava surface, or null when the config has no lava.
+  double? get _lavaSurfaceY {
+    final bottom = arenaConfig.lavaBottomY;
+    return bottom == null ? null : bottom - lavaSurfaceAboveBottom;
+  }
+
+  /// The cart giving under the player: a dip scaled by the impact, and a
+  /// swing whose size grows with how far off-centre the player landed and
+  /// with the length of the cart's hanger chains (the low carts hang the
+  /// longest and swing the most, and the slowest).
+  void _rockLandedWagon(Vector2 footPosition, double impactSpeed) {
+    final platform = player.supportingPlatform;
+    if (platform is! Vagao) {
+      return;
+    }
+    final rail = arenaConfig.overheadRail;
+    final hanger = rail == null
+        ? 200.0
+        : platform.position.y - vagaoSuspensionTopHeight - rail.bottomY;
+    final impact =
+        (impactSpeed / player.movement.jumpVelocity.abs()).clamp(0.35, 1.0);
+    final offCentre =
+        ((footPosition.x - platform.position.x) / (vagaoColliderWidth / 2))
+            .clamp(-1.0, 1.0);
+    platform.landingImpact(
+      bounce: wagonLandingBounceMax * impact,
+      // Even a dead-centre landing sets it rocking a little.
+      sway: wagonLandingSwayMax *
+          impact *
+          (hanger / 420).clamp(0.3, 1.0) *
+          (offCentre.abs() < 0.15
+              ? 0.3 * (offCentre.isNegative ? -1 : 1)
+              : offCentre),
+      swayPeriod:
+          wagonLandingSwayPeriodPerSqrtPx * math.sqrt(math.max(hanger, 1)),
     );
   }
 

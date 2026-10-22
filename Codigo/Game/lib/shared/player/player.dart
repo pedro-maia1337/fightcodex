@@ -227,6 +227,7 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   /// The platform currently supporting the player, if any.
   PlayerPlatform? _supportingPlatform;
+  PlayerPlatform? get supportingPlatform => _supportingPlatform;
 
   /// Squash-and-stretch state (visual only).
   double _squashPeak = 1;

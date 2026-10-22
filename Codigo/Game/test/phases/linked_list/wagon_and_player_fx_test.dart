@@ -211,7 +211,7 @@ void main() {
   test('calibration constants (Módulo 16 scale) hold', () async {
     final game = await bootGame();
 
-    // 110px player (unchanged), ≈84px wagon body, 240px boss, ≈145px jump
+    // 110px player (unchanged), ≈84px wagon body, 210px boss, ≈145px jump
     // apex — recomputed here from the live constants rather than restated,
     // so a change to any of them fails this test.
     expect(playerRenderedHeightPx, closeTo(110, 0.01));
@@ -221,7 +221,7 @@ void main() {
     );
     expect(
       game.boss.size.y * (bossOpaqueHeightNative / bossFrameSize),
-      closeTo(240, 0.5),
+      closeTo(210, 0.5),
     );
     // apex = v0^2 / (2g)
     expect(

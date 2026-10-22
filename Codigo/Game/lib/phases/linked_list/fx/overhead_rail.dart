@@ -94,9 +94,15 @@ class OverheadRail extends PositionComponent {
       final vagao = slot.vagao;
       final visible = vagao != null && vagao.isSolid;
       final trembling = vagao?.state == VagaoState.tremor;
+      // The cart swinging/dipping after the player lands on it: each
+      // hanger pivots on the beam so its foot stays on the cart.
+      final landing =
+          vagao != null && visible ? vagao.landingOffset : Vector2.zero();
       for (final (i, hanger) in (_hangers[slot.index] ?? const <_Hanger>[]).indexed) {
         hanger.visible = visible;
-        hanger.sway = trembling ? math.sin(_time * 36 + i * 2.1) * 0.06 : 0;
+        hanger.sway = (trembling ? math.sin(_time * 36 + i * 2.1) * 0.06 : 0) -
+            math.asin((landing.x / hanger.length).clamp(-1.0, 1.0));
+        hanger.stretch = (hanger.length + landing.y) / hanger.length;
       }
     }
   }
@@ -106,8 +112,8 @@ class OverheadRail extends PositionComponent {
 /// suspension chain.
 class _Hanger extends PositionComponent {
   _Hanger({required Sprite link, required Vector2 top, required Vector2 bottom})
-    : super(position: top) {
-    final length = bottom.y - top.y;
+    : length = bottom.y - top.y,
+      super(position: top) {
     final pitch = chainLinkWorldPitch;
     final count = math.max(1, (length / pitch).ceil());
     for (var i = 0; i < count; i++) {
@@ -123,9 +129,13 @@ class _Hanger extends PositionComponent {
     }
   }
 
+  /// Beam-to-cart distance at rest, world px.
+  final double length;
+
   final List<SpriteComponent> _links = [];
   bool visible = true;
   double sway = 0;
+  double stretch = 1;
 
   @override
   Future<void> onLoad() async {
@@ -136,6 +146,7 @@ class _Hanger extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     angle = sway;
+    scale.y = stretch;
     for (final piece in _links) {
       piece.opacity = visible ? 1 : 0;
     }

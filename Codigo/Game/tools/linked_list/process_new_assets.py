@@ -565,6 +565,75 @@ def calm_mid_highlights(rgba):
     return out
 
 
+def despeckle_edges(rgba):
+    """Tira os restos claros do xadrez nas bordas dos vãos do layer-mid.
+
+    O recorte de :func:`backdrop` pega o xadrez puro (``lo >= 200``), mas o
+    contorno da arte foi suavizado contra ele e ficou com pixels de
+    transição, claros e quase sem saturação (~170-220, levemente lilás), que
+    em jogo apareciam como pontos brancos soltos em volta dos arcos. Duas
+    etapas:
+
+    1. pixels claros encostados num vão saem, em até 4 passadas de 1px
+       (a franja tem 1-3px);
+    2. pontinhos claros isolados (até 12px) a menos de 4px de um vão, que
+       não encostam nele, recebem a cor média da arte escura em volta.
+
+    O limiar (``lo >= 150``) fica acima das estalactites lilás de verdade
+    (``lo`` ~130-145), que continuam.
+    """
+    out = rgba.copy()
+    rgb = out[..., :3].astype(int)
+    lo, hi = rgb.min(-1), rgb.max(-1)
+    light = (lo >= 150) & (hi - lo <= 45)
+    removed = 0
+    for _ in range(4):
+        hole = out[..., 3] == 0
+        edge = light & ~hole & ndimage.binary_dilation(hole)
+        if not edge.any():
+            break
+        out[edge] = 0
+        removed += int(edge.sum())
+
+    hole = out[..., 3] == 0
+    speck = light & ~hole & ndimage.binary_dilation(hole, iterations=4)
+    labels, count = ndimage.label(speck)
+    if count:
+        sizes = ndimage.sum(speck, labels, index=np.arange(1, count + 1))
+        speck &= np.isin(labels, np.where(sizes <= 12)[0] + 1)
+    dark = ~hole & ~light
+    for ch in range(3):
+        values = np.where(dark, rgb[..., ch], 0).astype(float)
+        mean = ndimage.uniform_filter(values, 5) / np.maximum(
+            ndimage.uniform_filter(dark.astype(float), 5), 1e-3)
+        out[..., ch] = np.where(speck, np.clip(mean + 0.5, 0, 255), out[..., ch])
+    print(f"  layer-mid: {removed}px de franja clara removidos, "
+          f"{int(speck.sum())}px de pontos recoloridos")
+    return out
+
+
+def lanterns():
+    """Imprime o centro das lanternas pintadas no far e no mid.
+
+    Centroide do miolo amarelo-quente (r >= 230, g >= 170, b <= 170) de
+    cada mancha; os valores vão para ``layerFarLanterns`` /
+    ``layerMidLanterns`` em ``linked_list_fx_config.dart``. Lista também as
+    manchas pequenas — rachaduras de lava passam no mesmo critério e foram
+    descartadas olhando o recorte.
+    """
+    for name in ("layer-far", "layer-mid"):
+        img = np.asarray(Image.open(ROOT / "background" / f"{name}.png").convert("RGBA")).astype(int)
+        r, g, b, a = (img[..., i] for i in range(4))
+        core = (a > 0) & (r >= 230) & (g >= 170) & (b <= 170)
+        labels, count = ndimage.label(ndimage.binary_dilation(core, iterations=3))
+        print(name)
+        for idx in range(1, count + 1):
+            ys, xs = np.where((labels == idx) & core)
+            if len(ys) >= 4:
+                print(f"  ({xs.mean():.0f}, {ys.mean():.0f}) {len(ys)}px "
+                      f"{xs.max() - xs.min() + 1}x{ys.max() - ys.min() + 1}")
+
+
 def silhouette(rgba):
     """Dessatura e escurece a camada (alfa intacto)."""
     rgb = rgba[..., :3].astype(float)
@@ -585,7 +654,8 @@ def backdrop():
       :func:`remove_checkerboard` reconhece. Aqui o critério é mais simples,
       porque a camada não tem branco próprio (lanternas e lava são quentes,
       saturadas): todo pixel claro e sem saturação é fundo, mais uma franja
-      de 2px do contorno suavizado contra o branco. Depois, névoa sobre as
+      de 2px do contorno suavizado contra o branco, e os restos claros que
+      sobram nas bordas (:func:`despeckle_edges`). Depois, névoa sobre as
       torres claras dos arcos (:func:`calm_mid_highlights`);
     * ``foreground-frame``: alfa real; limpa a névoa, corta as pontas
       (ver ``FOREGROUND_CROP_X``) e vira silhueta (:func:`silhouette`).
@@ -610,7 +680,7 @@ def backdrop():
     mid[..., 3] = np.where(background, 0, 255)
     mid = clean_alpha(mid, min_island=20)
     print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
-    save(calm_mid_highlights(mid), "background/layer-mid.png")
+    save(calm_mid_highlights(despeckle_edges(mid)), "background/layer-mid.png")
 
     fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
     x0, x1 = FOREGROUND_CROP_X

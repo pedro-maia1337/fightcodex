@@ -133,7 +133,7 @@ const double lanternGlowFlickerSpeed = 1.7;
 /// 176px height, which swallowed the whole head. 30px lands on the eye
 /// socket and leaves the face readable, which matters because the face is
 /// what the rim light is framing.
-const double bossEyeGlowDiameter = 41; // Módulo 16: boss 240/176 maior
+const double bossEyeGlowDiameter = 36; // boss 210px: 41 x 210/240
 const double bossEyeGlowOpacity = 0.6;
 const double bossEyeGlowPulseOpacityAmplitude = 0.22;
 const double bossEyeGlowPulseScaleAmplitude = 0.11;
@@ -430,7 +430,7 @@ const double bossDockHeatFadeSeconds = 0.25;
 /// Width of the boss's contact shadow. Sized the way the other two were —
 /// just over the rendered art's own width — from the measured 133 native px
 /// of the widest idle frame: 133 * `bossDisplayScale` ≈ 99px of character.
-const double bossContactShadowWidth = 150;
+const double bossContactShadowWidth = 131; // boss 210px: 150 x 210/240
 const double bossContactShadowOpacity = 0.5;
 
 // --- Slot telegraph (both primitives) ---------------------------------------
@@ -483,3 +483,210 @@ const double empurraoLandSquashFactor = playerShoveLandSquashFactor;
 /// is the "2-3 frames" the brief asks for expressed as the duration the
 /// squash system actually consumes.
 const double empurraoLandSquashDuration = playerShoveLandSquashDuration;
+
+// ---------------------------------------------------------------------------
+// Atmosfera da caverna (`fx/cave_atmosphere.dart`). Visual only, like every
+// block above.
+// ---------------------------------------------------------------------------
+
+/// One lantern painted into a backdrop layer: its flame's centre in the
+/// layer image (native px) and the glow's on-screen diameter.
+class PaintedLantern {
+  const PaintedLantern(this.x, this.y, this.diameter);
+  final double x;
+  final double y;
+  final double diameter;
+}
+
+/// One depth of drifting particles: how far away it is (its parallax
+/// factor and size), and how much of it there is.
+class MoteDepth {
+  const MoteDepth({
+    required this.parallaxFactor,
+    required this.priority,
+    required this.emberCount,
+    required this.ashCount,
+    required this.minRadius,
+    required this.maxRadius,
+    required this.opacity,
+    required this.speed,
+    this.blur = 0,
+  });
+
+  /// Share of the camera's movement the particles follow — see
+  /// `ParallaxLayer`. 1 = the gameplay plane, above 1 = in front of it.
+  final double parallaxFactor;
+  final int priority;
+  final int emberCount;
+  final int ashCount;
+  final double minRadius;
+  final double maxRadius;
+  final double opacity;
+
+  /// Rise speed of the embers, world px/s; ash falls at a third of it.
+  final double speed;
+
+  /// Gaussian blur sigma, as a fraction of the radius: near particles are
+  /// out of focus.
+  final double blur;
+}
+
+// --- Render order -----------------------------------------------------------
+
+/// Painted-lantern glows of `layer-far`: right after the layer, so the
+/// haze and `layer-mid` in front of it cover them like the lanterns.
+const int fxPriorityFarLanternGlow = -89;
+
+/// The haze sits between `layer-far` (-90) and `layer-mid` (-80).
+const int fxPriorityDepthHaze = -85;
+
+/// Far embers/ash: just in front of `layer-mid`.
+const int fxPriorityMotesFar = -78;
+
+/// Painted-lantern glows of `layer-mid`.
+const int fxPriorityMidLanternGlow = -75;
+
+/// The lava's light on the backdrop: over every backdrop layer and glow,
+/// under everything on the track.
+const int fxPriorityLavaUplight = -60;
+
+/// Embers/ash on the gameplay plane: behind the lava (-5), so they come
+/// out of it, and behind the dock, rail and wagons.
+const int fxPriorityMotesMid = -6;
+
+// --- Haze ---------------------------------------------------------------------
+
+/// Sampled from layer-mid's shadowed stone, a little lifted.
+const Color depthHazeColor = Color(0xFF3B2558);
+
+/// Opacity at the bottom of the band; it fades to zero at its top.
+const double depthHazeOpacity = 0.55;
+
+/// World y where the haze starts — around the top of the arches, so the
+/// upper cave stays crisp and the depth reads lower down.
+const double depthHazeTopY = 360;
+
+/// Drifting wisps over the gradient.
+const int depthHazeWispCount = 6;
+const double depthHazeWispWidth = 520;
+const double depthHazeWispOpacity = 0.22;
+const double depthHazeWispSpeed = 7;
+
+/// Between far (0.25) and mid (0.55).
+const double depthHazeParallax = 0.4;
+
+// --- Lava light ---------------------------------------------------------------
+
+/// The lava's light, in both its uses.
+const Color lavaLightColor = Color(0xFFFF6A28);
+
+/// On the backdrop: how high it reaches above the lava surface, its
+/// opacity at the surface, and how much it breathes.
+const double lavaUplightHeight = 380;
+const double lavaUplightOpacity = 0.2;
+const double lavaUplightFlicker = 0.12;
+
+/// The lava surface, measured from `lava.bottomY`: the top of the opaque
+/// body in `lava-floor.png` (116 native px per frame at 0.8, the upper
+/// ~40% of which is glow).
+const double lavaSurfaceAboveBottom = 60;
+
+/// On the wagons: ground y with no lava light (slot 4, the highest, is at
+/// 575) and with full light (slots 2 and 6, the lowest, are at 815/820).
+const double wagonLavaLightZeroY = 560;
+const double wagonLavaLightFullY = 830;
+
+/// >1 keeps the mid-height carts dim, so the two low ones stand out.
+const double wagonLavaLightExponent = 1.4;
+const double wagonLavaLightMaxOpacity = 0.5;
+
+/// Share of the art's height, from its bottom, the gradient covers.
+const double wagonLavaLightCoverage = 0.5;
+const double wagonLavaLightFlicker = 0.12;
+
+// --- Heat shimmer -------------------------------------------------------------
+
+/// Applied to `layer-far` and `layer-mid` (`HeatWarp`): strongest at the
+/// lava surface, gone [heatWarpHeight] px above it.
+const double heatWarpHeight = 190;
+const double heatWarpAmplitude = 1.6;
+
+// --- Painted lanterns -----------------------------------------------------------
+
+/// Flame centres of the lanterns painted into the backdrop layers (native
+/// px of each PNG), measured as the centroid of the hot yellow core
+/// (`python -I tools/linked_list/process_new_assets.py --only lanterns`).
+/// Diameters are the glow's world size: lantern cages ~28px native, wall
+/// niches ~10px.
+const List<PaintedLantern> layerFarLanterns = [
+  PaintedLantern(1396, 121, 70),
+  PaintedLantern(164, 188, 100),
+  PaintedLantern(1987, 241, 100),
+];
+const List<PaintedLantern> layerMidLanterns = [
+  PaintedLantern(241, 204, 120),
+  PaintedLantern(1093, 198, 120),
+  PaintedLantern(605, 343, 110),
+  PaintedLantern(1578, 301, 120),
+  PaintedLantern(2018, 276, 120),
+  PaintedLantern(93, 271, 60),
+  PaintedLantern(1563, 535, 50),
+];
+
+/// Far lanterns sit behind the haze, so they glow dimmer.
+const double paintedLanternOpacityFar = 0.32;
+const double paintedLanternOpacityMid = 0.42;
+
+/// Relative flicker of the glow's opacity.
+const double paintedLanternFlicker = 0.22;
+
+// --- Embers and ash -------------------------------------------------------------
+
+const Color moteEmberColor = Color(0xFFFF5A1E);
+const Color moteEmberCoreColor = Color(0xFFFFC27A);
+const Color moteAshColor = Color(0xFF9A8FA8);
+
+/// Three depths: tiny and dim behind the arches, small on the track, big,
+/// soft and few in front of the camera.
+const MoteDepth moteDepthFar = MoteDepth(
+  parallaxFactor: 0.5,
+  priority: fxPriorityMotesFar,
+  emberCount: 40,
+  ashCount: 24,
+  minRadius: 0.8,
+  maxRadius: 1.5,
+  opacity: 0.55,
+  speed: 22,
+);
+const MoteDepth moteDepthMid = MoteDepth(
+  parallaxFactor: 1,
+  priority: fxPriorityMotesMid,
+  emberCount: 26,
+  ashCount: 12,
+  minRadius: 1.4,
+  maxRadius: 2.4,
+  opacity: 0.8,
+  speed: 38,
+);
+const MoteDepth moteDepthNear = MoteDepth(
+  parallaxFactor: 1.25,
+  priority: fxPriorityForeground,
+  emberCount: 8,
+  ashCount: 5,
+  minRadius: 3,
+  maxRadius: 5,
+  opacity: 0.5,
+  speed: 60,
+  blur: 0.6,
+);
+
+// --- Wagon landing --------------------------------------------------------------
+
+/// [Vagao.landingImpact] tuning: the dip at full impact, and the sideways
+/// swing for a landing at the cart's very edge on the longest hanger.
+const double wagonLandingBounceMax = 3.5;
+const double wagonLandingSwayMax = 6;
+
+/// Pendulum period per sqrt(world px) of hanger: ~1.3s on the 420px chains
+/// of the low carts, ~0.85s on the 180px of the highest.
+const double wagonLandingSwayPeriodPerSqrtPx = 0.064;

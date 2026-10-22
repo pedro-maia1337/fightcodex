@@ -758,6 +758,21 @@ Efeitos e sons gerados por script (`tools/linked_list/gen_fx_sheets.py`, `gen_sf
 - Trilha musical e risada do boss (prompts entregues; não sintetizáveis com qualidade).
 - Um ataque direto do boss usando o arremesso de corrente como golpe próprio (hoje ele só ilustra a remoção).
 
+### 16.7 Ajustes visuais e atmosfera da caverna
+Tudo decorativo: nenhum item mexe em collider, slot, física ou na máquina de estados. Valores em `fx/linked_list_fx_config.dart` (bloco "Atmosfera da caverna"); componentes em `fx/cave_atmosphere.dart`.
+
+- **Proporção.** Correntes e âncoras 20% menores (`chainLinkRenderScale` 0.072, `chainAnchorRenderScale` 0.128), na escala dos vagões de 84px. Boss de 240px para **210px** (`bossRenderedHeight`; hitbox, brilho do olho e sombra de contato escalados junto).
+- **Fundo (`backdrop()` do script).** Restos claros do xadrez nas bordas dos vãos do layer-mid removidos (`despeckle_edges`); névoa escura sobre as torres lilás claras dos arcos (`calm_mid_highlights`); foreground escurecido e dessaturado, como silhueta (`silhouette`).
+- **Névoa entre os planos.** `DepthHaze`, entre far (-90) e mid (-80): gradiente violeta mais denso embaixo, com faixas suaves que derivam num parallax intermediário.
+- **Luz da lava.** `LavaUplight` (gradiente aditivo subindo da lava sobre o fundo) e `WagonLavaLight` (gradiente aditivo recortado pelos pixels do próprio vagão, via `Vagao.addArtOverlay`). A intensidade cresce com a proximidade da lava: os slots 2 e 6, os mais baixos, ficam claramente mais iluminados, e o slot 4 fica escuro.
+- **Lanternas pintadas.** `PaintedLanternGlows` prende um brilho com cintilação a cada lanterna medida no far (3) e no mid (7), via `ParallaxLayer.worldPointOf`, e acompanha o scroll da camada e os tiles espelhados. As coordenadas saem de `python -I tools/linked_list/process_new_assets.py --only lanterns`. `decorativeAnchors` continua vazio e sem uso.
+- **Brasas e cinzas.** `DriftingMotes` em três profundidades (atrás dos arcos, no plano do jogo e na frente da câmera), cada uma no seu fator de parallax. A posição é função do tempo e de uma semente fixa, então snapshots do mesmo quadro saem iguais.
+- **Distorção de calor.** `HeatWarp` no `ParallaxLayer`: a faixa acima da lava do far e do mid é desenhada em tiras horizontais deslocadas por uma onda. Foi feito assim, e não com fragment shader, porque o canvas do Flutter não lê o que já está atrás de um desenho (backdrop shader só existe no Impeller). As tiras funcionam em qualquer backend.
+- **Pouso no vagão.** `Vagao.landingImpact`: a arte afunda e volta, e balança como pêndulo. O período e a amplitude crescem com o comprimento da corrente de suspensão, e o lado do balanço segue o ponto do pouso em relação ao centro. As correntes do `OverheadRail` giram no ponto da viga e esticam para continuar presas ao vagão.
+- **Snapshot.** `SNAPSHOT_NO_ATTACKS=true` (ver 13.7).
+
+Validação: `test/phases/linked_list/cave_atmosphere_test.dart`.
+
 ---
 
 ## Apêndice — Mapa de caminhos após a reorganização compartilhado × fase

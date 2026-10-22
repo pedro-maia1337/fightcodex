@@ -114,6 +114,11 @@ const double vagaoSpawnDuration = 0.25;
 /// Length of a [Vagao.jolt] (Módulo 16).
 const double vagaoJoltDuration = 0.42;
 
+/// [Vagao.landingImpact]: how long the dip takes to settle, and how many
+/// pendulum periods the sideways swing lasts before it dies out.
+const double vagaoLandingBounceDuration = 0.38;
+const double vagaoLandingSwayCycles = 2.2;
+
 /// Native canvas width of every regenerated wagon frame (307px for all 15;
 /// three of them are 308px, which the per-frame [VagaoFrame] registration
 /// already absorbs). The sprite is scaled by
@@ -455,8 +460,69 @@ class Vagao extends PositionComponent
   /// *this frame's* resting offset instead of to zero.
   void _syncVisualPosition() {
     _visual.position.setValues(
-      _frameOffset.x + _jitter.x + _joltOffset,
-      _frameOffset.y + _jitter.y,
+      _frameOffset.x + _jitter.x + _joltOffset + _landing.x,
+      _frameOffset.y + _jitter.y + _landing.y,
+    );
+  }
+
+  /// Draws [overlay] as a child of the wagon's art, so it follows every
+  /// sprite swap, the spawn scale, the jitter, the jolt and the landing
+  /// bounce — e.g. a light masked to the cart's own pixels. Call once the
+  /// wagon [isLoaded].
+  void addArtOverlay(Component overlay) => _visual.add(overlay);
+
+  // --- Landing (bounce + sway) ------------------------------------------------
+
+  /// Seconds since the player last landed on this wagon, or null.
+  double? _landingTime;
+  double _landingBounce = 0;
+  double _landingSway = 0;
+  double _landingSwayPeriod = 1;
+  final Vector2 _landing = Vector2.zero();
+
+  /// The art's current landing displacement (x: sway, y: bounce, world px),
+  /// for the hanger chains to follow.
+  Vector2 get landingOffset => _landing.clone();
+
+  /// The cart giving under the player's weight: the **art** dips [bounce]
+  /// px and springs back over [vagaoLandingBounceDuration], and swings
+  /// [sway] px sideways (sign = direction) as a damped pendulum of period
+  /// [swayPeriod] — long suspension chains swing slower and wider. Like the
+  /// jolt, only the drawn sprite moves; the collider and the shadow stay.
+  void landingImpact({
+    required double bounce,
+    required double sway,
+    required double swayPeriod,
+  }) {
+    _landingTime = 0;
+    _landingBounce = bounce;
+    _landingSway = sway;
+    _landingSwayPeriod = swayPeriod;
+  }
+
+  void _updateLanding(double dt) {
+    final t = _landingTime;
+    if (t == null) {
+      return;
+    }
+    final next = t + dt;
+    final swayDuration = _landingSwayPeriod * vagaoLandingSwayCycles;
+    if (next >= math.max(vagaoLandingBounceDuration, swayDuration)) {
+      _landingTime = null;
+      _landing.setZero();
+      return;
+    }
+    _landingTime = next;
+    final kb = (next / vagaoLandingBounceDuration).clamp(0.0, 1.0);
+    final ks = next / swayDuration;
+    _landing.setValues(
+      _landingSway *
+          math.sin(next / _landingSwayPeriod * 2 * math.pi) *
+          math.pow(1 - ks, 2).toDouble(),
+      // Same damped spring as the jolt; y grows downwards, so it dips first.
+      _landingBounce *
+          math.sin(kb * math.pi * 2.5) *
+          math.pow(1 - kb, 2).toDouble(),
     );
   }
 
@@ -481,8 +547,17 @@ class Vagao extends PositionComponent
   @override
   void update(double dt) {
     super.update(dt);
+    if (!isLoaded || (_joltTime == null && _landingTime == null)) {
+      return;
+    }
+    _updateLanding(dt);
+    _updateJolt(dt);
+    _syncVisualPosition();
+  }
+
+  void _updateJolt(double dt) {
     final t = _joltTime;
-    if (t == null || !isLoaded) {
+    if (t == null) {
       return;
     }
     final next = t + dt;
@@ -500,7 +575,6 @@ class Vagao extends PositionComponent
           math.sin(k * math.pi * 2.5) *
           math.pow(1 - k, 2).toDouble();
     }
-    _syncVisualPosition();
   }
 
   /// Módulo 12 (polish visual): offsets the wagon's **sprite only** by

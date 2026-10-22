@@ -185,7 +185,11 @@ const double bossFrameBottomPadNative = 32.5;
 /// 176px — with the wagons grown to the player's height, a 1.6x boss no
 /// longer read as the biggest thing in the arena. 240 / 235.5 ≈ 1.02, i.e.
 /// the sheet is drawn at essentially its native resolution.
-const double bossRenderedHeight = 240;
+///
+/// Wagons later shrank to 84px and 240 made him read oversized next to
+/// them: **210px** (1.9x the player, 2.5x a wagon) keeps the presence
+/// without dwarfing the track.
+const double bossRenderedHeight = 210;
 const double bossDisplayScale = bossRenderedHeight / bossOpaqueHeightNative;
 
 /// Fixed logical hitbox representing the boss's solid body (design doc
@@ -198,9 +202,10 @@ const double bossDisplayScale = bossRenderedHeight / bossOpaqueHeightNative;
 /// player back. Player attacks are resolved against *nodes* (see
 /// `boss/attack_director.dart`), not against this box.
 ///
-/// **Módulo 16:** scaled with the boss (x 240/176): was 78x156.
-const double bossHitboxWidth = 106;
-const double bossHitboxHeight = 213;
+/// **Módulo 16:** scaled with the boss (x 240/176): was 78x156. Then with
+/// the 210px boss (x 210/240): was 106x213.
+const double bossHitboxWidth = 93;
+const double bossHitboxHeight = 186;
 
 /// The boss "O Vagoneiro".
 ///
