@@ -49,4 +49,13 @@ public class PlayerController {
         return playerService.update(player, id);
     }
 
+    @Operation(summary = "Exclui o próprio player (apenas o id do token)")
+    @SecurityRequirement(name = "bearerAuth")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("#id == principal.id")
+    public void delete(@PathVariable UUID id) {
+        playerService.delete(id);
+    }
+
 }

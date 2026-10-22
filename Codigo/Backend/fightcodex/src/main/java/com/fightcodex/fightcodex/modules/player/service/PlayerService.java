@@ -20,6 +20,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PlayerService {
 
+    private static final String NAO_ENCONTRADO = "Player não encontrado";
     private static final String EMAIL_EM_USO = "Já existe um registro cadastrado com este e-mail.";
 
     private final IPlayerRepository playerRepository;
@@ -27,7 +28,7 @@ public class PlayerService {
 
     public PlayerResponseDTO find(UUID id) throws NaoEncontradoException {
         return toResponseDTO(playerRepository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Player não encontrado")));
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO)));
     }
 
     @Transactional
@@ -51,7 +52,7 @@ public class PlayerService {
     @Transactional
     public PlayerResponseDTO update(PlayerUpdateDTO player, UUID id) throws NaoEncontradoException, ConflitoException {
         PlayerEntity existente = playerRepository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Player não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
 
         String email = normalizarEmail(player.getEmail());
 
@@ -67,6 +68,14 @@ public class PlayerService {
         }
 
         return toResponseDTO(playerRepository.save(existente));
+    }
+
+    @Transactional
+    public void delete(UUID id) throws NaoEncontradoException {
+        PlayerEntity existente = playerRepository.findById(id)
+                .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+
+        playerRepository.delete(existente);
     }
 
     public static String normalizarEmail(String email) {
