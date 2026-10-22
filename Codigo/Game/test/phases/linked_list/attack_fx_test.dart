@@ -88,6 +88,21 @@ void main() {
     expect(game.world.children.whereType<ChainLash>(), isEmpty);
   });
 
+  test('the aim does not pull the camera off the player', () async {
+    final game = await bootGame();
+    // Long enough for the camera to come back from the boss and settle.
+    await settle(game, frames: 400);
+    final rest = game.camera.viewfinder.position.clone();
+    final zoom = game.camera.viewfinder.zoom;
+    game.attackDirector.removerNo();
+    // The telegraph: reticle closing, boss aiming — no camera move.
+    for (var i = 0; i < 50; i++) {
+      await settle(game);
+      expect(game.camera.viewfinder.position.x, closeTo(rest.x, 1));
+      expect(game.camera.viewfinder.zoom, closeTo(zoom, 1e-6));
+    }
+  });
+
   test('a falling cart plunges into the lava', () async {
     final game = await bootGame();
     await settle(game, frames: 60);

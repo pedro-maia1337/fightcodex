@@ -46,11 +46,8 @@ const double bossHitStop = 0.05;
 const double bossHitZoomKick = 0.05;
 const double bossHitPunch = 8;
 
-/// RemoverNo: how far the camera leans towards the targeted wagon while
-/// the boss aims, the kick when his chain bites, and the freeze, kick and
+/// RemoverNo: the kick when his chain bites, and the freeze, kick and
 /// tilt when the link snaps.
-const double aimLeanWeight = 0.32;
-const double aimLeanZoom = 1.06;
 const double chainHookPunch = 6;
 const double chainHookHitStop = 0.03;
 const double wagonBreakHitStop = 0.06;
@@ -173,19 +170,6 @@ class ArenaCinematics extends Component with GameTimeWaits {
   }
 
   // --- RemoverNo ----------------------------------------------------------------
-
-  /// While the boss aims: the camera leans towards the targeted wagon, so
-  /// the threat is on screen. Yields to any beat that owns the letterbox.
-  void aimAt(Vector2 target) {
-    if (overlay.isActive) return;
-    camera.frame(focus: target, weight: aimLeanWeight, zoom: aimLeanZoom);
-  }
-
-  /// The aim is over; give the camera back unless a beat took it.
-  void releaseAim() {
-    if (overlay.isActive) return;
-    camera.releaseFrame();
-  }
 
   /// The boss's chain bites into the wagon: a short freeze and a kick in
   /// the direction it was thrown.

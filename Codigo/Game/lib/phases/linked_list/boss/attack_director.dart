@@ -404,8 +404,8 @@ class AttackDirector extends Component with GameTimeWaits {
         color: removerNoTelegraphColor,
       ),
     );
-    // The lock-on: brackets closing on the cart, and the camera leaning
-    // towards it so the threat is in frame.
+    // The lock-on: brackets closing on the cart. The camera stays on the
+    // player — the opening is the only shot that takes it away.
     await overlayParent.add(
       TargetReticle(
         target: Vector2(targetSlot.x, targetSlot.y - removerNoReticleHeight),
@@ -413,7 +413,6 @@ class AttackDirector extends Component with GameTimeWaits {
         color: removerNoTelegraphColor,
       ),
     );
-    cinematics.aimAt(aimPoint);
 
     // The last stretch of the telegraph is the wind-up (`chainAttack`,
     // the reach at the end of soco.png's observing row).
@@ -429,7 +428,6 @@ class AttackDirector extends Component with GameTimeWaits {
     final vagao = targetSlot.vagao;
     if (!removableSlots().contains(target) || vagao == null) {
       _log('removerNo($target) cancelado: deixou de ser elegível');
-      cinematics.releaseAim();
       boss.playState(BossState.idle);
       return;
     }
@@ -464,7 +462,6 @@ class AttackDirector extends Component with GameTimeWaits {
     // The wagon owns the rest of the timing (tremor + fall); the director
     // only needs to stay out of the way while it plays.
     await _wait(vagaoTremorDuration);
-    cinematics.releaseAim();
     boss.playState(BossState.idle);
   }
 
