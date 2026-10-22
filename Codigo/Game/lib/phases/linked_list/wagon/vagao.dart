@@ -461,8 +461,24 @@ class Vagao extends PositionComponent
   void _syncVisualPosition() {
     _visual.position.setValues(
       _frameOffset.x + _jitter.x + _joltOffset + _landing.x,
-      _frameOffset.y + _jitter.y + _landing.y,
+      _frameOffset.y + _jitter.y + _landing.y + _plungeDrop,
     );
+  }
+
+  double _plungeDrop = 0;
+
+  /// The fall into the lava (`WagonPlunge`): the **art** drops [drop] px,
+  /// tips by [angle] and fades to [opacity]. Only meaningful while
+  /// [VagaoState.falling] — the collider is already gone by then.
+  void setPlunge(double drop, {double angle = 0, double opacity = 1}) {
+    if (!isLoaded) {
+      return;
+    }
+    _plungeDrop = drop;
+    _visual
+      ..angle = angle
+      ..opacity = opacity;
+    _syncVisualPosition();
   }
 
   /// Draws [overlay] as a child of the wagon's art, so it follows every

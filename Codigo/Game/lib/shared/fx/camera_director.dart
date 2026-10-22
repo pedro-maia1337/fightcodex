@@ -60,6 +60,17 @@ class CameraDirector extends Component {
   double _kickAmount = 0;
   bool _zoomEngaged = false;
 
+  // Punch: a directional kick that springs back (see [punch]).
+  final Vector2 _punchDirection = Vector2.zero();
+  double _punchAmount = 0;
+  double _punchElapsed = 0;
+  double _punchDuration = 0;
+
+  // Roll: a damped tilt of the view (see [roll]).
+  double _rollAmount = 0;
+  double _rollElapsed = 0;
+  double _rollDuration = 0;
+
   CameraDirector({
     required this.camera,
     required this.target,
@@ -86,11 +97,53 @@ class CameraDirector extends Component {
     _shakeRemaining = duration;
   }
 
-  void frame({required Vector2 focus, double weight = 1, double zoom = 1}) {
+  /// Leans the camera towards [focus] by [weight] (0..1) and zooms by
+  /// [zoom], both eased. [snap] skips the easing and cuts straight there —
+  /// for a shot that must open already framed (the fight's opening).
+  void frame({
+    required Vector2 focus,
+    double weight = 1,
+    double zoom = 1,
+    bool snap = false,
+  }) {
     _focusPoint = focus.clone();
     _focusWeightTarget = weight.clamp(0.0, 1.0);
     _zoomFactorTarget = zoom;
+    if (snap) {
+      _focusWeight = _focusWeightTarget;
+      _zoomFactor = _zoomFactorTarget;
+      _snapNext = true;
+    }
   }
+
+  bool _snapNext = false;
+
+  /// A directional kick: the view is shoved [amount] world px along
+  /// [direction] and springs back over [duration], overshooting once.
+  /// Unlike [shake] it has a direction, so a hit or a shove reads as
+  /// pushing the frame *somewhere*.
+  void punch(Vector2 direction, {double amount = 10, double duration = 0.3}) {
+    if (direction.length2 == 0) {
+      return;
+    }
+    _punchDirection.setFrom(direction.normalized());
+    _punchAmount = amount;
+    _punchElapsed = 0;
+    _punchDuration = duration;
+  }
+
+  /// Tilts the view by [angle] radians and lets it swing back to level
+  /// over [duration] — for the heaviest impacts only.
+  void roll(double angle, {double duration = 0.4}) {
+    _rollAmount = angle;
+    _rollElapsed = 0;
+    _rollDuration = duration;
+  }
+
+  /// Damped spring from 1 to 0 over `k` in 0..1: out fast, one overshoot,
+  /// settles exactly on 0.
+  static double _spring(double k) =>
+      math.cos(k * math.pi * 1.5) * math.pow(1 - k, 2).toDouble();
 
   void releaseFrame() {
     _focusWeightTarget = 0;
@@ -119,9 +172,10 @@ class CameraDirector extends Component {
 
     final desired = _clampedTarget();
 
-    if (!_initialised) {
+    if (!_initialised || _snapNext) {
       _eased = desired.clone();
       _initialised = true;
+      _snapNext = false;
     } else {
       // Frame-rate independent exponential easing.
       final t = 1 - math.exp(-cameraFollowStiffness * dt);
@@ -150,6 +204,29 @@ class CameraDirector extends Component {
       offsetY = (_random.nextDouble() * 2 - 1) * magnitude;
       if (_shakeRemaining == 0) {
         _shakeAmplitude = 0;
+      }
+    }
+
+    if (_punchDuration > 0) {
+      _punchElapsed += dt;
+      final k = _punchElapsed / _punchDuration;
+      if (k >= 1) {
+        _punchDuration = 0;
+      } else {
+        final push = _punchAmount * _spring(k);
+        offsetX += _punchDirection.x * push;
+        offsetY += _punchDirection.y * push;
+      }
+    }
+
+    if (_rollDuration > 0) {
+      _rollElapsed += dt;
+      final k = _rollElapsed / _rollDuration;
+      if (k >= 1) {
+        _rollDuration = 0;
+        camera.viewfinder.angle = 0;
+      } else {
+        camera.viewfinder.angle = _rollAmount * _spring(k);
       }
     }
 

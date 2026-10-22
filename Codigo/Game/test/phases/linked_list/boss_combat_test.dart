@@ -739,6 +739,8 @@ void main() {
     test('two presses spend both jumps and a landing gives them back',
         () async {
       final game = await bootGame();
+      // The opening locks the controls; this is about the jump.
+      game.cinematics.skipIntro();
       await settle(game, frames: 60);
 
       final slot = game.track.slotAt(0);
@@ -1088,31 +1090,43 @@ void main() {
       expect(game.cinematicOverlay.isActive, isFalse, reason: 'card released');
     });
 
-    test('the opening travels the list from the tail to the boss', () async {
+    test('the opening holds on the boss with the player locked', () async {
       final game = await bootGame();
       await settle(game, frames: 2);
       expect(game.cinematics.introPlaying, isTrue);
-      // 1) The rule of the structure, over the player at the tail.
+      // 1) The rule of the structure — already on the boss, no pan from
+      //    the tail.
       expect(game.cinematicOverlay.mode, CinematicTextMode.banner);
       expect(game.cinematicOverlay.title, 'LISTA ENCADEADA');
-      final startX = game.camera.viewfinder.position.x;
+      final bossX = game.boss.position.x;
+      final view = game.camera.visibleWorldRect;
+      expect(view.left, lessThan(bossX));
+      expect(view.right, greaterThan(bossX));
 
-      // 2) The camera travels towards the head.
-      await settle(game, frames: 150);
-      expect(game.camera.viewfinder.position.x, greaterThan(startX + 500));
+      // Holding a direction does nothing while it plays.
+      await settle(game, frames: 60);
+      final startX = game.player.position.x;
+      game.debugSetPressedKeysForTest({LogicalKeyboardKey.arrowRight});
+      await settle(game, frames: 40);
+      expect(game.player.position.x, closeTo(startX, 1e-6));
+      expect(game.camera.visibleWorldRect.left, lessThan(bossX));
+      expect(game.camera.visibleWorldRect.right, greaterThan(bossX));
 
-      // 3) The boss is named.
+      // 2) The boss is named.
       await settle(game, frames: 40);
       expect(game.cinematicOverlay.mode, CinematicTextMode.card);
       expect(game.cinematicOverlay.title, 'O VAGONEIRO');
       expect(game.cinematicOverlay.caption, contains('lista encadeada'));
 
+      // 3) Over: control comes back.
       await settle(game, frames: 160);
       expect(game.cinematics.introPlaying, isFalse);
       expect(game.cinematicOverlay.isActive, isFalse);
+      await settle(game, frames: 10);
+      expect(game.player.position.x, greaterThan(startX));
     });
 
-    test('any gameplay key skips the opening', () async {
+    test('movement keys do not skip the opening; interact does', () async {
       final game = await bootGame();
       await settle(game, frames: 10);
       game.onKeyEvent(
@@ -1122,6 +1136,15 @@ void main() {
           timeStamp: Duration.zero,
         ),
         {LogicalKeyboardKey.space},
+      );
+      expect(game.cinematics.introPlaying, isTrue);
+      game.onKeyEvent(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.keyE,
+          logicalKey: LogicalKeyboardKey.keyE,
+          timeStamp: Duration.zero,
+        ),
+        {LogicalKeyboardKey.keyE},
       );
       expect(game.cinematics.introPlaying, isFalse);
       await settle(game, frames: 30);

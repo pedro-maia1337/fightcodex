@@ -40,6 +40,8 @@ import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.
 ///  * `SNAPSHOT_NO_ATTACKS=true` stops the boss from starting combos on his
 ///    own during the settle loop, so frames from different versions are
 ///    comparable. The switches above that fire an attack still fire it.
+///  * `SNAPSHOT_REMOVER=true` skips the opening and starts one RemoverNo;
+///    `SNAPSHOT_SETTLE_FRAMES` then picks the moment of the attack.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -55,6 +57,7 @@ void main() {
   const inserir = bool.fromEnvironment('SNAPSHOT_INSERIR');
   const exposed = bool.fromEnvironment('SNAPSHOT_EXPOSED');
   const noAttacks = bool.fromEnvironment('SNAPSHOT_NO_ATTACKS');
+  const remover = bool.fromEnvironment('SNAPSHOT_REMOVER');
 
   test('render one arena frame to a png', () async {
     if (outPath.isEmpty) {
@@ -102,6 +105,7 @@ void main() {
     // insertion is what replaces it as the interesting frame to review —
     // it is the attack with a visible consequence for the whole rail.
     if (inserir) {
+      game.cinematics.skipIntro();
       // The director waits in game time now: pump while it runs.
       var done = false;
       final push = game.attackDirector.inserirNo().whenComplete(() {
@@ -115,6 +119,17 @@ void main() {
     }
     if (exposed) {
       game.boss.enterExposed(10);
+    }
+    if (remover) {
+      // Started, not awaited: SNAPSHOT_SETTLE_FRAMES then picks the moment
+      // (reticle closing, chain out, cart dropping...).
+      game.cinematics.skipIntro();
+      // Wagons only become eligible once their spawn tween has landed.
+      for (var i = 0; i < 60; i++) {
+        game.update(1 / 60);
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+      }
+      game.attackDirector.removerNo();
     }
 
     if (fantasmaSlot >= 0) {

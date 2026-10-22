@@ -32,6 +32,9 @@ void main() {
     game.mount();
     await game.ready();
     game.update(0);
+    // The opening holds the camera on the boss; these tests are about the
+    // follow camera, so they start after it.
+    game.cinematics.skipIntro();
     return game;
   }
 

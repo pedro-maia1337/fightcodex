@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:ui' show BlendMode, Color, ColorFilter;
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
@@ -205,6 +206,11 @@ const double bossDisplayScale = bossRenderedHeight / bossOpaqueHeightNative;
 /// **Módulo 16:** scaled with the boss (x 240/176): was 78x156. Then with
 /// the 210px boss (x 210/240): was 106x213.
 const double bossHitboxWidth = 93;
+
+/// [VagoneiroBoss.hitReact]: how long the squash takes to settle, and how
+/// deep it goes (share of the height).
+const double bossHitReactDuration = 0.24;
+const double bossHitReactSquash = 0.07;
 const double bossHitboxHeight = 186;
 
 /// The boss "O Vagoneiro".
@@ -524,6 +530,40 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     }
   }
 
+  // --- Hit reaction -------------------------------------------------------------
+
+  double _reactRemaining = 0;
+  bool _reactFlashing = false;
+
+  /// The sword landing: the art flashes white for a couple of frames and
+  /// squashes, springing back over [bossHitReactDuration]. Render only — the
+  /// anchor is the feet, so he squashes onto the deck, and the flip sign of
+  /// `scale.x` is kept.
+  void hitReact() {
+    _reactRemaining = bossHitReactDuration;
+    _reactFlashing = true;
+    paint.colorFilter = const ColorFilter.mode(
+      Color(0xE6FFFFFF),
+      BlendMode.srcATop,
+    );
+  }
+
+  void _updateHitReact(double dt) {
+    if (_reactRemaining <= 0) {
+      return;
+    }
+    _reactRemaining = math.max(0, _reactRemaining - dt);
+    final k = 1 - _reactRemaining / bossHitReactDuration;
+    if (_reactFlashing && k >= 0.25) {
+      _reactFlashing = false;
+      applyAmbientCoolTint(this);
+    }
+    final squash = bossHitReactSquash *
+        math.cos(k * math.pi * 1.5) *
+        math.pow(1 - k, 2).toDouble();
+    scale.setValues(scale.x.sign * (1 + squash), 1 - squash);
+  }
+
   /// Módulo 16: gloat at the player. Only from a neutral pose — never over
   /// the punish window, an attack wind-up or the defeat.
   void taunt() {
@@ -554,6 +594,7 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   @override
   void update(double dt) {
     super.update(dt);
+    _updateHitReact(dt);
 
     if (_exposedRemaining > 0) {
       _exposedRemaining = math.max(0, _exposedRemaining - dt);

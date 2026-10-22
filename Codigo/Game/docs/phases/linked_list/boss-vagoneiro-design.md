@@ -773,6 +773,18 @@ Tudo decorativo: nenhum item mexe em collider, slot, física ou na máquina de e
 
 Validação: `test/phases/linked_list/cave_atmosphere_test.dart`.
 
+### 16.8 Ataques mais animados, câmera e abertura no boss
+Só apresentação: as regras dos ataques, o tempo de telegraph e a regra de adjacência continuam as mesmas. Componentes em `fx/attack_fx.dart`.
+
+- **Abertura.** A câmera já abre cortada no boss (`CameraDirector.frame(snap: true)`), sem panorâmica a partir da cauda. Durante o banner "LISTA ENCADEADA" ela se aproxima devagar dele; na revelação, corta mais perto com um tranco para baixo e mostra o card. O player fica travado durante toda a abertura (`Player.controlsLocked`, que cobre teclado e toque; gravidade e pouso continuam). Teclas de movimento não pulam mais a abertura: só a ação **interagir** (E ou o botão de toque).
+- **Câmera.** O `CameraDirector` ganhou `punch` (tranco com direção, que volta com uma oscilação) e `roll` (inclinação curta e amortecida), além do `snap`. Uso: o empurrão chacoalha para o lado da onda e inclina; golpe no boss dá tranco na direção do golpe; dano no player e queda do vagão dão tranco para baixo com inclinação; enquanto o boss mira, a câmera se inclina para o vagão alvo (`aimAt`/`releaseAim`), sempre cedendo a qualquer cena que já ocupe o letterbox.
+- **RemoverNo.** Uma retícula (`TargetReticle`) fecha sobre o vagão alvo, com pulso que acelera até travar com um clarão. No fim do telegraph o boss toca o `chainAttack` (preparação, até então sem uso). Depois arremessa a corrente (`ChainLash`): ela sai da mão dele em arco por cima dos vagões, chicoteia, morde o teto do vagão com faíscas e um pequeno congelamento, segura enquanto o vagão treme e recolhe quando ele cai. Ao arrebentar, saem faíscas do elo e a câmera dá tranco e inclina. O vagão agora **cai na lava** (`WagonPlunge`): acelera, tomba, afunda sumindo e espirra lava e faíscas ao tocar a superfície.
+- **InserirNo.** A locomotiva solta vapor pela chaminé durante o apito. No impacto, sai uma onda de choque pelo trilho e faíscas no sentido do empurrão, e cada vagão levanta poeira e faíscas no acoplamento quando a onda chega até ele.
+- **Golpe no boss.** Flash branco e achatamento no sprite (`VagoneiroBoss.hitReact`), faíscas atravessando, anel de impacto e vapor da caldeira. Um golpe defendido solta faíscas frias de volta.
+- **Snapshot.** `SNAPSHOT_REMOVER=true` dispara um RemoverNo; `SNAPSHOT_SETTLE_FRAMES` escolhe o momento.
+
+Validação: `test/phases/linked_list/attack_fx_test.dart`. Os testes que controlam o player na arena pulam a abertura no boot (ela trava os controles).
+
 ---
 
 ## Apêndice — Mapa de caminhos após a reorganização compartilhado × fase

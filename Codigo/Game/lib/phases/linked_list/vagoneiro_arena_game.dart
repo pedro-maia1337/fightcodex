@@ -38,6 +38,7 @@ import 'fx/boss_dock.dart';
 import 'fx/lava_floor.dart';
 import 'fx/overhead_rail.dart';
 import 'fx/boss_overheat_fx.dart';
+import 'fx/attack_fx.dart';
 import 'fx/boss_rim_light.dart';
 import 'fx/cave_atmosphere.dart';
 import 'fx/linked_list_effects.dart';
@@ -202,8 +203,13 @@ class VagoneiroArenaGame extends PhaseGame
 
   @override
   void onTouchAction(GameAction action) {
-    if (cinematics.introPlaying) cinematics.skipIntro();
-    if (action == GameAction.interact) _interact();
+    if (action != GameAction.interact) return;
+    // Only the interact button skips the opening; movement stays locked.
+    if (cinematics.introPlaying) {
+      cinematics.skipIntro();
+      return;
+    }
+    _interact();
   }
 
   void debugSetPressedKeysForTest(Set<LogicalKeyboardKey> keys) {
@@ -433,6 +439,7 @@ class VagoneiroArenaGame extends PhaseGame
       spawnDust: _spawnLandingDust,
       audio: audio,
       cinematics: cinematics,
+      chimneyTop: () => bossDock.chimneyTop,
     );
     await add(attackDirector);
 
@@ -456,7 +463,6 @@ class VagoneiroArenaGame extends PhaseGame
 
     audio.start();
     cinematics.intro(
-      tailFocus: Vector2(tail.x + 120, tail.y - 200),
       bossFocus: _bossFocus(),
       onBossReveal: () {
         boss.taunt();
@@ -469,6 +475,8 @@ class VagoneiroArenaGame extends PhaseGame
   /// same way binary_tree does it.
   @override
   void update(double dt) {
+    // The opening is the boss's moment: the player stands still under it.
+    player.controlsLocked = cinematics.introPlaying;
     super.update(cinematicTime.scale(dt));
   }
 
@@ -590,14 +598,50 @@ class VagoneiroArenaGame extends PhaseGame
   void _onWagonFalling(Vagao vagao) {
     cameraDirector.shake();
     audio.wagonFalls();
-    _addEffect(
-      chainShatterBurst(
-        Vector2(
-          vagao.position.x,
-          vagao.position.y - arenaConfig.chainConnections.attachHeightAboveGround,
-        ),
-      ),
+    final link = Vector2(
+      vagao.position.x,
+      vagao.position.y - arenaConfig.chainConnections.attachHeightAboveGround,
     );
+    _addEffect(chainShatterBurst(link));
+    // Sparks off the snapped link, thrown up and out from the cart.
+    for (final side in const [-1.0, 1.0]) {
+      world.add(
+        SparkSpray(
+          origin: link + Vector2(side * 30, 0),
+          angle: -math.pi / 2 + side * 0.7,
+          count: 10,
+        ),
+      );
+    }
+    cinematics.wagonBreak();
+
+    // The cart drops into the lava instead of vanishing in place.
+    final surface = _lavaSurfaceY;
+    if (surface != null) {
+      world.add(
+        WagonPlunge(
+          vagao: vagao,
+          surfaceY: surface,
+          // After the "link letting go" frames.
+          delay: vagaoFallingFrameDuration * 4,
+          onSplash: (at) {
+            _addEffect(lavaSplashBurst(at));
+            world.add(
+              SparkSpray(
+                origin: at,
+                angle: -math.pi / 2,
+                spread: math.pi * 0.8,
+                count: 16,
+                color: const Color(0xFFFF6A28),
+                gravity: 1300,
+              ),
+            );
+            audio.lavaSplash();
+            cinematics.wagonSplash();
+          },
+        ),
+      );
+    }
   }
 
   /// O player caiu na lava: respingo na borda de baixo da tela (a linha de
@@ -930,11 +974,14 @@ class VagoneiroArenaGame extends PhaseGame
       return KeyEventResult.ignored;
     }
     final settings = GameSettings.instance;
-    // Módulo 16: any gameplay key skips the opening sequence.
+    // Only the interact key skips the opening sequence; movement keys do
+    // nothing until it ends (see [update]).
     if (event is KeyDownEvent &&
         cinematics.introPlaying &&
-        settings.isBound(event.logicalKey)) {
+        settings.matches(GameAction.interact, event.logicalKey)) {
       cinematics.skipIntro();
+      _pressedKeys = keysPressed;
+      return KeyEventResult.handled;
     }
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&

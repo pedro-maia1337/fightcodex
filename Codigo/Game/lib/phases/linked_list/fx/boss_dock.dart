@@ -85,6 +85,10 @@ class BossDock extends SpriteComponent {
     _heated.opacity = _heat;
   }
 
+  /// World point at the mouth of the locomotive's chimney (native
+  /// (1140, 130) of `doca-v2.png`), where its steam comes out.
+  Vector2 get chimneyTop => position + Vector2(1140, 130) * bossDockRenderScale;
+
   /// World y of the deck's top surface.
   double get deckTopY => position.y + bossDockDeckTopNativeY * bossDockRenderScale;
 

@@ -229,6 +229,10 @@ class Player extends PositionComponent with CollisionCallbacks {
   PlayerPlatform? _supportingPlatform;
   PlayerPlatform? get supportingPlatform => _supportingPlatform;
 
+  /// While true the player ignores every input (keys and touch) — for a
+  /// phase's cutscenes. Physics keeps running.
+  bool controlsLocked = false;
+
   /// Squash-and-stretch state (visual only).
   double _squashPeak = 1;
   double _squashDuration = 0;
@@ -383,8 +387,10 @@ class Player extends PositionComponent with CollisionCallbacks {
     var attackPressed = pressed(GameAction.attack);
     var analogInput = touch.horizontal;
 
-    // Módulo 14: a stagger is a brief loss of control, not a freeze.
-    if (isStaggered) {
+    // Módulo 14: a stagger is a brief loss of control, not a freeze. A
+    // cutscene ([controlsLocked]) takes control the same way: gravity and
+    // landing still run, input does not.
+    if (isStaggered || controlsLocked) {
       movingLeft = false;
       movingRight = false;
       jumpPressed = false;

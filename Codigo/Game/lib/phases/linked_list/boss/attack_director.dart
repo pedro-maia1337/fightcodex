@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:ui' show Color;
+
 import 'package:flame/components.dart';
 
 import '../../../shared/fx/combat_flash.dart';
@@ -8,6 +10,7 @@ import '../../../shared/player/player.dart';
 import '../../../shared/time/game_time_waits.dart';
 import '../audio/linked_list_audio.dart';
 import '../fx/arena_cinematics.dart';
+import '../fx/attack_fx.dart';
 import '../fx/linked_list_effects.dart';
 import '../track/linear_track.dart';
 import '../track/slot.dart';
@@ -49,6 +52,17 @@ const double pushTelegraphExtra = 0.35;
 const double shuntWaveStep = 0.05;
 const double shuntWaveAmplitude = 18;
 
+/// RemoverNo: the wind-up at the end of the telegraph, how long the chain
+/// takes to reach the cart, and the height of the lock-on reticle above
+/// the slot's ground point (the cart's body).
+const double removerNoWindUp = 0.35;
+const double chainLashExtendTime = 0.18;
+const double removerNoReticleHeight = 42;
+
+/// InserirNo: how often the locomotive chuffs while the whistle telegraph
+/// runs.
+const double pushSteamInterval = 0.22;
+
 class AttackDirector extends Component with GameTimeWaits {
   final VagoneiroBoss boss;
   final LinearTrack track;
@@ -77,7 +91,12 @@ class AttackDirector extends Component with GameTimeWaits {
   /// Sons da luta (apito, mira, empurrão, golpe no boss).
   final LinkedListAudio audio;
 
+  /// Where the locomotive's chimney is, for its steam during the whistle.
+  /// Null = no locomotive in this arena.
+  final Vector2 Function()? chimneyTop;
+
   AttackDirector({
+    this.chimneyTop,
     required this.boss,
     required this.track,
     required this.player,
@@ -373,36 +392,89 @@ class AttackDirector extends Component with GameTimeWaits {
     // from the frame it mounts, so reading it back after the `await` would
     // wait for slightly less than the telegraph the player was shown.
     final telegraph = _telegraphDuration();
+    final targetSlot = track.slotAt(target);
+    final aimPoint = Vector2(
+      targetSlot.x,
+      targetSlot.y - slotTelegraphHeightAboveGround,
+    );
     await overlayParent.add(
       SlotHighlight(
-        position: Vector2(
-          track.slotAt(target).x,
-          track.slotAt(target).y - slotTelegraphHeightAboveGround,
-        ),
+        position: aimPoint,
         remaining: telegraph,
         color: removerNoTelegraphColor,
       ),
     );
-    await _wait(telegraph);
+    // The lock-on: brackets closing on the cart, and the camera leaning
+    // towards it so the threat is in frame.
+    await overlayParent.add(
+      TargetReticle(
+        target: Vector2(targetSlot.x, targetSlot.y - removerNoReticleHeight),
+        duration: telegraph,
+        color: removerNoTelegraphColor,
+      ),
+    );
+    cinematics.aimAt(aimPoint);
+
+    // The last stretch of the telegraph is the wind-up (`chainAttack`,
+    // the reach at the end of soco.png's observing row).
+    final windUp = math.min(removerNoWindUp, telegraph * 0.4);
+    await _wait(telegraph - windUp);
+    boss.playState(BossState.chainAttack);
+    await _wait(windUp);
 
     // Re-check: the telegraph is long enough for the arrangement to have
     // changed under it (a chained insertion in phase 3 relabels every
     // slot). The rule is about the state at the moment of removal, so it
     // is verified again here rather than trusted from before the wait.
-    if (!removableSlots().contains(target)) {
+    final vagao = targetSlot.vagao;
+    if (!removableSlots().contains(target) || vagao == null) {
       _log('removerNo($target) cancelado: deixou de ser elegível');
+      cinematics.releaseAim();
       boss.playState(BossState.idle);
       return;
     }
 
     // Módulo 16: the chain throw (soco.png row 2) is what breaks the link.
+    // The chain itself now flies: it whips out from his hand, bites into
+    // the cart's roof, holds it while it shakes loose, and recoils once
+    // it drops.
     boss.playState(BossState.chainThrow);
+    final hand = bossHand;
+    await overlayParent.add(
+      ChainLash(
+        from: hand,
+        vagao: vagao,
+        extendTime: chainLashExtendTime,
+        onHook: (at) {
+          overlayParent.add(
+            SparkSpray(
+              origin: at,
+              angle: math.atan2(at.y - hand.y, at.x - hand.x),
+              spread: math.pi / 2,
+              count: 12,
+            ),
+          );
+          cinematics.chainHook(from: hand, at: at);
+        },
+      ),
+    );
+    await _wait(chainLashExtendTime);
     boss.removerNo(target);
 
     // The wagon owns the rest of the timing (tremor + fall); the director
     // only needs to stay out of the way while it plays.
     await _wait(vagaoTremorDuration);
+    cinematics.releaseAim();
     boss.playState(BossState.idle);
+  }
+
+  /// Where the boss's chain hand is: low on the side facing the track.
+  Vector2 get bossHand {
+    final facingSign = boss.facing == 'left' ? -1.0 : 1.0;
+    return Vector2(
+      boss.position.x + facingSign * boss.size.x * 0.24,
+      boss.visibleFootY - boss.size.y * 0.42,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -434,6 +506,7 @@ class AttackDirector extends Component with GameTimeWaits {
     // See removerNo: the duration is held rather than read back off the
     // component, which starts counting down as soon as it mounts.
     final telegraph = _telegraphDuration() + pushTelegraphExtra;
+    _chuff(telegraph);
     await overlayParent.add(
       SlotHighlight(
         position: Vector2(
@@ -464,8 +537,30 @@ class AttackDirector extends Component with GameTimeWaits {
     // the screen freezes for a beat and punches in, and the player is
     // *thrown* along a real arc instead of slid along a line.
     audio.trainShove();
-    spawnDust(Vector2(track.slotAt(0).x, track.slotAt(0).y));
+    final head = track.slotAt(0);
+    spawnDust(Vector2(head.x, head.y));
     _shuntWave();
+    // The blow itself, where the dock's chains meet the head cart: a ring
+    // running down the rail and sparks thrown the way the train is shoved.
+    final impact = Vector2(head.x + 40, head.y - 62);
+    overlayParent
+      ..add(
+        Shockwave(
+          centre: Vector2(head.x, head.y - 30),
+          radius: 220,
+          duration: 0.45,
+          thickness: 8,
+        ),
+      )
+      ..add(
+        SparkSpray(
+          origin: impact,
+          angle: math.pi,
+          spread: math.pi / 2.5,
+          count: 22,
+          maxSpeed: 680,
+        ),
+      );
 
     var flight = 0.4;
     if (playerWasOnEnd) {
@@ -492,12 +587,66 @@ class AttackDirector extends Component with GameTimeWaits {
   /// The visible half of the relabel: every cart's art jolts away from the
   /// boss, head first, so the push reads as travelling down the list.
   void _shuntWave() {
+    final epoch = _epoch;
     for (final slot in track.slots) {
-      slot.vagao?.jolt(
-        delay: slot.index * shuntWaveStep,
+      final vagao = slot.vagao;
+      if (vagao == null) {
+        continue;
+      }
+      final delay = slot.index * shuntWaveStep;
+      vagao.jolt(
+        delay: delay,
         amplitude: shuntWaveAmplitude * (1 - slot.index * 0.06),
         direction: -1,
       );
+      // Each cart kicks up dust and a few sparks off its coupling as the
+      // wave reaches it, so the push is seen travelling down the list.
+      void puff() {
+        if (epoch != _epoch || vagao.isRemoved) return;
+        spawnDust(Vector2(vagao.position.x, vagao.position.y));
+        overlayParent.add(
+          SparkSpray(
+            origin: Vector2(vagao.position.x + 34, vagao.position.y - 62),
+            angle: math.pi,
+            count: 6,
+            maxSpeed: 360,
+            lifetime: 0.3,
+          ),
+        );
+      }
+
+      if (delay == 0) {
+        puff();
+      } else {
+        add(TimerComponent(period: delay, removeOnFinish: true, onTick: puff));
+      }
+    }
+  }
+
+  /// The locomotive behind the boss chuffing steam while he whistles, one
+  /// puff every [pushSteamInterval] for [duration].
+  void _chuff(double duration) {
+    final top = chimneyTop;
+    if (top == null) {
+      return;
+    }
+    final epoch = _epoch;
+    final count = (duration / pushSteamInterval).floor();
+    for (var i = 0; i < count; i++) {
+      void emit() {
+        if (epoch != _epoch) return;
+        _spawnEffect(steamPuffBurst(top()));
+      }
+
+      if (i == 0) {
+        emit();
+      } else {
+        add(TimerComponent(
+          period: i * pushSteamInterval,
+          removeOnFinish: true,
+          onTick: emit,
+        ));
+      }
     }
   }
 
@@ -516,20 +665,62 @@ class AttackDirector extends Component with GameTimeWaits {
   /// rule set — the two special cases that used to sit in front of it went
   /// with the attacks that created them.
   AttackOutcome resolvePlayerAttack() {
+    // The way the blow travels: from the player towards the boss.
+    final blowSign = boss.position.x >= player.position.x ? 1.0 : -1.0;
     if (boss.isExposed) {
       boss.takeDamage(playerAttackDamage);
+      boss.hitReact();
       final at = Vector2(boss.position.x, boss.visibleFootY - 80);
       _spawnFlash(CombatFlash.hit(at));
       _spawnEffect(impactStarBurst(at));
+      // Sparks off the boiler-hot coat, thrown on through him; a ring at
+      // the point of impact; steam bursting from the boiler at his back.
+      overlayParent
+        ..add(
+          SparkSpray(
+            origin: at,
+            angle: blowSign > 0 ? -0.5 : math.pi + 0.5,
+            spread: math.pi / 2,
+            count: 18,
+          ),
+        )
+        ..add(
+          Shockwave(
+            centre: at,
+            radius: 70,
+            squash: 1,
+            duration: 0.25,
+            thickness: 4,
+          ),
+        );
+      _spawnEffect(
+        steamPuffBurst(Vector2(boss.position.x + blowSign * 40, at.y + 30)),
+      );
       audio.bossHit();
       shakeCamera();
       if (!boss.isDefeated) {
-        cinematics.bossHit();
+        cinematics.bossHit(direction: Vector2(blowSign, -0.25));
       }
       return lastOutcome = AttackOutcome.hit;
     }
 
     _spawnFlash(CombatFlash.miss(player.position));
+    // Deflected: a few cold sparks bounce back off his guard.
+    overlayParent.add(
+      SparkSpray(
+        origin: Vector2(
+          player.position.x + blowSign * 40,
+          player.position.y - 60,
+        ),
+        angle: blowSign > 0 ? math.pi + 0.4 : -0.4,
+        spread: math.pi / 3,
+        count: 7,
+        maxSpeed: 340,
+        lifetime: 0.3,
+        color: const Color(0xFF9FC4FF),
+        coreColor: const Color(0xFFEAF2FF),
+      ),
+    );
     audio.deflect();
     hud.showOperation('miss: boss invulnerável fora da janela exposed');
     return lastOutcome = AttackOutcome.missInvulnerable;

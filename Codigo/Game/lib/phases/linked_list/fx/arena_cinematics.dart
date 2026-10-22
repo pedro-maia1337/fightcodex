@@ -18,16 +18,17 @@ const Color cinematicDanger = Color(0xFFFF4A3D);
 
 // --- Beats --------------------------------------------------------------------
 
-/// Opening sequence (Módulo 16): hold on the player at the tail, pan along
-/// the list to the boss under the "lista encadeada" banner, then the boss's
-/// name card while he gloats.
-const double introHoldOnTail = 0.7;
-const double introPanDuration = 2.4;
+/// Opening sequence: the camera opens already on the boss and slowly
+/// pushes in under the "lista encadeada" banner, then cuts tighter for his
+/// name card while he gloats. The player cannot move until it ends.
+const double introHoldOnBoss = 2.0;
 const double introBossCard = 2.4;
+const double introOpeningZoom = 1.02;
 const double introCameraZoom = 1.18;
+const double introRevealZoom = 1.3;
 
 /// Total length of the opening, for anything that waits on it.
-const double introDuration = introHoldOnTail + introPanDuration + introBossCard;
+const double introDuration = introHoldOnBoss + introBossCard;
 
 const double phaseCardDuration = 2.0;
 const double phaseSlowMoDuration = 0.8;
@@ -38,8 +39,26 @@ const double pushImpactShake = 11;
 const double pushImpactShakeDuration = 0.45;
 const double pushImpactZoomKick = 0.08;
 
+const double pushImpactPunch = 16;
+const double pushImpactRoll = -0.02;
+
 const double bossHitStop = 0.05;
 const double bossHitZoomKick = 0.05;
+const double bossHitPunch = 8;
+
+/// RemoverNo: how far the camera leans towards the targeted wagon while
+/// the boss aims, the kick when his chain bites, and the freeze, kick and
+/// tilt when the link snaps.
+const double aimLeanWeight = 0.32;
+const double aimLeanZoom = 1.06;
+const double chainHookPunch = 6;
+const double chainHookHitStop = 0.03;
+const double wagonBreakHitStop = 0.06;
+const double wagonBreakPunch = 10;
+const double wagonBreakRoll = 0.014;
+
+const double playerHurtPunch = 9;
+const double playerHurtRoll = 0.012;
 
 const double defeatSlowMoDuration = 1.4;
 const double defeatSlowMoScale = 0.25;
@@ -80,18 +99,17 @@ class ArenaCinematics extends Component with GameTimeWaits {
   bool _introPlaying = false;
   bool get introPlaying => _introPlaying;
 
-  /// Fight opening (Módulo 16).
+  /// Fight opening.
   ///
-  /// 1. Letterbox up, camera on the player at the **tail** of the list,
-  ///    banner "LISTA ENCADEADA" explaining the rule.
-  /// 2. The camera travels the list towards the head — the direction the
-  ///    `next` pointers run backwards, the way the player will have to go.
-  /// 3. On the boss: [onBossReveal] (he gloats and whistles), flash, the
-  ///    "O VAGONEIRO" card naming him the guardian of the structure.
+  /// 1. Letterbox up and the camera **cut** straight onto the boss (no pan
+  ///    from the player), banner "LISTA ENCADEADA" explaining the rule,
+  ///    while the shot slowly pushes in on him.
+  /// 2. [onBossReveal] (he gloats and whistles), flash, a tighter cut with
+  ///    a downward kick, and the "O VAGONEIRO" card.
   ///
-  /// Any gameplay key skips it ([skipIntro]).
+  /// The arena keeps the player still while [introPlaying]; only the
+  /// interact action skips it ([skipIntro]).
   Future<void> intro({
-    required Vector2 tailFocus,
     required Vector2 bossFocus,
     void Function()? onBossReveal,
   }) async {
@@ -102,24 +120,22 @@ class ArenaCinematics extends Component with GameTimeWaits {
       ..mode = CinematicTextMode.banner
       ..title = 'LISTA ENCADEADA'
       ..caption = 'cada vagao e um no  -  o next liga ao proximo';
-    camera.frame(focus: tailFocus, zoom: introCameraZoom);
+    camera.frame(focus: bossFocus, zoom: introOpeningZoom, snap: true);
+    dim.target = 0.25;
+    _pushFocus = bossFocus.clone();
+    _pushElapsed = 0;
 
-    await waitGameTime(introHoldOnTail);
-    if (beat != _beat) return;
-
-    _panFrom = tailFocus.clone();
-    _panTo = bossFocus.clone();
-    _panElapsed = 0;
-    await waitGameTime(introPanDuration);
-    _panFrom = null;
+    await waitGameTime(introHoldOnBoss);
+    _pushFocus = null;
     if (beat != _beat) return;
 
     onBossReveal?.call();
     _card('O VAGONEIRO', 'guardiao da lista encadeada');
     overlay.flash(cinematicAccent, alpha: 0.3, duration: 0.45);
     camera
-      ..frame(focus: bossFocus, zoom: introCameraZoom + 0.1)
-      ..shake(amplitude: 4, duration: 0.4);
+      ..frame(focus: bossFocus, zoom: introRevealZoom)
+      ..shake(amplitude: 4, duration: 0.4)
+      ..punch(Vector2(0, 1), amount: 10, duration: 0.45);
     dim.target = 0.45;
 
     await waitGameTime(introBossCard);
@@ -128,32 +144,69 @@ class ArenaCinematics extends Component with GameTimeWaits {
     _clear();
   }
 
-  /// Ends the opening at once (the player pressed a key).
+  /// Ends the opening at once (the player asked to skip).
   void skipIntro() {
     if (!_introPlaying) return;
     ++_beat;
-    _panFrom = null;
+    _pushFocus = null;
     _introPlaying = false;
     _clear();
   }
 
-  Vector2? _panFrom;
-  Vector2 _panTo = Vector2.zero();
-  double _panElapsed = 0;
+  /// The opening's slow push-in on the boss.
+  Vector2? _pushFocus;
+  double _pushElapsed = 0;
 
   @override
   void update(double dt) {
     super.update(dt);
-    final from = _panFrom;
-    if (from == null) return;
-    _panElapsed += dt;
-    final t = (_panElapsed / introPanDuration).clamp(0.0, 1.0);
-    // Ease in-out, so the travel starts and lands softly.
+    final focus = _pushFocus;
+    if (focus == null) return;
+    _pushElapsed += dt;
+    final t = (_pushElapsed / introHoldOnBoss).clamp(0.0, 1.0);
+    // Ease in-out, so the push starts and lands softly.
     final k = t * t * (3 - 2 * t);
     camera.frame(
-      focus: from + (_panTo - from) * k,
-      zoom: introCameraZoom,
+      focus: focus,
+      zoom: introOpeningZoom + (introCameraZoom - introOpeningZoom) * k,
     );
+  }
+
+  // --- RemoverNo ----------------------------------------------------------------
+
+  /// While the boss aims: the camera leans towards the targeted wagon, so
+  /// the threat is on screen. Yields to any beat that owns the letterbox.
+  void aimAt(Vector2 target) {
+    if (overlay.isActive) return;
+    camera.frame(focus: target, weight: aimLeanWeight, zoom: aimLeanZoom);
+  }
+
+  /// The aim is over; give the camera back unless a beat took it.
+  void releaseAim() {
+    if (overlay.isActive) return;
+    camera.releaseFrame();
+  }
+
+  /// The boss's chain bites into the wagon: a short freeze and a kick in
+  /// the direction it was thrown.
+  void chainHook({required Vector2 from, required Vector2 at}) {
+    time.hitStop(chainHookHitStop);
+    camera.punch(at - from, amount: chainHookPunch, duration: 0.25);
+  }
+
+  /// The link snaps and the wagon drops.
+  void wagonBreak() {
+    time.hitStop(wagonBreakHitStop);
+    camera
+      ..punch(Vector2(0, 1), amount: wagonBreakPunch, duration: 0.4)
+      ..roll(wagonBreakRoll, duration: 0.45);
+  }
+
+  /// The wagon hits the lava.
+  void wagonSplash() {
+    camera
+      ..shake(amplitude: 4, duration: 0.3)
+      ..punch(Vector2(0, 1), amount: 5, duration: 0.3);
   }
 
   /// Boss crossed into a new phase.
@@ -197,9 +250,12 @@ class ArenaCinematics extends Component with GameTimeWaits {
   Future<void> pushImpact({required double flightTime}) async {
     final beat = _beat;
     time.hitStop(pushImpactHitStop);
+    // The shove travels from the boss down the list (towards -x here).
     camera
       ..shake(amplitude: pushImpactShake, duration: pushImpactShakeDuration)
-      ..kickZoom(amount: pushImpactZoomKick, duration: 0.35);
+      ..kickZoom(amount: pushImpactZoomKick, duration: 0.35)
+      ..punch(Vector2(-1, 0), amount: pushImpactPunch, duration: 0.45)
+      ..roll(pushImpactRoll, duration: 0.5);
     overlay.flash(cinematicAccentHot, alpha: 0.32, duration: 0.3);
     await waitGameTime(flightTime + 0.35);
     if (beat == _beat) {
@@ -207,10 +263,14 @@ class ArenaCinematics extends Component with GameTimeWaits {
     }
   }
 
-  /// The player's sword connected with the exposed boss.
-  void bossHit() {
+  /// The player's sword connected with the exposed boss; [direction] is
+  /// the way the blow travelled.
+  void bossHit({Vector2? direction}) {
     time.hitStop(bossHitStop);
     camera.kickZoom(amount: bossHitZoomKick, duration: 0.22);
+    if (direction != null) {
+      camera.punch(direction, amount: bossHitPunch, duration: 0.25);
+    }
     overlay.flash(cinematicAccentHot, alpha: 0.16, duration: 0.18);
   }
 
@@ -227,6 +287,9 @@ class ArenaCinematics extends Component with GameTimeWaits {
   /// A hit landed on the player.
   void playerHurt() {
     time.hitStop(playerHurtHitStop);
+    camera
+      ..punch(Vector2(0, 1), amount: playerHurtPunch, duration: 0.3)
+      ..roll(playerHurtRoll, duration: 0.35);
     overlay.flash(cinematicDanger, alpha: 0.22, duration: 0.25);
   }
 

@@ -29,6 +29,8 @@ void main() {
     game.mount();
     await game.ready();
     game.update(0);
+    // The arena's opening locks the controls; these tests drive the player.
+    game.cinematics.skipIntro();
     return game;
   }
 

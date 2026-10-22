@@ -57,6 +57,8 @@ void main() {
       // ignore: invalid_use_of_internal_member
       game.mount();
       await game.ready();
+      // The arena's opening locks the controls; these tests drive the player.
+      game.cinematics.skipIntro();
       for (var i = 0; i < 90; i++) {
         game.update(1 / 60);
         await Future<void>.delayed(Duration.zero);
