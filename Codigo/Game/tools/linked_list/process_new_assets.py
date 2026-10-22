@@ -9,7 +9,7 @@ as pastas definitivas da fase. Cada etapa está documentada na função dela.
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage
 
 ROOT = Path("assets/phases/linked_list")
@@ -535,6 +535,17 @@ MID_FOG_TOP = (280, 330)
 FOREGROUND_DESATURATE = 0.45
 FOREGROUND_DARKEN = 0.7
 
+# Cor-para-alfa do layer-mid (ver white_to_alpha): rampas de "claro"
+# (mínimo dos canais) e de "pouco saturado".
+WHITE_KEY_LO = (115, 165)
+WHITE_KEY_SAT = (55, 85)
+
+# Fator em que as três camadas do fundo são entregues (ver supersample).
+# Precisa bater com `backdropSupersample` em linked_list_fx_config.dart.
+# 1.5 deixa a maior (foreground, 1840 -> 2760) abaixo de 4096px, o
+# limite de textura de muitas GPUs.
+BACKDROP_SUPERSAMPLE = 1.5
+
 
 def _ramp(x, lo, hi):
     return np.clip((x - lo) / (hi - lo), 0, 1)
@@ -612,6 +623,76 @@ def despeckle_edges(rgba):
     return out
 
 
+def white_to_alpha(rgba):
+    """Desfaz a mistura com o branco nas áreas claras e frias do layer-mid.
+
+    O gerador pintou a arte por cima do xadrez branco em vez de exportar
+    alfa: nas bordas suaves e nos bolsões fechados (furos da balaustrada,
+    rendilhado dos arcos, estalactites desbotadas) a cor final é a da arte
+    misturada com branco, e esses pixels não encostam em nenhum vão para o
+    recorte pegar. Em jogo eram as manchas e pontos brancos.
+
+    "Cor para alfa" com chave branca, o mesmo da ferramenta do GIMP: um
+    pixel ``c`` é lido como ``a * arte + (1 - a) * branco``, com
+    ``a = max(255 - c) / 255``; a arte recuperada é escura e o pixel fica
+    translúcido, mostrando o layer-far atrás. Só vale onde o pixel é claro
+    e pouco saturado e com tom frio (lava e lanternas ficam), com rampa
+    suave nos limiares para não marcar contorno.
+    """
+    rgb = rgba[..., :3].astype(float)
+    a0 = rgba[..., 3].astype(float) / 255
+    lo = rgb.min(-1)
+    sat = rgb.max(-1) - lo
+    cool = rgb[..., 2] >= rgb[..., 0] - 10
+    weight = _ramp(lo, *WHITE_KEY_LO) * (1 - _ramp(sat, *WHITE_KEY_SAT)) * cool
+    weight = ndimage.gaussian_filter(weight, 0.8)
+    alpha = np.clip((255 - rgb).max(-1) / 255, 1e-3, 1)
+    art = np.clip(255 - (255 - rgb) / alpha[..., None], 0, 255)
+    new_a = a0 * (1 - weight + weight * alpha)
+    # Mistura em pré-multiplicado, para a borda não escurecer a mais.
+    premult = (rgb * (1 - weight[..., None]) + art * (weight * alpha)[..., None]) * a0[..., None]
+    out = rgba.copy()
+    out[..., :3] = np.clip(premult / np.maximum(new_a[..., None], 1e-3) + 0.5, 0, 255)
+    out[..., 3] = np.clip(new_a * 255 + 0.5, 0, 255)
+    out[out[..., 3] == 0, :3] = 0
+    print(f"  layer-mid: branco desfeito em {(weight > 0.05).mean():.1%} da área")
+    return out
+
+
+def supersample(rgba, sharpen=True):
+    """Amplia por ``BACKDROP_SUPERSAMPLE`` com Lanczos (em pré-multiplicado)
+    e, opcionalmente, aplica um unsharp mask leve.
+
+    Em jogo as camadas eram ampliadas ~1.4x pelo filtro bilinear da GPU,
+    que borra arte que já vem suave do gerador. Entregando a camada maior
+    e já nítida, o jogo passa a *reduzir* um pouco (``parallaxScale* /
+    backdropSupersample`` no Dart), o que mantém o detalhe.
+    """
+    img = Image.fromarray(rgba, "RGBA").convert("RGBa")
+    w, h = img.size
+    img = img.resize(
+        (round(w * BACKDROP_SUPERSAMPLE), round(h * BACKDROP_SUPERSAMPLE)),
+        Image.LANCZOS,
+    )
+    pm = np.asarray(img).copy()
+    if sharpen:
+        rgb = np.asarray(Image.fromarray(pm[..., :3], "RGB").filter(
+            ImageFilter.UnsharpMask(radius=1.4, percent=70, threshold=2)))
+        # Sem halo: o unsharp sozinho estoura as bordas claras (eram os
+        # pontos brancos novos). Cada canal fica preso ao mínimo/máximo da
+        # vizinhança 3x3 da imagem antes do realce — a borda ganha
+        # contraste, mas nenhum pixel fica mais claro que os vizinhos.
+        base = pm[..., :3]
+        lo = ndimage.minimum_filter(base, size=(3, 3, 1))
+        hi = ndimage.maximum_filter(base, size=(3, 3, 1))
+        rgb = np.clip(rgb, lo, hi)
+        # Em pré-multiplicado a cor nunca passa do alfa.
+        pm[..., :3] = np.minimum(rgb, pm[..., 3:4])
+    out = np.asarray(Image.fromarray(pm, "RGBa").convert("RGBA")).copy()
+    out[out[..., 3] < 8] = 0
+    return out
+
+
 def lanterns():
     """Imprime o centro das lanternas pintadas no far e no mid.
 
@@ -620,9 +701,13 @@ def lanterns():
     ``layerMidLanterns`` em ``linked_list_fx_config.dart``. Lista também as
     manchas pequenas — rachaduras de lava passam no mesmo critério e foram
     descartadas olhando o recorte.
+
+    Mede nos originais de ``new-assets/``, na resolução de origem: o
+    unsharp mask de :func:`supersample` parte o miolo das lanternas em
+    pedaços. O Dart multiplica por ``backdropSupersample``.
     """
     for name in ("layer-far", "layer-mid"):
-        img = np.asarray(Image.open(ROOT / "background" / f"{name}.png").convert("RGBA")).astype(int)
+        img = load_rgba(f"{name}.png").astype(int)
         r, g, b, a = (img[..., i] for i in range(4))
         core = (a > 0) & (r >= 230) & (g >= 170) & (b <= 170)
         labels, count = ndimage.label(ndimage.binary_dilation(core, iterations=3))
@@ -646,7 +731,8 @@ def silhouette(rgba):
 
 
 def backdrop():
-    """As três camadas do fundo, na resolução nova (2137x736).
+    """As três camadas do fundo (2137x736 de origem), entregues ampliadas
+    por ``BACKDROP_SUPERSAMPLE`` e nítidas (:func:`supersample`).
 
     * ``layer-far``: veio opaca (RGB); só ganha o canal alfa;
     * ``layer-mid``: veio **sem alfa**, com o xadrez pintado nos vãos dos
@@ -665,7 +751,7 @@ def backdrop():
     """
     far = load_rgba("layer-far.png")
     far[..., 3] = 255
-    save(far, "background/layer-far.png")
+    save(supersample(far), "background/layer-far.png")
 
     mid = load_rgba("layer-mid.png")
     rgb = mid[..., :3].astype(int)
@@ -680,11 +766,17 @@ def backdrop():
     mid[..., 3] = np.where(background, 0, 255)
     mid = clean_alpha(mid, min_island=20)
     print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
-    save(calm_mid_highlights(despeckle_edges(mid)), "background/layer-mid.png")
+    # O cor-para-alfa vem por último, já na resolução final: pega tanto a
+    # mistura com o branco do original quanto o que o realce de
+    # `supersample` tenha clareado.
+    mid = calm_mid_highlights(despeckle_edges(mid))
+    save(white_to_alpha(supersample(mid)), "background/layer-mid.png")
 
     fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
     x0, x1 = FOREGROUND_CROP_X
-    save(silhouette(fg[:, x0:x1]), "background/foreground-frame.png")
+    # Silhuetas chapadas: sem unsharp, que criaria halo nas bordas duras.
+    save(supersample(silhouette(fg[:, x0:x1]), sharpen=False),
+         "background/foreground-frame.png")
 
 
 def main():

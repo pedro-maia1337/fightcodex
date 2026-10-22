@@ -109,13 +109,17 @@ void main() {
     await settle(game, frames: 30);
     final restScale = game.boss.scale.clone();
     final restFilter = game.boss.paint.colorFilter;
+    final restHitbox = game.boss.bodyHitbox.toAbsoluteRect();
     game.boss.hitReact();
     expect(game.boss.paint.colorFilter, isNot(restFilter));
     await settle(game, frames: 2);
-    expect(game.boss.scale.y, isNot(closeTo(restScale.y, 1e-3)));
+    expect(game.boss.hitReactSquash, isNot(0));
+    // Drawn only: the component and the collider the sword is tested
+    // against do not change shape.
+    expect(game.boss.scale, restScale);
+    expect(game.boss.bodyHitbox.toAbsoluteRect(), restHitbox);
     await settle(game, frames: 30);
-    expect(game.boss.scale.x, closeTo(restScale.x, 1e-6));
-    expect(game.boss.scale.y, closeTo(restScale.y, 1e-6));
+    expect(game.boss.hitReactSquash, 0);
     expect(game.boss.paint.colorFilter, restFilter);
   });
 

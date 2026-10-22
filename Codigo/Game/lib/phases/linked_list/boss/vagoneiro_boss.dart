@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
-import 'dart:ui' show BlendMode, Color, ColorFilter;
+import 'dart:ui' show BlendMode, Canvas, Color, ColorFilter;
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
@@ -534,11 +534,17 @@ class VagoneiroBoss extends SpriteAnimationComponent {
 
   double _reactRemaining = 0;
   bool _reactFlashing = false;
+  double _reactSquash = 0;
+
+  /// Current squash of the drawn art (0 = at rest), for tests.
+  double get hitReactSquash => _reactSquash;
 
   /// The sword landing: the art flashes white for a couple of frames and
-  /// squashes, springing back over [bossHitReactDuration]. Render only — the
-  /// anchor is the feet, so he squashes onto the deck, and the flip sign of
-  /// `scale.x` is kept.
+  /// squashes onto his feet, springing back over [bossHitReactDuration].
+  ///
+  /// Render only: the squash is applied inside [render], never to `scale` —
+  /// [bodyHitbox] is a child of this component, and scaling the component
+  /// would reshape the collider the next swing is tested against.
   void hitReact() {
     _reactRemaining = bossHitReactDuration;
     _reactFlashing = true;
@@ -558,10 +564,32 @@ class VagoneiroBoss extends SpriteAnimationComponent {
       _reactFlashing = false;
       applyAmbientCoolTint(this);
     }
-    final squash = bossHitReactSquash *
-        math.cos(k * math.pi * 1.5) *
-        math.pow(1 - k, 2).toDouble();
-    scale.setValues(scale.x.sign * (1 + squash), 1 - squash);
+    _reactSquash = _reactRemaining == 0
+        ? 0
+        : bossHitReactSquash *
+            math.cos(k * math.pi * 1.5) *
+            math.pow(1 - k, 2).toDouble();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final squash = _reactSquash;
+    if (squash == 0) {
+      super.render(canvas);
+      return;
+    }
+    // Pivot on the visible foot line at the frame's centre, so he squashes
+    // onto the deck. Children (the hitbox) are drawn outside this call and
+    // are untouched.
+    final pivotX = size.x / 2;
+    final pivotY = size.y - bossFrameBottomPadNative * bossDisplayScale;
+    canvas
+      ..save()
+      ..translate(pivotX, pivotY)
+      ..scale(1 + squash, 1 - squash)
+      ..translate(-pivotX, -pivotY);
+    super.render(canvas);
+    canvas.restore();
   }
 
   /// Módulo 16: gloat at the player. Only from a neutral pose — never over

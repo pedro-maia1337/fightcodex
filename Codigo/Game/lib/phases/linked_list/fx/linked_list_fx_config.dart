@@ -16,17 +16,20 @@ import '../linked_list_assets.dart';
 // Asset paths (relative to `Flame.images.prefix`).
 // ---------------------------------------------------------------------------
 
-/// 2137x736, opaque — the *distant* backdrop layer (aerial perspective:
+/// 2137x736 delivered (shipped x [backdropSupersample]), opaque — the
+/// *distant* backdrop layer (aerial perspective:
 /// hazier, lower-contrast cave). A single panorama with cave walls at both
 /// ends, not authored to tile; drawn centred and mirror-tiled.
 const String backgroundLayerFarAssetPath = '${linkedListAssetRoot}background/layer-far.png';
 
-/// 2138x736, real alpha in the arch openings (keyed out of a painted
+/// 2138x736 delivered (shipped x [backdropSupersample]), real alpha in the
+/// arch openings (keyed out of a painted
 /// checkerboard by tools/linked_list/process_new_assets.py) — the
 /// *intermediate* layer; its gaps reveal [backgroundLayerFarAssetPath].
 const String backgroundLayerMidAssetPath = '${linkedListAssetRoot}background/layer-mid.png';
 
-/// 1840x736, real alpha: stalactites and hanging chains along the top,
+/// 1840x736 after the crop (shipped x [backdropSupersample]), real alpha:
+/// stalactites and hanging chains along the top,
 /// stalagmites along the bottom, empty in between. Drawn *in front of* the
 /// gameplay and scrolling faster than it — the nearest plane of the scene.
 /// The two tall end spires of the delivered frame are cropped off by
@@ -79,9 +82,21 @@ const double parallaxFactorForeground = 1.25;
 ///  * mid: 2138 x 1.30 = 2779px; needs 1520 + 0.55 x 1680 = 2444.
 /// Both panoramas therefore show their cave walls only past the arena's
 /// ends; the foreground (1.25 x 1680 of travel) is always tiled.
+///
+/// These are per pixel **of the delivered art** (2137/2138/1840 x 736).
+/// The PNGs ship [backdropSupersample] times larger, so the layers are
+/// loaded at `parallaxScale* / backdropSupersample`.
 const double parallaxScaleFar = 1.18;
 const double parallaxScaleMid = 1.3;
 const double parallaxScaleForeground = 1.4;
+
+/// How much larger than the delivered art the three backdrop PNGs are
+/// (Lanczos + light sharpening in `process_new_assets.py`, which must use
+/// the same factor). Drawing them slightly *down* instead of ~1.4x *up*
+/// through the GPU's bilinear filter is what keeps the backdrop crisp.
+/// Positions measured on the delivered art (the painted lanterns) are
+/// multiplied by it.
+const double backdropSupersample = 1.5;
 
 /// How far below the canvas bottom the foreground's base is pushed, so only
 /// the tips of its stalagmites rise into the lava band (the tallest reach
@@ -613,8 +628,9 @@ const double heatWarpAmplitude = 1.6;
 
 // --- Painted lanterns -----------------------------------------------------------
 
-/// Flame centres of the lanterns painted into the backdrop layers (native
-/// px of each PNG), measured as the centroid of the hot yellow core
+/// Flame centres of the lanterns painted into the backdrop layers (px of
+/// the delivered art, before [backdropSupersample]), measured as the
+/// centroid of the hot yellow core
 /// (`python -I tools/linked_list/process_new_assets.py --only lanterns`).
 /// Diameters are the glow's world size: lantern cages ~28px native, wall
 /// niches ~10px.

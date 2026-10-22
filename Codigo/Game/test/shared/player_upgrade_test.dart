@@ -31,6 +31,8 @@ void main() {
     game.update(0);
     // The arena's opening locks the controls; these tests drive the player.
     game.cinematics.skipIntro();
+    // The boss would start attacking 1.2s in; not what these tests are about.
+    game.attackDirector.autoSchedule = false;
     return game;
   }
 

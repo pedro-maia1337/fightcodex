@@ -328,8 +328,9 @@ class PaintedLanternGlows extends Component {
           1.0,
         );
         final size = lantern.diameter * (1 + 0.04 * flicker);
+        // Measured on the delivered art; the shipped PNG is larger.
         final centre = layer.worldPointOf(
-          Vector2(lantern.x, lantern.y),
+          Vector2(lantern.x, lantern.y) * backdropSupersample,
           tile: tile,
         );
         _paint.color = Color.fromRGBO(255, 255, 255, alpha);

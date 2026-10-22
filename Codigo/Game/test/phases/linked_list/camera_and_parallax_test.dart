@@ -35,6 +35,8 @@ void main() {
     // The opening holds the camera on the boss; these tests are about the
     // follow camera, so they start after it.
     game.cinematics.skipIntro();
+    // The boss would start attacking 1.2s in; not what these tests are about.
+    game.attackDirector.autoSchedule = false;
     return game;
   }
 

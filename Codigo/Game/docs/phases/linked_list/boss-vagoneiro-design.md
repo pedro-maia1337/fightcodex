@@ -783,7 +783,17 @@ Só apresentação: as regras dos ataques, o tempo de telegraph e a regra de adj
 - **Golpe no boss.** Flash branco e achatamento no sprite (`VagoneiroBoss.hitReact`), faíscas atravessando, anel de impacto e vapor da caldeira. Um golpe defendido solta faíscas frias de volta.
 - **Snapshot.** `SNAPSHOT_REMOVER=true` dispara um RemoverNo; `SNAPSHOT_SETTLE_FRAMES` escolhe o momento.
 
-Validação: `test/phases/linked_list/attack_fx_test.dart`. Os testes que controlam o player na arena pulam a abertura no boot (ela trava os controles).
+Validação: `test/phases/linked_list/attack_fx_test.dart`. Os testes que controlam o player ou a câmera na arena pulam a abertura no boot (ela trava os controles) e desligam o agendador de ataques (`autoSchedule = false`); sem a abertura, o boss atacaria a partir de 1.2s e deixaria esses testes aleatórios.
+
+### 16.9 Fundo sem pontos brancos e mais nítido
+Diagnóstico: o layer-mid veio do gerador **sem alfa**, com a arte pintada por cima de um xadrez branco. Fora dos vãos abertos (furos da balaustrada, rendilhado dos arcos, bordas suaves), a cor é arte misturada com branco, e o recorte não alcança esses pixels. Além disso, a arte já vem suave e o jogo a ampliava ~1.4x com filtro bilinear. Os dois problemas foram tratados em `backdrop()`, sem regerar a arte:
+
+- **`white_to_alpha`** ("cor para alfa" com chave branca, como no GIMP): nos pixels claros, pouco saturados e frios do layer-mid, a mistura com o branco é desfeita. A arte recuperada fica escura e o pixel translúcido, mostrando o layer-far atrás. Roda por último, já na resolução final, para pegar também o que o realce clareou.
+- **`supersample`**: as três camadas são entregues 1.5x maiores (`BACKDROP_SUPERSAMPLE` no script e `backdropSupersample` no Dart, que precisam bater), com Lanczos e, em far/mid, um unsharp mask preso ao mínimo/máximo da vizinhança 3x3, o que evita halo claro. O jogo carrega cada camada em `parallaxScale* / backdropSupersample`, ou seja, agora *reduz* um pouco em vez de ampliar. As escalas e as lanternas continuam medidas em pixels da arte de origem.
+
+Medido no snapshot da visão normal: pixels claros e frios caíram de 101 para 14, e a nitidez (média do laplaciano na faixa do fundo) subiu ~10%. O que ainda parece suave é da própria arte. Para ficar realmente nítida, a arte precisaria ser regerada com alfa de verdade e numa grade de pixels limpa.
+
+O `hitReact` do boss passou a achatar só o desenho (em `render`), não o `scale`. Antes, a `bodyHitbox` encolhia junto e mudava a colisão do golpe seguinte.
 
 ---
 

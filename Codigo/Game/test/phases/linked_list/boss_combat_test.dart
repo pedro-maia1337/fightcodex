@@ -741,6 +741,8 @@ void main() {
       final game = await bootGame();
       // The opening locks the controls; this is about the jump.
       game.cinematics.skipIntro();
+      // The boss would start attacking 1.2s in; not what these tests are about.
+      game.attackDirector.autoSchedule = false;
       await settle(game, frames: 60);
 
       final slot = game.track.slotAt(0);

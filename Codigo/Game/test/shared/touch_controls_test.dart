@@ -59,6 +59,8 @@ void main() {
       await game.ready();
       // The arena's opening locks the controls; these tests drive the player.
       game.cinematics.skipIntro();
+      // The boss would start attacking 1.2s in; not what these tests are about.
+      game.attackDirector.autoSchedule = false;
       for (var i = 0; i < 90; i++) {
         game.update(1 / 60);
         await Future<void>.delayed(Duration.zero);
