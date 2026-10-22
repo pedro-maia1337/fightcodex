@@ -3,6 +3,7 @@ package com.fightcodex.fightcodex.common.handler;
 import com.fightcodex.fightcodex.common.exception.ConflitoException;
 import com.fightcodex.fightcodex.common.exception.CredenciaisInvalidasException;
 import com.fightcodex.fightcodex.common.exception.NaoEncontradoException;
+import com.fightcodex.fightcodex.common.exception.RegraNegocioException;
 import org.hibernate.query.sqm.PathElementException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
@@ -58,6 +59,11 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflitoException.class)
     private ResponseEntity<String> conflitoHandler(ConflitoException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(RegraNegocioException.class)
+    private ResponseEntity<String> regraNegocioHandler(RegraNegocioException exception) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(exception.getMessage());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
