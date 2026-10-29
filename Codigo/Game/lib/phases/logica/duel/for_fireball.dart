@@ -3,7 +3,9 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../shared/player/player.dart';
+import '../../../shared/player/player.dart';
+import '../fx/logic_fx.dart';
+import '../logica_fx_config.dart';
 
 /// Divide a folha 4x2 em oito quadros e ignora as linhas nas divisorias.
 List<Sprite> forAttackFrames(Image sheet) {
@@ -35,7 +37,12 @@ class ForFireball extends PositionComponent {
     required this.arenaWidth,
     required this.groundY,
     required this.direction,
-  }) : super(size: Vector2(90, 60), anchor: Anchor.center);
+    this.onImpact,
+  }) : super(
+         size: Vector2(90, 60),
+         anchor: Anchor.center,
+         priority: logicPriorityProjectile,
+       );
 
   final Vector2 velocity;
   final List<Sprite> frames;
@@ -47,8 +54,13 @@ class ForFireball extends PositionComponent {
   final double arenaWidth;
   final double groundY;
   final int direction;
+
+  /// Onde a bola explodiu (no jogador ou no chão).
+  final void Function(Vector2 at)? onImpact;
   double _age = 0;
+  double _emberClock = 0;
   bool _consumed = false;
+  final Paint _haloPaint = Paint()..blendMode = BlendMode.plus;
 
   @override
   void update(double dt) {
@@ -63,6 +75,24 @@ class ForFireball extends PositionComponent {
     position.x += velocity.x * dt;
     position.y += velocity.y * dt;
 
+    // Brasas soltas ficam para trás no caminho da bola.
+    _emberClock -= dt;
+    if (_emberClock <= 0) {
+      _emberClock = 0.05;
+      parent?.add(SparkBurst(
+        position: position.clone(),
+        color: logicMagma,
+        hotColor: logicAmberHot,
+        count: 2,
+        speed: 70,
+        spread: math.pi * 2,
+        gravity: -60,
+        drag: 3,
+        life: 0.4,
+        priority: logicPriorityProjectile - 1,
+      ));
+    }
+
     // O jogador é medido pelo corpo acima da posição dos pés.
     final playerCenterY = player.position.y - 48;
     if ((position.x - player.position.x).abs() < 35 &&
@@ -73,6 +103,7 @@ class ForFireball extends PositionComponent {
       parent?.add(ForFireballImpact(
         position: position.clone(), frames: impactFrames,
       ));
+      onImpact?.call(position.clone());
       _consumed = true;
       removeFromParent();
       return;
@@ -83,6 +114,8 @@ class ForFireball extends PositionComponent {
         position: Vector2(position.x, groundY - 22),
         frames: impactFrames,
       ));
+      parent?.add(ScorchMark(position: Vector2(position.x, groundY + 4)));
+      onImpact?.call(Vector2(position.x, groundY - 10));
       _consumed = true;
       removeFromParent();
       return;
@@ -97,6 +130,15 @@ class ForFireball extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (_consumed) return;
+    // Halo aditivo: a bola ilumina o que está em volta.
+    final flicker = 0.85 + 0.15 * math.sin(_age * 40);
+    final center = Offset(size.x / 2, size.y / 2);
+    _haloPaint.shader = Gradient.radial(center, 70 * flicker, [
+      logicAmber.withValues(alpha: 0.55),
+      logicMagma.withValues(alpha: 0.2),
+      logicMagma.withValues(alpha: 0),
+    ], const [0, 0.4, 1]);
+    canvas.drawCircle(center, 70 * flicker, _haloPaint);
     // Os dois rastros apontam para tras do vetor de voo. Cada folha tem oito
     // quadros e roda em um tempo proprio para as brasas nao repetirem a chama.
     canvas.save();
@@ -142,7 +184,11 @@ class ForFireball extends PositionComponent {
 /// Expande o clarão enquanto o projétil deixa o canhão.
 class ForFireballRelease extends PositionComponent {
   ForFireballRelease({required super.position, required this.frames})
-      : super(size: Vector2(132, 96), anchor: Anchor.center);
+      : super(
+          size: Vector2(132, 96),
+          anchor: Anchor.center,
+          priority: logicPriorityImpactFx,
+        );
 
   final List<Sprite> frames;
   double _age = 0;
@@ -187,7 +233,11 @@ class ForFireballRelease extends PositionComponent {
 /// Os seis quadros mostram contato, expansão, pico, fragmentação e extinção.
 class ForFireballImpact extends PositionComponent {
   ForFireballImpact({required super.position, required this.frames})
-      : super(size: Vector2(156, 112), anchor: Anchor.center);
+      : super(
+          size: Vector2(156, 112),
+          anchor: Anchor.center,
+          priority: logicPriorityImpactFx,
+        );
 
   static const frameDuration = 0.075;
   final List<Sprite> frames;

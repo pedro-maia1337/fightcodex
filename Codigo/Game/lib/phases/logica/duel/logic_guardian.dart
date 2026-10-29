@@ -3,8 +3,10 @@ import 'dart:ui';
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
+import 'package:flutter/painting.dart' show TextStyle;
 
-import '../shared/player/player.dart';
+import '../../../shared/player/player.dart';
+import '../logica_fx_config.dart';
 import 'for_fireball.dart';
 import 'while_ground_wave.dart';
 
@@ -25,6 +27,26 @@ enum GuardianMotion {
   dead,
 }
 
+/// Momentos do combate que a câmera e os efeitos precisam ouvir.
+enum GuardianEvent {
+  ifElseWindup,
+  ifElseImpact,
+  forWindup,
+  forShot,
+  forImpact,
+  whileWindup,
+  whilePulse,
+  waveImpact,
+  attackEnd,
+  enrage,
+  deathStart,
+  deathCrack,
+  deathFinal,
+}
+
+typedef GuardianEventListener =
+    void Function(GuardianEvent event, Vector2 at);
+
 /// Sentinela do Fluxo. O golpe if/else escolhe um lado e mantém essa escolha
 /// até o impacto, dando ao jogador tempo para sair da área marcada.
 class LogicGuardian extends PositionComponent {
@@ -33,11 +55,24 @@ class LogicGuardian extends PositionComponent {
     required this.player,
     required this.onDefeated,
     this.arenaWidth = 1672,
+    this.onEvent,
+    this.onWaveTravel,
   }) : super(size: Vector2(420, 280), anchor: Anchor.bottomCenter);
 
   final Player player;
   final void Function() onDefeated;
   final double arenaWidth;
+  final GuardianEventListener? onEvent;
+
+  /// Posição x de cada onda do while enquanto ela corre pelo chão.
+  final void Function(double x)? onWaveTravel;
+
+  /// Falso durante a abertura: a Sentinela respira mas não age.
+  bool engaged = true;
+
+  /// Abaixo da metade da vida o fluxo acelera: recargas mais curtas.
+  bool enraged = false;
+  static const enragedCooldownFactor = 0.72;
 
   static const maxHp = 40;
   static const detectionRange = 520.0;
@@ -113,6 +148,9 @@ class LogicGuardian extends PositionComponent {
   double _muzzleFlash = 0;
   int _facing = -1;
   int _attackDirection = -1;
+  double _recoil = 0;
+  double _recoilDirection = 0;
+  int _deathCracks = 0;
 
   double get animationTime => _time;
   double get impactProgress => (_hurtAge / 0.3).clamp(0.0, 1.0);
@@ -202,7 +240,15 @@ class LogicGuardian extends PositionComponent {
     if (isDefeated) {
       motionState = GuardianMotion.dying;
       _deathClock = 0;
-    } else if (motionState != GuardianMotion.hurt &&
+      _deathCracks = 0;
+      _emit(GuardianEvent.deathStart, corePosition);
+      return true;
+    }
+    if (!enraged && hp <= maxHp / 2) {
+      enraged = true;
+      _emit(GuardianEvent.enrage, corePosition);
+    }
+    if (motionState != GuardianMotion.hurt &&
         motionState != GuardianMotion.ifElseWindup &&
         motionState != GuardianMotion.ifElseStrike &&
         motionState != GuardianMotion.ifElseRecovery &&
@@ -220,8 +266,29 @@ class LogicGuardian extends PositionComponent {
   }
 
   bool receiveSwordHit(int amount, {required double direction, bool heavy = false}) {
-    return takeDamage(amount);
+    if (!takeDamage(amount)) return false;
+    _recoil = heavy ? 0.22 : 0.14;
+    _recoilDirection = direction * (heavy ? 12 : 7);
+    return true;
   }
+
+  /// O cristal do peito, em coordenadas do mundo.
+  Vector2 get corePosition => Vector2(
+    position.x + _coreLocalX - size.x / 2,
+    position.y - size.y + _coreLocalY,
+  );
+
+  static const double _coreLocalX = 210;
+  static const double _coreLocalY = 140;
+
+  /// Boca do canhão do for, em coordenadas do mundo.
+  Vector2 get muzzlePosition =>
+      Vector2(position.x + _attackDirection * 148, position.y - 106);
+
+  void _emit(GuardianEvent event, Vector2 at) => onEvent?.call(event, at);
+
+  double get _cooldown =>
+      enraged ? ifElseCooldown * enragedCooldownFactor : ifElseCooldown;
 
   @override
   void update(double dt) {
@@ -230,16 +297,32 @@ class LogicGuardian extends PositionComponent {
     _hurtAge += dt;
     _flash = math.max(0, _flash - dt);
     _muzzleFlash = math.max(0, _muzzleFlash - dt);
+    _recoil = math.max(0, _recoil - dt);
 
     if (motionState == GuardianMotion.dying) {
       _deathClock += dt;
+      // Rachaduras de luz em intervalos, cada vez mais próximas.
+      final crackAt = 0.25 + _deathCracks * (0.34 - _deathCracks * 0.03);
+      if (_deathCracks < 5 && _deathClock >= crackAt) {
+        _deathCracks++;
+        final spread = Vector2(
+          (_deathCracks.isEven ? 1 : -1) * (20.0 + _deathCracks * 12),
+          -40.0 + _deathCracks * 18,
+        );
+        _emit(GuardianEvent.deathCrack, corePosition + spread);
+      }
       if (_deathClock >= deathDuration) {
         motionState = GuardianMotion.dead;
+        _emit(GuardianEvent.deathFinal, corePosition);
         onDefeated();
       }
       return;
     }
     if (motionState == GuardianMotion.dead) return;
+    if (!engaged) {
+      motionState = GuardianMotion.idle;
+      return;
+    }
 
     // O tempo até o próximo golpe também avança durante a reação de dano.
     _attackCooldown = math.max(0, _attackCooldown - dt);
@@ -286,15 +369,18 @@ class LogicGuardian extends PositionComponent {
       if (_nextAttack == 2) {
         _whileWavesFired = 0;
         motionState = GuardianMotion.whileWindup;
+        _emit(GuardianEvent.whileWindup, _whileOrigin);
       } else if (delta.abs() >= forMinRange &&
           (_nextAttack == 1 || delta.abs() > ifElseReach)) {
         _forTargetX = player.position.x;
         _forTargetY = player.position.y - 48;
         _forShotsFired = 0;
         motionState = GuardianMotion.forWindup;
+        _emit(GuardianEvent.forWindup, muzzlePosition);
       } else {
         _strikeConnected = false;
         motionState = GuardianMotion.ifElseWindup;
+        _emit(GuardianEvent.ifElseWindup, _ifElseImpactPoint);
       }
       return;
     }
@@ -316,6 +402,7 @@ class LogicGuardian extends PositionComponent {
       if (_attackClock >= ifElseWindupDuration) {
         _attackClock -= ifElseWindupDuration;
         motionState = GuardianMotion.ifElseStrike;
+        _emit(GuardianEvent.ifElseImpact, _ifElseImpactPoint);
         _tryIfElseHit();
       }
       return;
@@ -330,9 +417,10 @@ class LogicGuardian extends PositionComponent {
     }
     if (_attackClock >= ifElseRecoveryDuration) {
       _attackClock = 0;
-      _attackCooldown = ifElseCooldown;
+      _attackCooldown = _cooldown;
       _nextAttack = 1;
       motionState = GuardianMotion.idle;
+      _emit(GuardianEvent.attackEnd, corePosition);
     }
   }
 
@@ -359,9 +447,10 @@ class LogicGuardian extends PositionComponent {
     }
     if (_attackClock >= forRecoveryDuration) {
       _attackClock = 0;
-      _attackCooldown = ifElseCooldown;
+      _attackCooldown = _cooldown;
       _nextAttack = 2;
       motionState = GuardianMotion.idle;
+      _emit(GuardianEvent.attackEnd, corePosition);
     }
   }
 
@@ -388,15 +477,23 @@ class LogicGuardian extends PositionComponent {
     }
     if (_attackClock >= whileRecoveryDuration) {
       _attackClock = 0;
-      _attackCooldown = ifElseCooldown;
+      _attackCooldown = _cooldown;
       _nextAttack = 0;
       motionState = GuardianMotion.idle;
+      _emit(GuardianEvent.attackEnd, corePosition);
     }
   }
 
+  Vector2 get _whileOrigin =>
+      Vector2(position.x + _attackDirection * 125, position.y);
+
+  Vector2 get _ifElseImpactPoint =>
+      Vector2(position.x + _attackDirection * 160, position.y - 12);
+
   void _fireWhileWave() {
     _whileWavesFired++;
-    final origin = Vector2(position.x + _attackDirection * 125, position.y);
+    final origin = _whileOrigin;
+    _emit(GuardianEvent.whilePulse, origin.clone());
     if (_whileWavesFired == 1) {
       parent?.add(WhileGroundBurst(
         position: origin.clone(),
@@ -411,13 +508,16 @@ class LogicGuardian extends PositionComponent {
       direction: _attackDirection,
       arenaWidth: arenaWidth,
       isBossDefeated: () => isDefeated,
+      onTravel: onWaveTravel,
+      onImpact: (at) => _emit(GuardianEvent.waveImpact, at),
     ));
   }
 
   void _fireForShot() {
     _forShotsFired++;
     _muzzleFlash = 0.13;
-    final origin = Vector2(position.x + _attackDirection * 148, position.y - 106);
+    final origin = muzzlePosition;
+    _emit(GuardianEvent.forShot, origin.clone());
     final aim = Vector2(_forTargetX - origin.x, _forTargetY - origin.y);
     final velocity = aim.normalized() * 430;
     parent?.add(ForFireballRelease(
@@ -436,6 +536,7 @@ class LogicGuardian extends PositionComponent {
       arenaWidth: arenaWidth,
       groundY: position.y,
       direction: _attackDirection,
+      onImpact: (at) => _emit(GuardianEvent.forImpact, at),
     ));
   }
 
@@ -497,8 +598,46 @@ class LogicGuardian extends PositionComponent {
     };
   }
 
+
+  // -------------------------------------------------------------------------
+  // Render. Coordenadas locais: os pés ficam em (210, 280).
+  // -------------------------------------------------------------------------
+
+  final Paint _glowPaint = Paint()..blendMode = BlendMode.plus;
+  final Paint _fillPaint = Paint();
+  final Paint _strokePaint = Paint()..style = PaintingStyle.stroke;
+
+  static final TextPaint _ifLabel = _label(logicAmberHot);
+  static final TextPaint _elseLabel = _label(const Color(0x9973D9E0));
+
+  static TextPaint _label(Color color) => TextPaint(
+    style: TextStyle(
+      fontFamily: 'PressStart2P',
+      fontSize: 13,
+      color: color,
+      shadows: const [Shadow(color: Color(0xFF07020D), offset: Offset(2, 2))],
+    ),
+  );
+
+  void _glow(Canvas canvas, Offset at, double radius, Color color, double alpha,
+      {double squash = 1}) {
+    if (alpha <= 0.005 || radius <= 0) return;
+    _glowPaint.shader = Gradient.radial(Offset.zero, radius, [
+      color.withValues(alpha: alpha.clamp(0.0, 1.0)),
+      color.withValues(alpha: (alpha * 0.32).clamp(0.0, 1.0)),
+      color.withValues(alpha: 0),
+    ], const [0, 0.4, 1]);
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(1, squash)
+      ..drawCircle(Offset.zero, radius, _glowPaint)
+      ..restore();
+  }
+
   @override
   void render(Canvas canvas) {
+    _renderAura(canvas);
     if (motionState == GuardianMotion.ifElseWindup) {
       _renderIfElseWarning(canvas);
     }
@@ -512,7 +651,7 @@ class LogicGuardian extends PositionComponent {
         width: motionState == GuardianMotion.dead ? 320 : 230,
         height: 17,
       ),
-      Paint()..color = const Color(0x77070915),
+      _fillPaint..color = const Color(0x77070915),
     );
 
     final walking = motionState == GuardianMotion.walking;
@@ -527,10 +666,28 @@ class LogicGuardian extends PositionComponent {
       paint.colorFilter = const ColorFilter.mode(
         Color(0x99CCFCFF), BlendMode.srcATop,
       );
+    } else if (windingUp) {
+      // Um brilho quente sobe pelo corpo enquanto o golpe carrega.
+      final heat = math.sin(_time * 18).abs() * 0.18;
+      paint.colorFilter = ColorFilter.mode(
+        logicAmber.withValues(alpha: heat),
+        BlendMode.srcATop,
+      );
     }
 
     canvas.save();
     canvas.translate(210, 290 - bob);
+    if (_recoil > 0) {
+      final k = _recoil / 0.22;
+      canvas.translate(_recoilDirection * k * k, 0);
+    }
+    if (motionState == GuardianMotion.dying) {
+      final tremble = 2 + _deathClock * 3;
+      canvas.translate(
+        math.sin(_time * 61) * tremble,
+        math.cos(_time * 47) * tremble * 0.4,
+      );
+    }
     if (motionState == GuardianMotion.forFiring) {
       canvas.translate(-_attackDirection * 5 * (_muzzleFlash / 0.13), 0);
     }
@@ -549,6 +706,8 @@ class LogicGuardian extends PositionComponent {
       overridePaint: paint,
     );
     canvas.restore();
+
+    _renderCore(canvas);
     if (motionState == GuardianMotion.ifElseStrike) {
       _renderIfElseImpact(canvas);
     }
@@ -557,6 +716,44 @@ class LogicGuardian extends PositionComponent {
     } else if (motionState == GuardianMotion.forWindup) {
       _renderForCharge(canvas);
     }
+    if (motionState == GuardianMotion.dying) {
+      _renderDeathLight(canvas);
+    }
+  }
+
+  /// Aura atrás do corpo: um respiro âmbar, ciano-magma quando enfurecida.
+  void _renderAura(Canvas canvas) {
+    if (motionState == GuardianMotion.dead) return;
+    final breathe = 0.5 + 0.5 * math.sin(_time * (enraged ? 4.2 : 1.6));
+    final base = enraged ? 0.32 : 0.16;
+    _glow(
+      canvas,
+      const Offset(210, 160),
+      170 + 18 * breathe,
+      enraged ? logicMagma : logicAmber,
+      base + 0.1 * breathe,
+      squash: 0.9,
+    );
+    if (enraged) {
+      _glow(canvas, const Offset(210, 150), 120, logicCyan, 0.12 + 0.1 * breathe);
+    }
+  }
+
+  /// O cristal do peito pulsa; carrega forte antes de cada golpe.
+  void _renderCore(Canvas canvas) {
+    if (motionState == GuardianMotion.dead) return;
+    final at = Offset(_coreLocalX, _coreLocalY + (whilePoseFrame == 3 ? 8 : 0));
+    final charge = windingUp ? (_attackClock / 0.7).clamp(0.0, 1.0) : 0.0;
+    final pulse = 0.5 + 0.5 * math.sin(_time * (enraged ? 7 : 3.4));
+    // Luz larga e suave: as poses não deixam o cristal sempre no mesmo
+    // pixel, então o brilho banha o peito em vez de marcar um ponto.
+    _glow(
+      canvas,
+      at,
+      48 + 12 * pulse + 34 * charge,
+      enraged ? logicCyanHot : logicCyan,
+      0.16 + 0.1 * pulse + 0.32 * charge,
+    );
   }
 
   void _renderWhileGroundCharge(Canvas canvas) {
@@ -565,17 +762,37 @@ class LogicGuardian extends PositionComponent {
         : 1.0;
     final foot = Offset(210 + _attackDirection * 125, 272);
     final width = 95 + progress * 155;
+    _glow(canvas, foot, width * 0.7, logicCyan, 0.25 + 0.4 * progress,
+        squash: 0.22);
     canvas.drawOval(
       Rect.fromCenter(center: foot, width: width, height: 10 + progress * 9),
-      Paint()..color = Color.fromARGB((65 + 95 * progress).round(), 42, 241, 231),
+      _fillPaint
+        ..color = Color.fromARGB((65 + 95 * progress).round(), 42, 241, 231),
     );
-    final line = Paint()
+    // Faixa de perigo apontando para onde as ondas vão correr.
+    final lane = Rect.fromLTWH(
+      _attackDirection > 0 ? foot.dx : foot.dx - 520 * progress,
+      262,
+      520 * progress,
+      14,
+    );
+    _glowPaint.shader = Gradient.linear(
+      Offset(foot.dx, 0),
+      Offset(foot.dx + _attackDirection * 520, 0),
+      [
+        logicCyan.withValues(alpha: 0.4 * progress),
+        logicCyan.withValues(alpha: 0),
+      ],
+    );
+    canvas.drawRect(lane, _glowPaint);
+    final line = _strokePaint
       ..color = Color.fromARGB((100 + 135 * progress).round(), 113, 255, 250)
       ..strokeWidth = 2 + progress * 2;
     for (var i = 0; i < 4; i++) {
       final x = foot.dx + _attackDirection * (28 + i * 47);
+      final hop = math.sin(_time * 14 - i * 0.9).abs() * 5 * progress;
       canvas.drawArc(
-        Rect.fromCenter(center: Offset(x, 269), width: 16, height: 13),
+        Rect.fromCenter(center: Offset(x, 269 - hop), width: 16, height: 13),
         math.pi,
         math.pi,
         false,
@@ -592,11 +809,12 @@ class LogicGuardian extends PositionComponent {
             width: 30 + 145 * spread,
             height: 8 + 25 * spread,
           ),
-          Paint()
+          _strokePaint
             ..color = Color.fromARGB((220 * (1 - spread)).round(), 148, 255, 250)
-            ..style = PaintingStyle.stroke
             ..strokeWidth = 4 * (1 - spread) + 1,
         );
+        _glow(canvas, foot, 90 * (1 - spread) + 20, logicCyanHot,
+            0.6 * (1 - spread), squash: 0.35);
       }
     }
   }
@@ -604,37 +822,100 @@ class LogicGuardian extends PositionComponent {
   void _renderForCharge(Canvas canvas) {
     final progress = (_attackClock / forWindupDuration).clamp(0.0, 1.0);
     final center = Offset(210 + _attackDirection * 148, 174);
-    final charge = Paint()
+
+    // Linha de mira tracejada até o alvo travado no início da sequência.
+    final target = Offset(
+      _forTargetX - position.x + 210,
+      _forTargetY - position.y + 280,
+    );
+    final aim = target - center;
+    final length = aim.distance;
+    if (length > 1) {
+      final dir = aim / length;
+      final dash = _strokePaint
+        ..color = logicMagma.withValues(alpha: 0.25 + 0.5 * progress)
+        ..strokeWidth = 2;
+      final march = (_time * 160) % 24;
+      for (var d = march; d < length; d += 24) {
+        final a = center + dir * d;
+        final b = center + dir * math.min(d + 12, length);
+        canvas.drawLine(a, b, dash);
+      }
+      _strokePaint
+        ..color = logicMagma.withValues(alpha: 0.5 + 0.4 * progress)
+        ..strokeWidth = 2;
+      final r = 16 - 6 * progress;
+      canvas
+        ..drawCircle(target, r, _strokePaint)
+        ..drawLine(target - Offset(r + 6, 0), target - Offset(r - 4, 0), _strokePaint)
+        ..drawLine(target + Offset(r + 6, 0), target + Offset(r - 4, 0), _strokePaint);
+    }
+
+    _glow(canvas, center, 30 + 50 * progress, logicMagma, 0.3 + 0.5 * progress);
+    final charge = _strokePaint
       ..color = Color.fromARGB((80 + progress * 145).round(), 77, 240, 247)
-      ..style = PaintingStyle.stroke
       ..strokeWidth = 2 + progress * 2;
+    final radius = 12 + progress * 16;
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: 12 + progress * 16),
+      Rect.fromCircle(center: center, radius: radius),
       _time * 4,
       math.pi * 1.35,
       false,
       charge,
     );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius + 7),
+      -_time * 6,
+      math.pi * 0.8,
+      false,
+      charge..strokeWidth = 1.5,
+    );
+    // Três marcas: uma por iteração do laço que vai disparar.
+    for (var i = 0; i < forShotCount; i++) {
+      final a = -math.pi / 2 + (i - 1) * 0.55;
+      final lit = progress > (i + 1) / (forShotCount + 1);
+      final pip = center + Offset(math.cos(a), math.sin(a)) * (radius + 14);
+      canvas.drawCircle(
+        pip,
+        lit ? 3.5 : 2.5,
+        _fillPaint..color = lit ? logicAmberHot : const Color(0x664DF0F7),
+      );
+    }
     canvas.drawCircle(
       center,
       5 + 8 * progress,
-      Paint()..color = Color.fromARGB((80 + progress * 155).round(), 255, 170, 53),
+      _fillPaint
+        ..color = Color.fromARGB((80 + progress * 155).round(), 255, 170, 53),
     );
   }
 
   void _renderForMuzzleFlash(Canvas canvas) {
     final intensity = _muzzleFlash / 0.13;
     final center = Offset(210 + _attackDirection * 148, 174);
+    _glow(canvas, center, 70 * (0.6 + 0.4 * intensity), logicMagma, 0.9 * intensity);
     canvas.drawCircle(
       center,
       18 + 16 * (1 - intensity),
-      Paint()..color = Color.fromARGB((110 * intensity).round(), 255, 133, 20),
+      _fillPaint..color = Color.fromARGB((110 * intensity).round(), 255, 133, 20),
     );
     canvas.drawCircle(
       center,
       10 + 9 * intensity,
-      Paint()..color = Color.fromARGB((220 * intensity).round(), 255, 225, 119),
+      _fillPaint..color = Color.fromARGB((220 * intensity).round(), 255, 225, 119),
     );
+    // Raios curtos saindo da boca do canhão.
+    final ray = _strokePaint
+      ..color = logicAmberHot.withValues(alpha: intensity)
+      ..strokeWidth = 2.5 * intensity + 0.5;
+    for (var i = -1; i <= 1; i++) {
+      final a = (_attackDirection > 0 ? 0.0 : math.pi) + i * 0.45;
+      final dir = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(
+        center + dir * 14,
+        center + dir * (30 + 26 * (1 - intensity)),
+        ray,
+      );
+    }
   }
 
   void _renderIfElseWarning(Canvas canvas) {
@@ -645,34 +926,68 @@ class LogicGuardian extends PositionComponent {
       width: 210,
       height: 22,
     );
-    final glow = Paint()
+    final other = target.shift(Offset(-side * 320.0, 0));
+
+    // O ramo "else" fica apagado: é o lado seguro.
+    canvas.drawOval(
+      other,
+      _strokePaint
+        ..color = const Color(0x5573D9E0)
+        ..strokeWidth = 2,
+    );
+    _elseLabel.render(
+      canvas,
+      'else',
+      Vector2(other.center.dx, 236),
+      anchor: Anchor.center,
+    );
+
+    // O ramo "if" escolhido enche de fora para dentro até o impacto.
+    final glow = _fillPaint
       ..color = Color.lerp(
         const Color(0x336EEDEB),
         const Color(0xAAFFC16A),
         progress,
       )!;
     canvas.drawOval(target, glow);
-    final outline = Paint()
+    _glow(canvas, target.center, 120 * (0.5 + 0.5 * progress), logicAmber,
+        0.2 + 0.5 * progress, squash: 0.25);
+    final danger = Rect.fromCenter(
+      center: target.center,
+      width: target.width * progress,
+      height: target.height * progress,
+    );
+    canvas.drawOval(
+      danger,
+      _fillPaint..color = logicMagma.withValues(alpha: 0.35 + 0.3 * progress),
+    );
+    final outline = _strokePaint
       ..color = const Color(0xFFFFD17C)
-      ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
-    final left = target.left;
-    final right = target.right;
-    for (final x in <double>[left, right]) {
+    final inset = 18 * (1 - progress);
+    for (final x in <double>[target.left + inset, target.right - inset]) {
       canvas.drawLine(Offset(x, 247), Offset(x, 267), outline);
     }
+    final blink = progress > 0.7 && (_time * 16).floor().isEven;
+    _ifLabel.render(
+      canvas,
+      blink ? 'if !' : 'if',
+      Vector2(target.center.dx, 232 - 6 * progress),
+      anchor: Anchor.center,
+    );
   }
 
   void _renderIfElseImpact(Canvas canvas) {
     final progress = (_attackClock / ifElseStrikeDuration).clamp(0.0, 1.0);
     final center = Offset(210 + _attackDirection * 160, 264);
-    final ring = Paint()
+    _glow(canvas, center, 150 * (1 - progress * 0.5), logicAmberHot,
+        0.85 * (1 - progress), squash: 0.4);
+    final ring = _strokePaint
       ..color = Color.lerp(
         const Color(0xEFFFF0AA),
         const Color(0x00A7FDFF),
         progress,
       )!
-      ..style = PaintingStyle.stroke
       ..strokeWidth = 5 * (1 - progress) + 1;
     canvas.drawOval(
       Rect.fromCenter(
@@ -682,7 +997,7 @@ class LogicGuardian extends PositionComponent {
       ),
       ring,
     );
-    final spark = Paint()..color = const Color(0xFF8FF6F1);
+    final spark = _strokePaint..color = const Color(0xFF8FF6F1);
     for (var i = 0; i < 4; i++) {
       final dx = (i - 1.5) * (18 + 16 * progress);
       final tip = Offset(
@@ -695,5 +1010,26 @@ class LogicGuardian extends PositionComponent {
         spark..strokeWidth = 2 * (1 - progress),
       );
     }
+  }
+
+  /// Rachaduras de luz que escapam do núcleo enquanto a Sentinela cai.
+  void _renderDeathLight(Canvas canvas) {
+    final k = (_deathClock / deathDuration).clamp(0.0, 1.0);
+    final core = Offset(_coreLocalX, _coreLocalY);
+    _glow(canvas, core, 60 + 220 * k * k, logicCyanHot, 0.35 + 0.6 * k);
+    final beam = _strokePaint
+      ..color = logicCyanHot.withValues(alpha: 0.4 + 0.5 * k)
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < _deathCracks; i++) {
+      final a = -math.pi / 2 + (i - 2) * 0.62 + math.sin(i * 7.1) * 0.2;
+      final len = 70 + 40 * k + i * 12;
+      beam.strokeWidth = 3 + 5 * k;
+      canvas.drawLine(
+        core,
+        core + Offset(math.cos(a), math.sin(a)) * len,
+        beam,
+      );
+    }
+    beam.strokeCap = StrokeCap.butt;
   }
 }

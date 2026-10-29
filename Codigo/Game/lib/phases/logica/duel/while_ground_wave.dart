@@ -1,8 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../shared/player/player.dart';
+import '../../../shared/player/player.dart';
+import '../fx/logic_fx.dart';
+import '../logica_fx_config.dart';
 
 /// Lê oito quadros na ordem de uma folha 4x2, sem as divisórias da imagem.
 List<Sprite> whileAttackFrames(Image sheet) {
@@ -29,7 +32,13 @@ class WhileGroundWave extends PositionComponent {
     required this.direction,
     required this.arenaWidth,
     required this.isBossDefeated,
-  }) : super(size: Vector2(154, 82), anchor: Anchor.bottomCenter);
+    this.onTravel,
+    this.onImpact,
+  }) : super(
+         size: Vector2(154, 82),
+         anchor: Anchor.bottomCenter,
+         priority: logicPriorityProjectile,
+       );
 
   static const speed = 390.0;
   static const frameDuration = 0.065;
@@ -39,8 +48,12 @@ class WhileGroundWave extends PositionComponent {
   final int direction;
   final double arenaWidth;
   final bool Function() isBossDefeated;
+  final void Function(double x)? onTravel;
+  final void Function(Vector2 at)? onImpact;
   double _age = 0;
+  double _sprayClock = 0;
   bool _hit = false;
+  final Paint _glowPaint = Paint()..blendMode = BlendMode.plus;
   int get frameIndex => (_age / frameDuration).floor() % frames.length;
 
   @override
@@ -52,6 +65,25 @@ class WhileGroundWave extends PositionComponent {
     }
     _age += dt;
     position.x += direction * speed * dt;
+    onTravel?.call(position.x);
+
+    // Respingos de energia saltando da crista.
+    _sprayClock -= dt;
+    if (_sprayClock <= 0) {
+      _sprayClock = 0.07;
+      parent?.add(SparkBurst(
+        position: Vector2(position.x - direction * 20, position.y - 30),
+        color: logicCyan,
+        hotColor: logicCyanHot,
+        count: 2,
+        speed: 160,
+        spread: 0.9,
+        angle: -math.pi / 2 - direction * 0.5,
+        gravity: 700,
+        life: 0.4,
+        priority: logicPriorityProjectile - 1,
+      ));
+    }
 
     final nearPlayer = (position.x - player.position.x).abs() < 39;
     final nearGround = player.position.y >= position.y - 60;
@@ -65,6 +97,7 @@ class WhileGroundWave extends PositionComponent {
         frames: impactFrames,
         direction: direction,
       ));
+      onImpact?.call(position.clone());
       removeFromParent();
       return;
     }
@@ -75,6 +108,20 @@ class WhileGroundWave extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    final base = Offset(size.x / 2, size.y - 4);
+    final pulse = 0.8 + 0.2 * math.sin(_age * 30);
+    _glowPaint.shader = Gradient.radial(base, 110, [
+      logicCyan.withValues(alpha: 0.5 * pulse),
+      logicCyan.withValues(alpha: 0.15),
+      logicCyan.withValues(alpha: 0),
+    ], const [0, 0.4, 1]);
+    canvas
+      ..save()
+      ..translate(base.dx, base.dy)
+      ..scale(1, 0.45)
+      ..translate(-base.dx, -base.dy)
+      ..drawCircle(base, 110, _glowPaint)
+      ..restore();
     canvas.drawOval(
       Rect.fromCenter(center: Offset(size.x / 2, size.y - 3), width: 105, height: 8),
       Paint()..color = const Color(0x8878FFFF),
@@ -95,7 +142,7 @@ class WhileGroundWave extends PositionComponent {
 /// A bomba toca o piso e se abre em agua energizada antes da primeira onda.
 class WhileGroundBurst extends PositionComponent {
   WhileGroundBurst({required super.position, required this.frames})
-      : super(size: Vector2(190, 132), anchor: Anchor.bottomCenter, priority: 2);
+      : super(size: Vector2(190, 132), anchor: Anchor.bottomCenter, priority: logicPriorityImpactFx);
 
   static const frameDuration = 0.07;
   final List<Sprite> frames;
@@ -128,7 +175,7 @@ class WhileGroundImpact extends PositionComponent {
     required super.position,
     required this.frames,
     required this.direction,
-  }) : super(size: Vector2(160, 100), anchor: Anchor.bottomCenter, priority: 2);
+  }) : super(size: Vector2(160, 100), anchor: Anchor.bottomCenter, priority: logicPriorityImpactFx);
 
   static const frameDuration = 0.075;
   final List<Sprite> frames;

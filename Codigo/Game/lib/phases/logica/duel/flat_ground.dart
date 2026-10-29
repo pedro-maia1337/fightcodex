@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
-import '../shared/physics/player_platform.dart';
+import '../../../shared/physics/player_platform.dart';
+import '../logica_fx_config.dart';
 
 /// One permanent floor across the entire arena, without gaps or removal states.
 class FlatGround extends PositionComponent implements PlayerPlatform {
   FlatGround({required this.groundWidth, required double top, this.texture})
-    : super(position: Vector2(groundWidth / 2, top));
+    : super(position: Vector2(groundWidth / 2, top), priority: logicPriorityGround);
   final double groundWidth;
   final String? texture;
   Sprite? _textureSprite;

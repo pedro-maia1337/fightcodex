@@ -5,14 +5,19 @@ import 'package:linked_list_first_phase/phases/logica/duel/logic_duel_game.dart'
 import 'package:linked_list_first_phase/phases/logica/duel/for_fireball.dart';
 import 'package:linked_list_first_phase/phases/logica/duel/logic_guardian.dart';
 import 'package:linked_list_first_phase/phases/logica/duel/while_ground_wave.dart';
-import 'package:linked_list_first_phase/phases/logica/fx/scene_parallax_layer.dart';
-import 'package:linked_list_first_phase/phases/logica/shared/player/player.dart';
+import 'package:linked_list_first_phase/phases/logica/combat/logic_duel_director.dart';
+import 'package:linked_list_first_phase/phases/logica/logica_fx_config.dart';
+import 'package:linked_list_first_phase/shared/fx/scene_parallax_layer.dart';
+import 'package:linked_list_first_phase/shared/player/player.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<LogicDuelGame> boot({void Function(bool)? onFinished}) async {
-    final game = LogicDuelGame(onFinished: onFinished);
+  Future<LogicDuelGame> boot({
+    void Function(bool)? onFinished,
+    bool playIntro = false,
+  }) async {
+    final game = LogicDuelGame(onFinished: onFinished, playIntro: playIntro);
     game.onGameResize(Vector2(1672, 941));
     // ignore: invalid_use_of_internal_member
     await game.load();
@@ -34,7 +39,72 @@ void main() {
     expect(game.player, isA<Player>());
     expect(game.player.position.x, LogicDuelGame.spawnX);
     expect(game.ground.platformTopY, LogicDuelGame.floorTop);
-    expect(game.world.children.whereType<SceneParallaxLayer>().length, 4);
+    expect(game.world.children.whereType<SceneParallaxLayer>().length, 3);
+    expect(game.player.sword, same(logicSwordTuning));
+  });
+
+  test('abertura trava o duelo e libera ao terminar', () async {
+    final game = await boot(playIntro: true);
+    expect(game.director.stage, DuelStage.intro);
+    expect(game.player.controlsLocked, isTrue);
+    expect(game.boss.engaged, isFalse);
+    game.boss.position.x = game.player.position.x + 180;
+    for (var i = 0; i < 120; i++) game.update(1 / 60);
+    expect(game.boss.windingUp, isFalse);
+    for (var i = 0; i < 60; i++) game.update(1 / 60);
+    expect(game.director.stage, DuelStage.playing);
+    expect(game.player.controlsLocked, isFalse);
+    expect(game.boss.engaged, isTrue);
+  });
+
+  test('câmera segue o jogador também na vertical, como na Árvore', () async {
+    final game = await boot();
+    for (var i = 0; i < 60; i++) game.update(1 / 60);
+    final restY = game.camera.viewfinder.position.y;
+    game.player.position.y = LogicDuelGame.floorTop - 260;
+    for (var i = 0; i < 10; i++) {
+      game.player.position.y = LogicDuelGame.floorTop - 260;
+      game.update(1 / 60);
+    }
+    expect(game.camera.viewfinder.position.y, lessThan(restY));
+  });
+
+  test('golpe da espada usa o feedback da Árvore: hit-stop e efeitos', () async {
+    final game = await boot();
+    for (var i = 0; i < 4; i++) game.update(1 / 60);
+    game.boss.position.x = game.player.position.x + 140;
+    final before = game.boss.hp;
+    expect(game.player.requestAttack(), isTrue);
+    var hitAt = -1;
+    for (var i = 0; i < 20 && hitAt < 0; i++) {
+      game.update(1 / 60);
+      if (game.boss.hp < before) hitAt = i;
+    }
+    expect(hitAt, greaterThanOrEqualTo(0));
+    expect(before - game.boss.hp, logicSwingDamage);
+    // O hit-stop congela o mundo por alguns quadros logo após o contato.
+    final frozenX = game.player.position.x;
+    game.update(1 / 60);
+    expect(game.player.position.x, frozenX);
+  });
+
+  test('metade da vida enfurece a Sentinela uma única vez', () async {
+    final game = await boot();
+    expect(game.boss.enraged, isFalse);
+    game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
+    expect(game.boss.enraged, isTrue);
+    expect(game.director.actLabel, contains('FASE 2'));
+  });
+
+  test('derrota toca a cinemática antes de encerrar', () async {
+    final outcomes = <bool>[];
+    final game = await boot(onFinished: outcomes.add);
+    game.player.hp = 1;
+    expect(game.player.takeCombatDamage(1, reason: 'teste'), isTrue);
+    expect(game.director.stage, DuelStage.defeated);
+    expect(outcomes, isEmpty);
+    for (var i = 0; i < 240 && outcomes.isEmpty; i++) game.update(1 / 60);
+    expect(outcomes, [false]);
   });
 
   test('teclas movem o Player original e a câmera o acompanha', () async {
@@ -104,8 +174,13 @@ void main() {
     expect(game.boss.motionState, GuardianMotion.dying);
     expect(outcomes, isEmpty);
 
-    for (var i = 0; i < 60; i++) game.update(1 / 60);
+    for (var i = 0; i < 240 && game.boss.motionState != GuardianMotion.dead; i++) {
+      game.update(1 / 60);
+    }
     expect(game.boss.motionState, GuardianMotion.dead);
+    // A tomada final segura um instante antes de encerrar a fase.
+    expect(outcomes, isEmpty);
+    for (var i = 0; i < 240 && outcomes.isEmpty; i++) game.update(1 / 60);
     expect(outcomes, [true]);
     expect(game.paused, isTrue);
   });
