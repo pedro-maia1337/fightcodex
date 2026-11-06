@@ -15,11 +15,16 @@ import '../../../shared/fx/parallax_backdrop.dart';
 import '../../../shared/fx/scene_parallax_layer.dart';
 import '../../../shared/fx/sprite_burst.dart';
 import '../../../shared/hud/boss_hud.dart';
+import '../traversal/temple_arches_layer.dart';
+import '../combat/logic_attack_hud.dart';
 import '../../../shared/player/player.dart';
 import '../combat/logic_duel_director.dart';
 import '../combat/logic_sword_combat.dart';
+import '../combat/for_orb_combat.dart';
 import '../fx/temple_atmosphere.dart';
 import '../logica_fx_config.dart';
+import '../traversal/bridge_arena.dart';
+import '../fx/logic_fx.dart';
 import 'flat_ground.dart';
 import 'logic_guardian.dart';
 
@@ -32,12 +37,32 @@ const BossHudPalette logicHudPalette = BossHudPalette(
 );
 
 /// Fase de lógica com o mesmo Player, ataque e câmera da Árvore Binária.
-class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection {
-  LogicDuelGame({this.onFinished, this.onExit, this.playIntro = true}) {
+class LogicDuelGame extends FlameGame
+    with KeyboardEvents, HasCollisionDetection {
+  LogicDuelGame({
+    this.onFinished,
+    this.onExit,
+    this.playIntro = true,
+    this.withBridgeArena = false,
+    this.checkpoint = 0,
+    this.onCheckpoint,
+  }) {
     pauseWhenBackgrounded = false;
   }
   final void Function(bool won)? onFinished;
   final void Function()? onExit;
+  final bool withBridgeArena;
+  final int checkpoint;
+  final void Function(int)? onCheckpoint;
+  LogicBridgeArena? bridges;
+  ForOrbCombat? forCombat;
+  bool _arenaEntered = false;
+  bool get arenaEntered => !withBridgeArena || _arenaEntered;
+  double get worldWidth =>
+      withBridgeArena ? LogicBridgeArena.width : arenaWidth;
+  Vector2 get _spawn => withBridgeArena
+      ? LogicBridgeArena.spawnFor(checkpoint)
+      : Vector2(spawnX, floorTop);
 
   /// Abre com a apresentação da Sentinela. Os testes desligam.
   final bool playIntro;
@@ -64,10 +89,8 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
   bool _finished = false;
 
   /// Onde a câmera repousa com o jogador no chão; referência do parallax.
-  static final Vector2 _cameraRest = Vector2(
-    arenaWidth / 2,
-    floorTop - logicVerticalLookahead,
-  );
+  Vector2 get _cameraRest =>
+      Vector2(worldWidth / 2, floorTop - logicVerticalLookahead);
 
   Vector2 get _visibleSize => Vector2(
     sceneWidth / logicCameraZoomFactor,
@@ -79,47 +102,84 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
     images.prefix = 'assets/';
     camera.viewfinder
       ..visibleGameSize = _visibleSize
-      ..position = _cameraRest.clone()
+      ..position = Vector2(_spawn.x, _cameraRest.y)
       ..anchor = Anchor.center;
 
     await _addBackdrop();
     ground = FlatGround(
-      groundWidth: arenaWidth,
+      groundWidth: withBridgeArena ? LogicBridgeArena.centerWidth : arenaWidth,
       top: floorTop,
       texture: 'phases/logica/temple/temple-ground.png',
+      textureTileWidth: withBridgeArena ? 1086 : null,
     );
+    ground.position.x = worldWidth / 2;
     await world.add(ground);
-    floorRunes = FloorRunes(arenaWidth: arenaWidth, floorTop: floorTop);
+    floorRunes = FloorRunes(
+      arenaWidth: ground.groundWidth,
+      floorTop: floorTop,
+      startX: ground.position.x - ground.groundWidth / 2,
+    );
     await world.add(floorRunes);
 
     player = Player(
-      position: Vector2(spawnX, floorTop),
+      position: _spawn,
       getPressedKeys: () => _keyboard,
       deathZoneY: arenaHeight + 100,
-      respawnPosition: Vector2(spawnX, floorTop),
+      respawnPosition: _spawn,
+      respawnPointProvider: withBridgeArena
+          ? () => LogicBridgeArena.spawnFor(bridges?.checkpoint ?? checkpoint)
+          : null,
       displayScale: logicPlayerDisplayScale,
       sword: logicSwordTuning,
       onDeath: () => player.takeCombatDamage(1, reason: 'queda'),
-      onDamaged: (_, _) => director.playerHurt(),
+      onDamaged: (_, _) {
+        if (player.isDefeated) forCombat?.stop();
+        director.playerHurt();
+      },
       onLanded: (foot, _) => _spawnLandingDust(foot),
-      onSwordContact: (target) => swordCombat.onContact(target),
+      onSwordContact: _onSwordContact,
     );
     await world.add(player);
+    if (withBridgeArena) {
+      // Nesta arena a lâmina também acerta alvos menores contidos no golpe.
+      player.swordHitbox.hitbox.isSolid = true;
+    }
+
+    if (withBridgeArena) {
+      bridges = LogicBridgeArena(
+        player: player,
+        checkpoint: checkpoint,
+        onActivated: _onCrystalActivated,
+      );
+      await world.add(bridges!);
+    }
 
     boss = LogicGuardian(
-      position: Vector2(logicBossSpawnX, floorTop),
-      arenaWidth: arenaWidth,
+      position: Vector2(
+        withBridgeArena ? LogicBridgeArena.centerX : logicBossSpawnX,
+        floorTop,
+      ),
+      arenaWidth: worldWidth,
+      stationary: withBridgeArena,
+      surfaceYAt: withBridgeArena ? bridges!.surfaceYAt : null,
       player: player,
       onDefeated: () => director.onBossDefeated(),
-      onEvent: (event, at) => director.onGuardianEvent(event, at),
+      onEvent: _onGuardianEvent,
       onWaveTravel: (x) => floorRunes.energize(x, strength: 0.8),
     );
     await world.add(boss);
 
-    await world.add(CodeMotes(camera: camera, floorTop: floorTop, count: 18, front: true));
+    await world.add(
+      CodeMotes(camera: camera, floorTop: floorTop, count: 18, front: true),
+    );
 
     arenaDim = ArenaDim(
-      bounds: Rect.fromLTWH(-arenaWidth, -arenaHeight, arenaWidth * 3, arenaHeight * 3),
+      bounds: Rect.fromLTWH(
+        -worldWidth,
+        -arenaHeight,
+        worldWidth * 3,
+        arenaHeight * 3,
+      ),
       priority: logicPriorityDim,
     );
     await world.add(arenaDim);
@@ -127,7 +187,7 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
     cameraDirector = CameraDirector(
       camera: camera,
       target: player,
-      worldWidth: arenaWidth,
+      worldWidth: worldWidth,
       worldHeight: arenaHeight,
       followVertical: true,
       verticalLookahead: logicVerticalLookahead,
@@ -142,17 +202,18 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
     );
     hud = BossHud(
       playerHp: () => player.hp,
-      actLabel: () => director.actLabel,
+      actLabel: () => arenaEntered ? director.actLabel : 'PONTES DO FLUXO',
+      showBoss: () => arenaEntered,
       bossName: logicBossName,
       bossHp: () => boss.hp / LogicGuardian.maxHp,
       bossThresholds: () => const [0.5],
-      bossExposed: () => 0,
+      bossExposed: () => withBridgeArena && boss.exposed ? 1 : 0,
+      exposedLabel: 'CONTRA-ATAQUE',
       hidden: () => director.inCinematic,
       palette: logicHudPalette,
       priority: logicPriorityHud,
     );
     await camera.viewport.addAll([
-      await _foregroundFrame(),
       ScreenGrade(camera: camera, lowHealth: () => player.hp <= 2),
       cinematicOverlay,
       hud,
@@ -180,62 +241,210 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
       cameraDirector: cameraDirector,
       overlay: cinematicOverlay,
       time: cinematicTime,
-      canHit: () => director.canHit,
+      canHit: () => arenaEntered && director.canHit,
     );
 
-    if (playIntro) director.startIntro();
+    if (withBridgeArena) {
+      forCombat = ForOrbCombat(
+        boss: boss,
+        bridges: bridges!,
+        center: ground,
+        announce: hud.announce,
+      );
+      boss.orbSequenceActive = true;
+      boss.codeCombatUpdate = forCombat!.update;
+      await camera.viewport.add(
+        LogicAttackHud(
+          combat: forCombat!,
+          hidden: () => !arenaEntered || director.inCinematic,
+        ),
+      );
+    }
+
+    if (!withBridgeArena) {
+      _arenaEntered = true;
+      if (playIntro) director.startIntro();
+    } else {
+      boss.engaged = false;
+      hud.announce('golpeie os cristais para trocar as pontes');
+    }
   }
 
   Future<void> _addBackdrop() async {
     await world.add(SkyFill(camera: camera, color: logicSkyFill));
-    await _addParallaxLayer('phases/logica/temple/temple-sky.png', 0.05, logicPrioritySkyFar);
-    await _addParallaxLayer('phases/logica/temple/temple-city.png', 0.12, logicPriorityCity);
-    await world.add(LightShafts(camera: camera, arenaWidth: arenaWidth, floorTop: floorTop));
+    await _addParallaxLayer(
+      'phases/logica/temple/temple-sky.png',
+      0.05,
+      logicPrioritySkyFar,
+    );
+    await _addParallaxLayer(
+      'phases/logica/temple/temple-city.png',
+      0.12,
+      logicPriorityCity,
+    );
+    await world.add(
+      LightShafts(camera: camera, arenaWidth: worldWidth, floorTop: floorTop),
+    );
     final arches = await _addParallaxLayer(
-      'phases/logica/temple/temple-arches.png', 0.20, logicPriorityArches,
+      'phases/logica/temple/temple-arches.png',
+      0.20,
+      logicPriorityArches,
       alignArchesToFloor: true,
     );
     await world.add(LanternGlows(layer: arches, camera: camera));
     await world.add(CodeMotes(camera: camera, floorTop: floorTop));
   }
 
-  Future<SceneParallaxLayer> _addParallaxLayer(String assetPath, double factor, int priority,
-      {bool alignArchesToFloor = false}) async {
+  Future<SceneParallaxLayer> _addParallaxLayer(
+    String assetPath,
+    double factor,
+    int priority, {
+    bool alignArchesToFloor = false,
+  }) async {
     final image = await Flame.images.load(assetPath);
     // A tomada mais aberta (o while) define quanto a camada precisa cobrir.
     final visible = _visibleSize / logicWhileFrameZoom;
-    final maxDeltaX = (arenaWidth - visible.x) / 2;
+    final maxDeltaX = (worldWidth - visible.x) / 2;
     final maxDeltaY = (arenaHeight - visible.y) / 2;
-    final width = math.max(image.width.toDouble(),
-        (visible.x + 2 * factor * maxDeltaX) * logicParallaxMarginSafety);
-    final height = math.max(image.height.toDouble(),
-        (visible.y + 2 * factor * maxDeltaY) * logicParallaxMarginSafety);
-    final layer = SceneParallaxLayer(
-      camera: camera, sprite: Sprite(image), parallaxFactor: factor,
-      size: Vector2(width, height),
-      position: Vector2(_cameraRest.x - width / 2,
-          alignArchesToFloor ? floorTop - height * 715 / 941 : 0),
-      referencePosition: _cameraRest.clone(), priority: priority,
-    );
+    // Uma escala uniforme preserva as proporções e mostra mais da paisagem.
+    final scale =
+        math.max(
+          (visible.x + 2 * factor * maxDeltaX) / image.width,
+          (visible.y + 2 * factor * maxDeltaY) / image.height,
+        ) *
+        logicParallaxMarginSafety;
+    final width = image.width * scale;
+    final height = image.height * scale;
+    final layer = alignArchesToFloor
+        ? TempleArchesLayer(
+            camera: camera,
+            sprite: Sprite(image),
+            parallaxFactor: factor,
+            verticalParallaxFactor: 1,
+            size: Vector2(width, height),
+            position: Vector2(
+              _cameraRest.x - width / 2,
+              floorTop + 3 - height * 715 / 941,
+            ),
+            referencePosition: _cameraRest.clone(),
+            priority: priority,
+          )
+        : SceneParallaxLayer(
+            camera: camera,
+            sprite: Sprite(image),
+            parallaxFactor: factor,
+            // Os pilares pertencem ao piso: saltar não pode levantar suas bases.
+            verticalParallaxFactor: alignArchesToFloor ? 1 : factor,
+            size: Vector2(width, height),
+            position: Vector2(
+              _cameraRest.x - width / 2,
+              alignArchesToFloor
+                  ? floorTop + 3 - height * 715 / 941
+                  : _cameraRest.y - height / 2,
+            ),
+            referencePosition: _cameraRest.clone(),
+            priority: priority,
+          );
     await world.add(layer);
     return layer;
   }
 
-  Future<ForegroundFrame> _foregroundFrame() async => ForegroundFrame(
-    camera: camera,
-    sprite: Sprite(await Flame.images.load('phases/logica/temple/temple-foreground.png')),
-    reference: _cameraRest.clone(),
-  );
-
   Future<void> _spawnLandingDust(Vector2 foot) async {
     await world.add(await SpriteBurst.dustPoof(foot));
+  }
+
+  void _onCrystalActivated(BridgeCrystal crystal) {
+    onCheckpoint?.call(crystal.index);
+    hud.announce('caminho alterado · checkpoint');
+    world
+      ..add(
+        GlowPulse(
+          position: crystal.position - Vector2(0, 40),
+          color: logicCyan,
+          radius: 95,
+          duration: 0.4,
+        ),
+      )
+      ..add(
+        SparkBurst(
+          position: crystal.position - Vector2(0, 40),
+          color: logicCyan,
+          count: 12,
+          speed: 180,
+        ),
+      );
+  }
+
+  double _shieldHintRemaining = 0;
+
+  void _onSwordContact(PositionComponent target) {
+    if (!director.canHit || player.controlsLocked) return;
+    if (target is BridgeCrystal) {
+      bridges?.activate(target);
+      return;
+    }
+    if (target == boss && withBridgeArena && !boss.exposed) {
+      if (_shieldHintRemaining <= 0) {
+        _shieldHintRemaining = 1.5;
+        hud.announce(
+          forCombat?.state == ForOrbState.whileLoop
+              ? 'golpeie o cristal laranja para quebrar o escudo'
+              : forCombat?.state == ForOrbState.ifElse
+              ? 'desvie do ataque para contra-atacar'
+              : 'espere a última explosão',
+        );
+        world.add(
+          GlowPulse(
+            position: boss.corePosition,
+            color: logicAmber,
+            radius: 85,
+            duration: 0.25,
+          ),
+        );
+      }
+      return;
+    }
+    swordCombat.onContact(target);
+  }
+
+  void _onGuardianEvent(GuardianEvent event, Vector2 at) {
+    director.onGuardianEvent(event, at);
+    if (bridges == null) return;
+    if (event == GuardianEvent.deathStart) {
+      forCombat?.stop();
+      bridges!.stabilize();
+    } else if (boss.enraged &&
+        (event == GuardianEvent.ifElseWindup ||
+            event == GuardianEvent.whileWindup)) {
+      if (bridges!.blockApproach(player.position.x)) {
+        hud.announce('ponte instável · alternativa acesa');
+      }
+    }
   }
 
   @override
   void update(double dt) {
     if (_finished || paused) return;
     super.update(cinematicTime.scale(math.min(dt, 0.05)));
-    if (isLoaded) player.position.x = player.position.x.clamp(45, arenaWidth - 45);
+    _shieldHintRemaining = math.max(0, _shieldHintRemaining - dt);
+    if (isLoaded) {
+      player.position.x = player.position.x.clamp(45, worldWidth - 45);
+      if (withBridgeArena &&
+          !arenaEntered &&
+          (player.position.x - boss.position.x).abs() <= 900 &&
+          (identical(player.supportingPlatform, ground) ||
+              bridges!.refuges.any(
+                (platform) => identical(player.supportingPlatform, platform),
+              )) &&
+          !player.isDefeated) {
+        _arenaEntered = true;
+        if (playIntro) {
+          director.startIntro();
+        } else {
+          boss.engaged = true;
+        }
+      }
+    }
   }
 
   void _finish(bool won) {
@@ -254,8 +463,12 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
   }
 
   @override
-  KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
       _exit();
       return KeyEventResult.handled;
     }
@@ -264,7 +477,9 @@ class LogicDuelGame extends FlameGame with KeyboardEvents, HasCollisionDetection
       _keyboard.clear();
       return KeyEventResult.handled;
     }
-    _keyboard..clear()..addAll(keysPressed);
+    _keyboard
+      ..clear()
+      ..addAll(keysPressed);
     return KeyEventResult.handled;
   }
 }

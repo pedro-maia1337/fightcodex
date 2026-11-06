@@ -27,6 +27,7 @@ class LogicScreen extends StatefulWidget {
 class _LogicScreenState extends State<LogicScreen> {
   late LogicDuelGame _game;
   final FocusNode _focus = FocusNode();
+  int _checkpoint = 0;
 
   @override
   void initState() {
@@ -35,13 +36,22 @@ class _LogicScreenState extends State<LogicScreen> {
   }
 
   void _newGame() {
-    _game = LogicDuelGame(onExit: widget.onExit, onFinished: (won) {
-      Future<void>.delayed(Duration(seconds: won ? 4 : 2), () {
-        if (!mounted) return;
-        setState(_newGame);
-        WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
-      });
-    });
+    _game = LogicDuelGame(
+      withBridgeArena: true,
+      checkpoint: _checkpoint,
+      onCheckpoint: (checkpoint) => _checkpoint = checkpoint,
+      onExit: widget.onExit,
+      onFinished: (won) {
+        Future<void>.delayed(Duration(seconds: won ? 4 : 2), () {
+          if (!mounted) return;
+          if (won) _checkpoint = 0;
+          setState(_newGame);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _focus.requestFocus(),
+          );
+        });
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }
 

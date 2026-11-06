@@ -34,6 +34,7 @@ class WhileGroundWave extends PositionComponent {
     required this.isBossDefeated,
     this.onTravel,
     this.onImpact,
+    this.surfaceYAt,
   }) : super(
          size: Vector2(154, 82),
          anchor: Anchor.bottomCenter,
@@ -47,6 +48,7 @@ class WhileGroundWave extends PositionComponent {
   final Player player;
   final int direction;
   final double arenaWidth;
+  final double? Function(double x)? surfaceYAt;
   final bool Function() isBossDefeated;
   final void Function(double x)? onTravel;
   final void Function(Vector2 at)? onImpact;
@@ -65,6 +67,14 @@ class WhileGroundWave extends PositionComponent {
     }
     _age += dt;
     position.x += direction * speed * dt;
+    if (surfaceYAt != null) {
+      final surface = surfaceYAt!(position.x);
+      if (surface == null) {
+        removeFromParent();
+        return;
+      }
+      position.y = surface;
+    }
     onTravel?.call(position.x);
 
     // Respingos de energia saltando da crista.
@@ -86,7 +96,8 @@ class WhileGroundWave extends PositionComponent {
     }
 
     final nearPlayer = (position.x - player.position.x).abs() < 39;
-    final nearGround = player.position.y >= position.y - 60;
+    final nearGround = player.position.y >= position.y - 60 &&
+        (surfaceYAt == null || player.position.y <= position.y + 70);
     if (!_hit && nearPlayer && nearGround) {
       _hit = true;
       if (player.takeCombatDamage(1, reason: 'onda do while')) {

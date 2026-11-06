@@ -43,6 +43,21 @@ void main() {
     expect(game.player.sword, same(logicSwordTuning));
   });
 
+  test('bases dos pilares continuam no piso quando a câmera sobe', () async {
+    final game = await boot();
+    final layers = game.world.children.whereType<SceneParallaxLayer>();
+    final arches = layers.singleWhere((l) => l.priority == logicPriorityArches);
+    for (final offset in [0.0, -160.0, -300.0]) {
+      game.camera.viewfinder.position.y = arches.referencePosition.y + offset;
+      final baseY = arches.renderPosition.y + arches.size.y * 715 / 941;
+      expect(baseY, closeTo(game.ground.platformTopY + 3, 0.001));
+    }
+    for (final layer in layers) {
+      expect(layer.size.x / layer.size.y,
+          closeTo(layer.sprite.srcSize.x / layer.sprite.srcSize.y, 0.001));
+    }
+  });
+
   test('abertura trava o duelo e libera ao terminar', () async {
     final game = await boot(playIntro: true);
     expect(game.director.stage, DuelStage.intro);

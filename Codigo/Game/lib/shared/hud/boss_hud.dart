@@ -41,6 +41,7 @@ class BossHud extends PositionComponent {
     required this.bossExposed,
     required this.hidden,
     required this.palette,
+    this.showBoss,
     this.exposedLabel = 'NUCLEO EXPOSTO',
     this.lifeLabel = 'VIDA',
     super.priority,
@@ -60,6 +61,7 @@ class BossHud extends PositionComponent {
 
   final double Function() bossExposed;
   final bool Function() hidden;
+  final bool Function()? showBoss;
 
   Vector2 _screen = Vector2(1280, 720);
   final Paint _paint = Paint();
@@ -144,7 +146,7 @@ class BossHud extends PositionComponent {
     }
     final unit = (_screen.y / 720).clamp(0.8, 2.0);
     _renderLife(canvas, unit);
-    _renderBoss(canvas, unit);
+    if (showBoss?.call() ?? true) _renderBoss(canvas, unit);
     _renderCallout(canvas, unit);
   }
 

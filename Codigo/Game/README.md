@@ -32,3 +32,42 @@ Render sem janela da fase 1:
 ```
 flutter test test/phases/linked_list/scene_snapshot_tool.dart --dart-define=SNAPSHOT_OUT=<arquivo.png>
 ```
+
+Fase de lógica, com pontes controladas por cristais ao redor da Sentinela:
+
+```sh
+flutter run -d edge -t lib/phases/logica/logic_app.dart
+```
+
+Para jogar no Firefox, execute o servidor e abra o endereço informado:
+
+```sh
+flutter run -d web-server --web-port 8087 -t lib/phases/logica/logic_app.dart
+```
+
+Golpeie os cristais para alternar as rotas altas e baixas das pontes. As plataformas
+piscam por 1,2 segundo antes de perder sustentação, e os refúgios dos cristais são
+permanentes. Cada cristal ativado também salva um checkpoint; cair custa uma vida
+e retorna ao último refúgio ativado.
+
+A Sentinela permanece no centro e alterna três ataques. No FOR, orbes numerados
+explodem nas pontes em sequência; pule ou saia da região marcada. No IF/ELSE,
+a esfera lê a altura do jogador: ponte baixa gera onda de choque, ponte alta gera
+tiro mirado. O cristal cyan define qual lado da bifurcação causa dano. O HUD mostra
+a contagem, o escaneamento e a decisão. No WHILE, golpeie o cristal laranja com J
+para interromper os disparos e derrubar o escudo. Ao concluir cada padrão, aproveite
+a janela de contra-ataque indicada no HUD.
+
+Com metade da vida, a Sentinela escolhe os ataques conforme pausas, mudanças de
+altura e tempo com o cristal laranja ativo, sem repetir um ataque mais de duas
+vezes seguidas. Os ataques ficam um pouco mais rápidos, e uma ponte pode ser
+bloqueada temporariamente, com aviso e uma rota alternativa disponível.
+
+O cenário, os sprites, o controlador de câmera e os efeitos de combate são os
+mesmos da fase original.
+Use A/D ou as setas para andar, espaço para pular (duplo salto) e J para atacar,
+com as teclas padrão. Os desafios são de movimentação e combate, sem questionários.
+
+```sh
+flutter test test/phases/logica
+```

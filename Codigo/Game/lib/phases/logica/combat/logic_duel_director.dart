@@ -85,7 +85,9 @@ class LogicDuelDirector extends Component {
     _stageClock = 0;
     player.controlsLocked = true;
     boss.engaged = false;
-    _card(logicBossName, 'if · for · while  —  quebre o fluxo',
+    _card(logicBossName, boss.orbSequenceActive
+        ? 'acompanhe os pulsos e desvie das explosões'
+        : 'if · for · while  —  quebre o fluxo',
         logicIntroDuration);
     overlay.flash(logicCyan, alpha: 0.3, duration: 0.6);
     dim.target = 0.55;
@@ -134,13 +136,13 @@ class LogicDuelDirector extends Component {
     switch (event) {
       case GuardianEvent.ifElseWindup:
         _frameDuel(logicAttackFrameZoom);
-        hud.announce('if (perto) { esmagar(); }');
-        _glyph('if', boss.position + Vector2(0, -300), logicAmberHot);
+        hud.announce(boss.codeAttackLabel ?? 'if (perto) { esmagar(); }');
+        _glyph(boss.codeVariableLabel ?? 'if', boss.position + Vector2(0, -300), logicAmberHot);
       case GuardianEvent.ifElseImpact:
         _ifElseImpact(at);
       case GuardianEvent.forWindup:
         _frameDuel(logicAttackFrameZoom);
-        hud.announce('for (i = 0; i < 3; i++) { atirar(); }');
+        hud.announce(boss.codeAttackLabel ?? 'for (i = 0; i < 3; i++) { atirar(); }');
         world.add(GlowPulse(
           position: at,
           color: logicMagma,
@@ -189,7 +191,8 @@ class LogicDuelDirector extends Component {
   }
 
   void _ifElseImpact(Vector2 at) {
-    final ground = Vector2(at.x, floorTop);
+    final impactFloor = boss.codeCombatUpdate == null ? floorTop : at.y;
+    final ground = Vector2(at.x, impactFloor);
     time.hitStop(0.04);
     cameraDirector
       ..shake(amplitude: 7 * logicFeedbackScale, duration: 0.3)
@@ -205,7 +208,7 @@ class LogicDuelDirector extends Component {
         squash: 0.45,
         duration: 0.35,
       ))
-      ..add(DebrisBurst(position: ground - Vector2(0, 4), groundY: floorTop))
+      ..add(DebrisBurst(position: ground - Vector2(0, 4), groundY: impactFloor))
       ..add(SparkBurst(
         position: ground - Vector2(0, 6),
         color: logicAmber,
@@ -239,7 +242,7 @@ class LogicDuelDirector extends Component {
         gravity: 400,
         life: 0.3,
       ));
-    _glyph('i=${boss.forShotsFired - 1}', muzzle + Vector2(0, -40), logicAmberHot);
+    _glyph(boss.codeVariableLabel ?? 'i=${boss.forShotsFired - 1}', muzzle + Vector2(0, -40), logicAmberHot);
   }
 
   void _forImpact(Vector2 at) {

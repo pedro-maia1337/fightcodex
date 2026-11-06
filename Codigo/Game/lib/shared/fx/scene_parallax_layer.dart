@@ -7,6 +7,7 @@ class SceneParallaxLayer extends Component {
   final CameraComponent camera;
   final Sprite sprite;
   final double parallaxFactor;
+  final double verticalParallaxFactor;
   final Vector2 size;
   final Vector2 position;
 
@@ -24,12 +25,22 @@ class SceneParallaxLayer extends Component {
     required this.camera,
     required this.sprite,
     required this.parallaxFactor,
+    double? verticalParallaxFactor,
     required this.size,
     required this.position,
     required this.referencePosition,
     required int priority,
     this.opacity = 1,
-  }) : super(priority: priority);
+  }) : verticalParallaxFactor = verticalParallaxFactor ?? parallaxFactor,
+       super(priority: priority);
+
+  Vector2 get renderPosition {
+    final delta = camera.viewfinder.position - referencePosition;
+    return position + Vector2(
+      delta.x * (1 - parallaxFactor),
+      delta.y * (1 - verticalParallaxFactor),
+    );
+  }
 
   static Future<SceneParallaxLayer> load({
     required CameraComponent camera,
@@ -54,11 +65,9 @@ class SceneParallaxLayer extends Component {
 
   @override
   void render(Canvas canvas) {
-    final delta = camera.viewfinder.position - referencePosition;
-    final shift = delta * (1 - parallaxFactor);
     sprite.render(
       canvas,
-      position: position + shift,
+      position: renderPosition,
       size: size,
       overridePaint: _paint,
     );

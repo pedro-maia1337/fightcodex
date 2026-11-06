@@ -38,6 +38,7 @@ class ForFireball extends PositionComponent {
     required this.groundY,
     required this.direction,
     this.onImpact,
+    this.surfaceYAt,
   }) : super(
          size: Vector2(90, 60),
          anchor: Anchor.center,
@@ -54,6 +55,7 @@ class ForFireball extends PositionComponent {
   final double arenaWidth;
   final double groundY;
   final int direction;
+  final double? Function(double x)? surfaceYAt;
 
   /// Onde a bola explodiu (no jogador ou no chão).
   final void Function(Vector2 at)? onImpact;
@@ -72,6 +74,7 @@ class ForFireball extends PositionComponent {
     }
 
     _age += dt;
+    final previousY = position.y;
     position.x += velocity.x * dt;
     position.y += velocity.y * dt;
 
@@ -109,13 +112,18 @@ class ForFireball extends PositionComponent {
       return;
     }
 
-    if (position.y > groundY + 15) {
+    final surface = surfaceYAt == null ? groundY : surfaceYAt!(position.x);
+    final hitGround = surface != null && (surfaceYAt == null
+        ? position.y > surface + 15
+        : velocity.y >= 0 && previousY <= surface && position.y >= surface);
+    if (hitGround) {
+      final impactY = surface;
       parent?.add(ForFireballImpact(
-        position: Vector2(position.x, groundY - 22),
+        position: Vector2(position.x, impactY - 22),
         frames: impactFrames,
       ));
-      parent?.add(ScorchMark(position: Vector2(position.x, groundY + 4)));
-      onImpact?.call(Vector2(position.x, groundY - 10));
+      parent?.add(ScorchMark(position: Vector2(position.x, impactY + 4)));
+      onImpact?.call(Vector2(position.x, impactY - 10));
       _consumed = true;
       removeFromParent();
       return;

@@ -55,6 +55,9 @@ class LogicGuardian extends PositionComponent {
     required this.player,
     required this.onDefeated,
     this.arenaWidth = 1672,
+    this.arenaLeft = 0,
+    this.stationary = false,
+    this.surfaceYAt,
     this.onEvent,
     this.onWaveTravel,
   }) : super(size: Vector2(420, 280), anchor: Anchor.bottomCenter);
@@ -62,6 +65,18 @@ class LogicGuardian extends PositionComponent {
   final Player player;
   final void Function() onDefeated;
   final double arenaWidth;
+  final double arenaLeft;
+  final bool stationary;
+  final double? Function(double x)? surfaceYAt;
+  double exposureRemaining = 0;
+  bool codeShieldActive = false;
+  bool orbSequenceActive = false;
+  bool orbExhausted = false;
+  void Function(double dt)? codeCombatUpdate;
+  String? codeAttackLabel;
+  String? codeVariableLabel;
+  int codeHammerIndex = 0;
+  bool get exposed => !codeShieldActive && (!stationary || exposureRemaining > 0);
   final GuardianEventListener? onEvent;
 
   /// Posição x de cada onda do while enquanto ela corre pelo chão.
@@ -266,6 +281,7 @@ class LogicGuardian extends PositionComponent {
   }
 
   bool receiveSwordHit(int amount, {required double direction, bool heavy = false}) {
+    if (!exposed) return false;
     if (!takeDamage(amount)) return false;
     _recoil = heavy ? 0.22 : 0.14;
     _recoilDirection = direction * (heavy ? 12 : 7);
@@ -298,6 +314,7 @@ class LogicGuardian extends PositionComponent {
     _flash = math.max(0, _flash - dt);
     _muzzleFlash = math.max(0, _muzzleFlash - dt);
     _recoil = math.max(0, _recoil - dt);
+    exposureRemaining = math.max(0, exposureRemaining - dt);
 
     if (motionState == GuardianMotion.dying) {
       _deathClock += dt;
@@ -321,6 +338,16 @@ class LogicGuardian extends PositionComponent {
     if (motionState == GuardianMotion.dead) return;
     if (!engaged) {
       motionState = GuardianMotion.idle;
+      return;
+    }
+
+    if (codeCombatUpdate != null) {
+      _attackClock += dt;
+      if (motionState == GuardianMotion.hurt) {
+        _hurtClock += dt;
+        if (_hurtClock >= hurtDuration) motionState = GuardianMotion.idle;
+      }
+      codeCombatUpdate!(dt);
       return;
     }
 
@@ -361,17 +388,20 @@ class LogicGuardian extends PositionComponent {
     if (delta.abs() > 1) _facing = delta < 0 ? -1 : 1;
 
     if (_attackCooldown == 0 &&
-        delta.abs() >= 55 &&
-        delta.abs() <= forMaxRange &&
-        (player.position.y - position.y).abs() <= 120) {
+        delta.abs() >= (stationary ? 0 : 55) &&
+        delta.abs() <= (stationary ? 1200 : forMaxRange) &&
+        (player.position.y - position.y).abs() <= (stationary ? 300 : 120)) {
       _attackDirection = _facing;
       _attackClock = 0;
-      if (_nextAttack == 2) {
+      final close = delta.abs() <= ifElseReach &&
+          (player.position.y - position.y).abs() <= 120;
+      if (_nextAttack == 2 && (!stationary || close)) {
         _whileWavesFired = 0;
         motionState = GuardianMotion.whileWindup;
         _emit(GuardianEvent.whileWindup, _whileOrigin);
-      } else if (delta.abs() >= forMinRange &&
-          (_nextAttack == 1 || delta.abs() > ifElseReach)) {
+      } else if ((stationary && !close) ||
+          (delta.abs() >= forMinRange &&
+          (_nextAttack == 1 || delta.abs() > ifElseReach))) {
         _forTargetX = player.position.x;
         _forTargetY = player.position.y - 48;
         _forShotsFired = 0;
@@ -385,15 +415,91 @@ class LogicGuardian extends PositionComponent {
       return;
     }
 
-    if (delta.abs() > stoppingDistance && delta.abs() <= detectionRange) {
+    if (!stationary && delta.abs() > stoppingDistance && delta.abs() <= detectionRange) {
       motionState = GuardianMotion.walking;
       final step = math.min(walkSpeed * dt, delta.abs() - stoppingDistance);
-      position.x = (position.x + _facing * step).clamp(210, arenaWidth - 210);
+      position.x = (position.x + _facing * step).clamp(arenaLeft + 210, arenaWidth - 210);
       _walkClock += dt;
     } else {
       motionState = GuardianMotion.idle;
       _walkClock = 0;
     }
+  }
+
+  void setIfElsePose(GuardianMotion pose) {
+    orbExhausted = false;
+    exposureRemaining = 0;
+    _attackClock = 0;
+    if (pose == GuardianMotion.ifElseWindup || pose == GuardianMotion.forWindup) {
+      _facing = player.position.x < position.x ? -1 : 1;
+      _attackDirection = _facing;
+    }
+    motionState = pose;
+  }
+
+  void prepareOrbSequence() {
+    orbExhausted = false;
+    codeShieldActive = false;
+    exposureRemaining = 0;
+    _attackClock = 0;
+    motionState = GuardianMotion.forWindup;
+  }
+
+  void finishOrbSequence(double duration) {
+    finishCodeAttack(counterattack: duration);
+    orbExhausted = true;
+  }
+
+  /// Usa os mesmos sprites e eventos do combate original.
+  void prepareCodeShot({required String label, required String variable, bool resetCounter = false}) {
+    codeAttackLabel = label;
+    codeVariableLabel = variable;
+    _attackDirection = player.position.x < position.x ? -1 : 1;
+    _facing = _attackDirection;
+    _forTargetX = player.position.x;
+    _forTargetY = player.position.y - 48;
+    if (resetCounter) _forShotsFired = 0;
+    _attackClock = 0;
+    motionState = GuardianMotion.forWindup;
+    _emit(GuardianEvent.forWindup, muzzlePosition);
+  }
+
+  void fireCodeShot() {
+    motionState = GuardianMotion.forFiring;
+    _attackClock = 0;
+    _fireForShot();
+  }
+
+  void prepareCodeHammer(int index, Rect bridge) {
+    codeHammerIndex = index;
+    codeAttackLabel = 'for · martelada ${index + 1}/3';
+    codeVariableLabel = 'i=$index';
+    _attackDirection = bridge.center.dx == position.x
+        ? (player.position.x < position.x ? -1 : 1)
+        : (bridge.center.dx < position.x ? -1 : 1);
+    _facing = _attackDirection;
+    _attackClock = 0;
+    motionState = GuardianMotion.ifElseWindup;
+    _emit(GuardianEvent.ifElseWindup, Vector2(bridge.center.dx, bridge.top));
+  }
+
+  void impactCodeHammer(Rect bridge) {
+    _attackClock = 0;
+    motionState = GuardianMotion.ifElseStrike;
+    _emit(GuardianEvent.ifElseImpact, Vector2(bridge.center.dx, bridge.top));
+    if (player.position.x >= bridge.left - 12 && player.position.x <= bridge.right + 12 &&
+        (player.position.y - bridge.top).abs() <= 65 && !player.isDefeated) {
+      if (player.takeCombatDamage(1, reason: 'martelada $codeHammerIndex')) {
+        player.stagger(direction: _attackDirection.toDouble());
+      }
+    }
+  }
+
+  void finishCodeAttack({double counterattack = 0}) {
+    exposureRemaining = counterattack;
+    motionState = counterattack > 0 ? GuardianMotion.ifElseRecovery : GuardianMotion.idle;
+    _attackClock = 0;
+    _emit(GuardianEvent.attackEnd, corePosition);
   }
 
   void _updateIfElse(double dt) {
@@ -412,10 +518,11 @@ class LogicGuardian extends PositionComponent {
       if (_attackClock >= ifElseStrikeDuration) {
         _attackClock -= ifElseStrikeDuration;
         motionState = GuardianMotion.ifElseRecovery;
+        if (stationary && !_strikeConnected) exposureRemaining = 3.2;
       }
       return;
     }
-    if (_attackClock >= ifElseRecoveryDuration) {
+    if (_attackClock >= (stationary && !_strikeConnected ? 2.6 : ifElseRecoveryDuration)) {
       _attackClock = 0;
       _attackCooldown = _cooldown;
       _nextAttack = 1;
@@ -442,6 +549,7 @@ class LogicGuardian extends PositionComponent {
       if (_attackClock >= forFiringDuration) {
         _attackClock -= forFiringDuration;
         motionState = GuardianMotion.forRecovery;
+        if (stationary) exposureRemaining = 1.8;
       }
       return;
     }
@@ -472,6 +580,7 @@ class LogicGuardian extends PositionComponent {
       if (_attackClock >= whileFiringDuration) {
         _attackClock -= whileFiringDuration;
         motionState = GuardianMotion.whileRecovery;
+        if (stationary) exposureRemaining = 2.2;
       }
       return;
     }
@@ -510,6 +619,7 @@ class LogicGuardian extends PositionComponent {
       isBossDefeated: () => isDefeated,
       onTravel: onWaveTravel,
       onImpact: (at) => _emit(GuardianEvent.waveImpact, at),
+      surfaceYAt: surfaceYAt,
     ));
   }
 
@@ -537,6 +647,7 @@ class LogicGuardian extends PositionComponent {
       groundY: position.y,
       direction: _attackDirection,
       onImpact: (at) => _emit(GuardianEvent.forImpact, at),
+      surfaceYAt: surfaceYAt,
     ));
   }
 
@@ -544,7 +655,7 @@ class LogicGuardian extends PositionComponent {
     if (_strikeConnected || player.isDefeated) return;
     final forward = (player.position.x - position.x) * _attackDirection;
     final height = position.y - player.position.y;
-    if (forward < 50 ||
+    if (forward < (stationary ? -25 : 50) ||
         forward > ifElseReach ||
         height < -20 ||
         height > 125) {
@@ -557,6 +668,9 @@ class LogicGuardian extends PositionComponent {
   }
 
   Sprite get _currentSprite {
+    if (orbExhausted && !isDefeated) {
+      return (_time * 3).floor().isEven ? _hurtASprite : _hurtBSprite;
+    }
     if (whilePoseFrame >= 0) {
       return switch (whilePoseFrame) {
         1 => _whileWindupSprite,
@@ -830,7 +944,7 @@ class LogicGuardian extends PositionComponent {
     );
     final aim = target - center;
     final length = aim.distance;
-    if (length > 1) {
+    if (length > 1 && !orbSequenceActive) {
       final dir = aim / length;
       final dash = _strokePaint
         ..color = logicMagma.withValues(alpha: 0.25 + 0.5 * progress)
@@ -919,6 +1033,9 @@ class LogicGuardian extends PositionComponent {
   }
 
   void _renderIfElseWarning(Canvas canvas) {
+    // A arena de pontes desenha a bifurcação real em IfElseAttack.
+    // O indicador antigo usava só a direção do sprite, podendo apontar o lado errado.
+    if (orbSequenceActive) return;
     final progress = (_attackClock / ifElseWindupDuration).clamp(0.0, 1.0);
     final side = _attackDirection;
     final target = Rect.fromCenter(

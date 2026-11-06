@@ -104,10 +104,7 @@ class LanternGlows extends Component {
 
   @override
   void render(Canvas canvas) {
-    final shift =
-        (camera.viewfinder.position - layer.referencePosition) *
-        (1 - layer.parallaxFactor);
-    final origin = layer.position + shift;
+    final origin = layer.renderPosition;
     final sx = layer.size.x / 1672;
     final sy = layer.size.y / 941;
     var i = 0;
@@ -246,13 +243,14 @@ class CodeMotes extends Component {
 /// Runas ciano incrustadas na borda do piso que respiram devagar e
 /// acendem forte quando uma onda do while passa por cima.
 class FloorRunes extends Component {
-  FloorRunes({required this.arenaWidth, required this.floorTop})
+  FloorRunes({required this.arenaWidth, required this.floorTop, this.startX = 0})
     : super(priority: logicPriorityGroundFx);
 
   final double arenaWidth;
   final double floorTop;
 
   static const double spacing = 150;
+  final double startX;
 
   final Paint _paint = Paint()..blendMode = BlendMode.plus;
   final List<double> _heat = [];
@@ -260,7 +258,7 @@ class FloorRunes extends Component {
 
   /// Acende as runas perto de [x].
   void energize(double x, {double strength = 1}) {
-    final i = (x / spacing).round();
+    final i = ((x - startX) / spacing).round();
     for (var d = -1; d <= 1; d++) {
       final j = i + d;
       if (j >= 0 && j < _heat.length) {
@@ -286,7 +284,7 @@ class FloorRunes extends Component {
   @override
   void render(Canvas canvas) {
     for (var i = 0; i < _heat.length; i++) {
-      final x = i * spacing + spacing / 2;
+      final x = startX + i * spacing + spacing / 2;
       final idle = 0.16 + 0.1 * math.sin(_time * 1.6 + i * 0.8);
       final a = (idle + _heat[i] * 0.8).clamp(0.0, 1.0);
       final at = Offset(x, floorTop + 9);

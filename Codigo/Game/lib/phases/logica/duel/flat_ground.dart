@@ -8,10 +8,13 @@ import '../logica_fx_config.dart';
 
 /// One permanent floor across the entire arena, without gaps or removal states.
 class FlatGround extends PositionComponent implements PlayerPlatform {
-  FlatGround({required this.groundWidth, required double top, this.texture})
+  FlatGround({required this.groundWidth, required double top, this.texture, this.textureTileWidth})
     : super(position: Vector2(groundWidth / 2, top), priority: logicPriorityGround);
   final double groundWidth;
   final String? texture;
+  final double? textureTileWidth;
+  bool combatWarning = false;
+  double _warningClock = 0;
   Sprite? _textureSprite;
   late final RectangleHitbox platformHitbox;
   Path? _bridgeMask;
@@ -42,21 +45,28 @@ class FlatGround extends PositionComponent implements PlayerPlatform {
   Picture? _surface;
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    _warningClock += dt;
+  }
+
+  @override
   void render(Canvas canvas) {
     final sprite = _textureSprite;
     if (sprite != null) {
+      _texturePaint.color = Color.fromRGBO(255, 255, 255,
+          combatWarning ? 0.65 + 0.35 * math.sin(_warningClock * 16).abs() : 1);
       _bridgeMask ??= _makeBridgeMask();
       canvas.save();
       canvas.clipPath(_bridgeMask!);
-      sprite.render(
-        canvas,
-        position: Vector2(-groundWidth / 2, 0),
-        size: Vector2(
-          groundWidth,
-          groundWidth * sprite.srcSize.y / sprite.srcSize.x,
-        ),
-        overridePaint: _texturePaint,
-      );
+      final tileWidth = textureTileWidth ?? groundWidth;
+      for (var x = -groundWidth / 2; x < groundWidth / 2; x += tileWidth) {
+        sprite.render(
+          canvas, position: Vector2(x, 0),
+          size: Vector2(tileWidth, tileWidth * sprite.srcSize.y / sprite.srcSize.x),
+          overridePaint: _texturePaint,
+        );
+      }
       canvas.restore();
       canvas.drawPath(
         _archEdges!,
