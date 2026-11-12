@@ -16,7 +16,6 @@ import '../../../shared/fx/scene_parallax_layer.dart';
 import '../../../shared/fx/sprite_burst.dart';
 import '../../../shared/hud/boss_hud.dart';
 import '../traversal/temple_arches_layer.dart';
-import '../combat/logic_attack_hud.dart';
 import '../../../shared/player/player.dart';
 import '../combat/logic_duel_director.dart';
 import '../combat/logic_sword_combat.dart';
@@ -253,12 +252,6 @@ class LogicDuelGame extends FlameGame
       );
       boss.orbSequenceActive = true;
       boss.codeCombatUpdate = forCombat!.update;
-      await camera.viewport.add(
-        LogicAttackHud(
-          combat: forCombat!,
-          hidden: () => !arenaEntered || director.inCinematic,
-        ),
-      );
     }
 
     if (!withBridgeArena) {

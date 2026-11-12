@@ -35,10 +35,10 @@ class ForOrbCombat {
   });
 
   static const counts = [3, 5, 2];
-  static const beatInterval = 0.65;
-  static const warningLead = 1.0;
+  static const beatInterval = 0.58;
+  static const warningLead = 0.95;
   static const explosionDuration = 0.5;
-  static const exhaustionDuration = 3.2;
+  static const exhaustionDuration = 2.6;
   final LogicGuardian boss;
   final LogicBridgeArena bridges;
   final FlatGround center;
@@ -224,7 +224,7 @@ class ForOrbCombat {
     final right = _pickBridge(2, 2);
     _targets = switch (repetitions) {
       5 => [_pickBridge(0, 0), left, center, right, _pickBridge(3, 3)],
-      2 => [left, right],
+      2 => [boss.player.position.x < boss.position.x ? left : right, center],
       _ => [left, center, right],
     };
     _targets.sort((a, b) => _surfaceCenter(a).x.compareTo(_surfaceCenter(b).x));

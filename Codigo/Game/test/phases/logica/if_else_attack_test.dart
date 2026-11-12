@@ -120,6 +120,31 @@ void main() {
     },
   );
 
+  test(
+    'salva alta cobre o salto após travar a mira, com aviso antes do dano',
+    () async {
+      final game = await boot(cyan: true);
+      final attack = game.forCombat!.ifElse!;
+      game.player.position.setValues(930, 553);
+      until(game, () => attack.state == IfElseState.warning);
+      final hp = game.player.hp;
+      // Um salto curto não atravessa os três raios altos; é preciso sair da mira.
+      game.player.position.setValues(930, 460);
+      tick(game, 25);
+      expect(game.player.hp, hp);
+      for (
+        var frame = 0;
+        frame < 240 && attack.state != IfElseState.recovery;
+        frame++
+      ) {
+        game.player.position.setValues(930, 460);
+        game.update(1 / 60);
+      }
+      expect(attack.wasHit, isTrue);
+      expect(game.player.hp, hp - 1);
+    },
+  );
+
   test('ficar na ponte alta perigosa recebe o projétil anunciado', () async {
     final game = await boot(cyan: true);
     final attack = game.forCombat!.ifElse!;

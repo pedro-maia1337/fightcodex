@@ -179,22 +179,33 @@ class IfElseAttack extends Component {
     }
     for (var index = 0; index < 2; index++) {
       final left = index == 0;
-      final hazard = _BranchHazard(
-        boss: boss,
-        left: left,
-        low: lowBranch!,
-        dangerous: left == dangerousLeft,
-        destination: _ends[index],
-        surfaces: _surfaces(left),
-        onHit: () => wasHit = true,
-        tempo: tempo,
-      );
-      _hazards.add(hazard);
-      add(hazard);
+      for (final destination in _destinations(index)) {
+        final hazard = _BranchHazard(
+          boss: boss,
+          left: left,
+          low: lowBranch!,
+          dangerous: left == dangerousLeft,
+          destination: destination,
+          surfaces: _surfaces(left),
+          onHit: () => wasHit = true,
+          tempo: tempo,
+        );
+        _hazards.add(hazard);
+        add(hazard);
+      }
     }
     state = IfElseState.firing;
     elapsed = 0;
   }
+
+  // A salva cobre a ponte alta e o salto; descer continua sendo uma esquiva.
+  // As mesmas posições são usadas no aviso e no disparo, sem perseguir o jogador.
+  List<Vector2> _destinations(int index) => lowBranch!
+      ? [_ends[index]]
+      : [
+          for (final rise in [0.0, 56.0, 112.0])
+            _ends[index] - Vector2(0, rise),
+        ];
 
   void cancel() {
     _clearWarning();
@@ -276,6 +287,11 @@ class IfElseAttack extends Component {
           path
             ..lineTo(origin.x, origin.y)
             ..lineTo(end.x, end.y);
+          for (final destination in _destinations(index).skip(1)) {
+            path
+              ..moveTo(origin.x, origin.y)
+              ..lineTo(destination.x, destination.y);
+          }
         }
         canvas.drawPath(path, _paint);
       }
@@ -311,7 +327,7 @@ class _BranchHazard extends PositionComponent {
   double _age = 0;
   bool finished = false;
   late final Vector2 _velocity =
-      (destination - position).normalized() * (420 * tempo);
+      (destination - position).normalized() * (480 * tempo);
 
   @override
   void update(double dt) {
@@ -323,7 +339,7 @@ class _BranchHazard extends PositionComponent {
     }
     _age += dt;
     if (low) {
-      position.x += (left ? -1 : 1) * 520 * tempo * dt;
+      position.x += (left ? -1 : 1) * 570 * tempo * dt;
       for (final platform in surfaces) {
         if (platform.isSolid &&
             platform.platformTopY >= IfElseAttack.heightThreshold &&

@@ -121,6 +121,24 @@ void main() {
     },
   );
 
+  test(
+    'sequência curta também ameaça o centro, sem deixar o boss como refúgio',
+    () async {
+      final game = await boot();
+      final combat = game.forCombat!;
+      combat.cycle = 2;
+      until(game, () => combat.litCount == 2);
+      expect(
+        combat.orbs.any((orb) => identical(orb.target, game.ground)),
+        isTrue,
+      );
+      expect(
+        combat.orbs.last.timeToExplosion,
+        greaterThanOrEqualTo(ForOrbCombat.warningLead),
+      );
+    },
+  );
+
   test('explosão só atinge a ponte e a altura avisadas', () async {
     final game = await boot();
     final combat = game.forCombat!;

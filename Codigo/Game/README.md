@@ -53,8 +53,8 @@ e retorna ao último refúgio ativado.
 A Sentinela permanece no centro e alterna três ataques. No FOR, orbes numerados
 explodem nas pontes em sequência; pule ou saia da região marcada. No IF/ELSE,
 a esfera lê a altura do jogador: ponte baixa gera onda de choque, ponte alta gera
-tiro mirado. O cristal cyan define qual lado da bifurcação causa dano. O HUD mostra
-a contagem, o escaneamento e a decisão. No WHILE, golpeie o cristal laranja com J
+tiro mirado. O cristal cyan define qual lado da bifurcação causa dano.
+No WHILE, golpeie o cristal laranja com J
 para interromper os disparos e derrubar o escudo. Ao concluir cada padrão, aproveite
 a janela de contra-ataque indicada no HUD.
 

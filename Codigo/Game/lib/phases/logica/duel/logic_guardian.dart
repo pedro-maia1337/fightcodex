@@ -89,7 +89,7 @@ class LogicGuardian extends PositionComponent {
   bool enraged = false;
   static const enragedCooldownFactor = 0.72;
 
-  static const maxHp = 40;
+  static const maxHp = 60;
   static const detectionRange = 520.0;
   static const stoppingDistance = 180.0;
   static const walkSpeed = 85.0;

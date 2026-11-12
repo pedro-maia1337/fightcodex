@@ -54,7 +54,7 @@ class WhileAttack extends Component {
   double get warningDuration =>
       math.max(minimumWarning, 0.85 / (1 + activeElapsed / 12) / tempo);
   double get intervalDuration =>
-      math.max(minimumInterval, 0.6 / (1 + activeElapsed / 15) / tempo);
+      math.max(minimumInterval, 0.5 / (1 + activeElapsed / 15) / tempo);
   bool get finished =>
       state == WhileState.finished || state == WhileState.cancelled;
   bool get powered =>
@@ -311,7 +311,7 @@ class WhileProjectile extends PositionComponent {
     required this.boss,
     required this.powered,
     double tempo = 1,
-  }) : velocity = (aim - position).normalized() * (420 * tempo),
+  }) : velocity = (aim - position).normalized() * (460 * tempo),
        super(position: position, priority: logicPriorityProjectile);
   final LogicGuardian boss;
   final bool Function() powered;

@@ -4,6 +4,7 @@ import 'package:linked_list_first_phase/phases/logica/combat/for_orb_combat.dart
 import 'package:linked_list_first_phase/phases/logica/combat/reactive_attack_selector.dart';
 import 'package:linked_list_first_phase/phases/logica/combat/while_attack.dart';
 import 'package:linked_list_first_phase/phases/logica/duel/logic_duel_game.dart';
+import 'package:linked_list_first_phase/phases/logica/duel/logic_guardian.dart';
 import 'package:linked_list_first_phase/phases/logica/traversal/temple_platform.dart';
 
 void main() {
@@ -35,8 +36,8 @@ void main() {
     final game = await boot(orange: true);
     final combat = game.forCombat!;
     combat.selector.observe(game.player.position, orangeActive: true, dt: 9);
-    game.boss.takeDamage(19);
-    expect(game.boss.hp, 21);
+    game.boss.takeDamage(LogicGuardian.maxHp ~/ 2 - 1);
+    expect(game.boss.hp, LogicGuardian.maxHp ~/ 2 + 1);
     expect(combat.reactive, isFalse);
     expect(combat.tempo, 1);
     until(game, () => combat.litCount == 1);
@@ -54,7 +55,7 @@ void main() {
         orangeActive: false,
         dt: 3.1,
       );
-      game.boss.takeDamage(20);
+      game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
       expect(combat.reactive, isTrue);
       expect(combat.tempo, 1.15);
       until(game, () => combat.litCount == 1);
@@ -75,7 +76,7 @@ void main() {
   test('mudança de altura escolhe a função IF/ELSE existente', () async {
     final game = await boot();
     final combat = game.forCombat!;
-    game.boss.takeDamage(20);
+    game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
     game.player.position.setValues(930, 553);
     until(game, () => combat.state == ForOrbState.ifElse);
     expect(combat.selector.lastAttack, ReactiveAttack.ifElse);
@@ -96,7 +97,7 @@ void main() {
       final game = await boot(orange: true);
       final combat = game.forCombat!;
       combat.selector.observe(game.player.position, orangeActive: true, dt: 9);
-      game.boss.takeDamage(20);
+      game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
       until(game, () => combat.state == ForOrbState.whileLoop);
       expect(combat.selector.lastAttack, ReactiveAttack.whileLoop);
       expect(combat.whileAttack!.tempo, 1.15);
@@ -116,7 +117,7 @@ void main() {
     combat.selector.observe(game.player.position, orangeActive: false, dt: 3.1);
     combat.selector.record(ReactiveAttack.forLoop);
     combat.selector.record(ReactiveAttack.forLoop);
-    game.boss.takeDamage(20);
+    game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
     until(game, () => combat.selector.lastAttack == ReactiveAttack.ifElse);
     expect(combat.state, ForOrbState.ifElse);
     expect(combat.selector.consecutive, 1);
@@ -129,7 +130,7 @@ void main() {
       final combat = game.forCombat!;
       until(game, () => combat.litCount == 2);
       final first = combat.orbs.first;
-      game.boss.takeDamage(20);
+      game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
       tick(game, 5);
       expect(combat.orbs.first, same(first));
       expect(combat.ifElse, isNull);
@@ -142,7 +143,7 @@ void main() {
     'bloqueio pisca antes de fechar e nunca elimina as duas rotas',
     () async {
       final game = await boot();
-      game.boss.takeDamage(20);
+      game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
       final bank = game.bridges!.banks[1];
       until(game, () => bank.blocked);
       expect(bank.changing, isTrue);
@@ -169,7 +170,7 @@ void main() {
       final game = await boot(orange: true);
       final combat = game.forCombat!;
       combat.selector.observe(game.player.position, orangeActive: true, dt: 9);
-      game.boss.takeDamage(20);
+      game.boss.takeDamage(LogicGuardian.maxHp ~/ 2);
       until(game, () => combat.state == ForOrbState.whileLoop);
       final attack = combat.whileAttack;
       game.player.position.setValues(930, 553);
