@@ -35,6 +35,18 @@ flutter test test/phases/linked_list/scene_snapshot_tool.dart --dart-define=SNAP
 
 Fase de lógica, com pontes controladas por cristais ao redor da Sentinela:
 
+No jogo completo (`flutter run -t lib/main.dart`), converse com Theldo no hub.
+A aula de fundamentos leva à prova existente. Com nota 6 ou mais, a revisão libera
+o botão **Enfrentar a Sentinela**. Ao vencer, a fase registra progresso e concede
+as moedas da primeira conclusão, como as outras fases. Derrotas reiniciam no
+checkpoint atual. A aula e a prova ficam no hub, antes do combate.
+
+O hub com professores e provas usa SQLite nas plataformas nativas. Na configuração
+atual do projeto, o navegador não carrega esse banco; use a arena isolada abaixo
+para testar o combate no Firefox.
+
+Para desenvolver ou testar apenas a arena:
+
 ```sh
 flutter run -d edge -t lib/phases/logica/logic_app.dart
 ```

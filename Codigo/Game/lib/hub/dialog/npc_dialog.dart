@@ -14,6 +14,7 @@ enum DialogAction {
   fightBinaryTreeBoss,
   fightLinkedListBoss,
   fightGraphsBoss,
+  fightLogicBoss,
 }
 
 class DialogOption {
@@ -72,14 +73,16 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     portrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
     text:
         'Olá! Eu sou o Theldo, professor de fundamentos de programação. Antes '
-        'das estruturas de dados vem a base: if/else, for e while. O que você quer fazer?',
+        'das estruturas de dados vem a base: if/else, for e while. '
+        'Depois de passar na prova com nota 6, você pode enfrentar a Sentinela do Fluxo. '
+        'O que você quer fazer?',
     options: [
       DialogOption(
         'Quero uma aula de fundamentos',
         DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer a prova para ver se aprendi',
+        'Quero fazer a prova e enfrentar a Sentinela',
         DialogAction.quiz,
       ),
     ],

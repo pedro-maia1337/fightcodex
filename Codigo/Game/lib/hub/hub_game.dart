@@ -49,9 +49,15 @@ const int kMapMaxTileY = 142;
 class HubGame extends FlameGame
     with KeyboardEvents
     implements HeldKeysOwner, TouchActionTarget {
-  HubGame({this.onDialogAction});
+  HubGame({
+    this.onDialogAction,
+    this.quizRepository = const QuizRepository(),
+    this.perfilRepository = const PerfilRepository(),
+  });
 
   final void Function(DialogAction action)? onDialogAction;
+  final QuizRepository quizRepository;
+  final PerfilRepository perfilRepository;
   late final PlayerComponent player;
   final Set<LogicalKeyboardKey> keysPressed = {};
   final List<NpcComponent> npcs = [];
@@ -284,14 +290,14 @@ class HubGame extends FlameGame
     keysPressed.clear();
     _quizLoading = true;
     try {
-      const repository = QuizRepository();
+      final repository = quizRepository;
       final data = await repository.findByNpc(npc.id);
       if (data == null || data.perguntas.isEmpty) {
         UiSounds.instance.play(UiSound.error);
         return;
       }
       final previous = await repository.lastScore(data.id);
-      final student = await const PerfilRepository().nome();
+      final student = await perfilRepository.nome();
       UiSounds.instance.play(UiSound.open);
       quiz.value = QuizController(
         data,
@@ -300,6 +306,13 @@ class HubGame extends FlameGame
         previousScore: previous,
         onGraded: (answers) => repository.saveAnswers(data, answers),
         onExit: () => quiz.value = null,
+        onContinue: npc.nome == 'Theldo'
+            ? () {
+                quiz.value = null;
+                keysPressed.clear();
+                onDialogAction?.call(DialogAction.fightLogicBoss);
+              }
+            : null,
       );
     } finally {
       _quizLoading = false;

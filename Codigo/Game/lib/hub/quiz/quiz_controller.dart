@@ -40,6 +40,7 @@ class QuizController extends ChangeNotifier {
     required this.student,
     required this.onGraded,
     required this.onExit,
+    this.onContinue,
     this.previousScore,
     math.Random? random,
     DateTime? date,
@@ -68,6 +69,18 @@ class QuizController extends ChangeNotifier {
   /// Chamado na entrega com a alternativa de cada pergunta respondida.
   final void Function(Map<String, String> answers) onGraded;
   final VoidCallback onExit;
+  final VoidCallback? onContinue;
+
+  bool get canContinue => phase == QuizPhase.review && passed && onContinue != null;
+
+  void continueOrExit() {
+    if (canContinue) {
+      UiSounds.instance.play(UiSound.confirm);
+      onContinue!();
+    } else {
+      exit();
+    }
+  }
 
   final math.Random _random;
 
@@ -164,7 +177,7 @@ class QuizController extends ChangeNotifier {
         if (cursor == 0) {
           retry();
         } else {
-          exit();
+          continueOrExit();
         }
     }
   }

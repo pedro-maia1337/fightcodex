@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../phases/grafos/grafos_game.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
+import '../phases/logica/logica_game.dart';
 import '../settings/settings_overlay.dart';
 import '../shared/achievements/achievement_unlock_overlay.dart';
 import '../shared/input/touch_controls.dart';
@@ -53,6 +54,8 @@ class _HubScreenState extends State<HubScreen> {
         _openPhase(() => VagoneiroArenaGame(onExit: _backToHub));
       case DialogAction.fightGraphsBoss:
         _openPhase(() => GrafosGame(onExit: _backToHub));
+      case DialogAction.fightLogicBoss:
+        _openPhase(() => _newLogic());
       case DialogAction.learn:
       case DialogAction.quiz:
         break;
@@ -63,6 +66,23 @@ class _HubScreenState extends State<HubScreen> {
     if (_game is! HubGame) return;
     _game.pauseEngine();
     setState(() => _game = create());
+  }
+
+  LogicaGame _newLogic({int checkpoint = 0, int deaths = 0}) {
+    final game = LogicaGame(
+      onExit: _backToHub,
+      checkpoint: checkpoint,
+      onRetry: (checkpoint, deaths) {
+        if (!mounted || _game is! LogicaGame) return;
+        _game.pauseEngine();
+        TouchInput.instance.releaseAll();
+        setState(() => _game = _newLogic(checkpoint: checkpoint, deaths: deaths));
+      },
+    );
+    for (var i = 0; i < deaths; i++) {
+      game.registrarMorte();
+    }
+    return game;
   }
 
   void _backToHub() {

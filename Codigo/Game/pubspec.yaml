@@ -72,6 +72,8 @@ flutter:
 
   assets:
     - assets/phases/logica/temple/
+    - assets/phases/logica/
+    - assets/phases/logica/level/
     - assets/phases/logica/boss/
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/

@@ -1,8 +1,8 @@
 import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
-import 'package:flame/game.dart';
 import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
@@ -15,6 +15,12 @@ import '../../../shared/fx/parallax_backdrop.dart';
 import '../../../shared/fx/scene_parallax_layer.dart';
 import '../../../shared/fx/sprite_burst.dart';
 import '../../../shared/hud/boss_hud.dart';
+import '../../../shared/phases/phase_game.dart';
+import '../../../shared/phases/phase_definition.dart';
+import '../../../shared/settings/held_keys.dart';
+import '../../../shared/settings/game_settings.dart';
+import '../../../shared/input/touch_input.dart';
+import '../logica_phase.dart';
 import '../traversal/temple_arches_layer.dart';
 import '../../../shared/player/player.dart';
 import '../combat/logic_duel_director.dart';
@@ -36,20 +42,33 @@ const BossHudPalette logicHudPalette = BossHudPalette(
 );
 
 /// Fase de lógica com o mesmo Player, ataque e câmera da Árvore Binária.
-class LogicDuelGame extends FlameGame
-    with KeyboardEvents, HasCollisionDetection {
+class LogicDuelGame extends PhaseGame
+    with KeyboardEvents, HasCollisionDetection
+    implements HeldKeysOwner, TouchActionTarget {
   LogicDuelGame({
     this.onFinished,
-    this.onExit,
+    super.onExit,
     this.playIntro = true,
     this.withBridgeArena = false,
     this.checkpoint = 0,
     this.onCheckpoint,
+    this.onRetry,
   }) {
     pauseWhenBackgrounded = false;
   }
   final void Function(bool won)? onFinished;
-  final void Function()? onExit;
+  final void Function(int checkpoint, int deaths)? onRetry;
+
+  @override
+  PhaseDefinition get definition => logicaPhase;
+
+  @override
+  Vector2 get spawnPoint => withBridgeArena
+      ? LogicBridgeArena.spawnFor(bridges?.checkpoint ?? checkpoint)
+      : _spawn;
+
+  @override
+  bool get isCompleted => _finished && boss.isDefeated;
   final bool withBridgeArena;
   final int checkpoint;
   final void Function(int)? onCheckpoint;
@@ -130,8 +149,12 @@ class LogicDuelGame extends FlameGame
           : null,
       displayScale: logicPlayerDisplayScale,
       sword: logicSwordTuning,
-      onDeath: () => player.takeCombatDamage(1, reason: 'queda'),
-      onDamaged: (_, _) {
+      onDeath: () {
+        registrarMorte();
+        player.takeCombatDamage(1, reason: 'queda');
+      },
+      onDamaged: (reason, _) {
+        if (player.isDefeated && reason != 'queda') registrarMorte();
         if (player.isDefeated) forCombat?.stop();
         director.playerHurt();
       },
@@ -444,11 +467,25 @@ class LogicDuelGame extends FlameGame
     if (_finished) return;
     _finished = true;
     _keyboard.clear();
-    pauseEngine();
-    onFinished?.call(won);
+    if (onFinished != null) {
+      pauseEngine();
+      onFinished!(won);
+    } else if (won) {
+      unawaited(onPhaseCompleted());
+    } else {
+      onRetry?.call(bridges?.checkpoint ?? checkpoint, mortes);
+    }
   }
 
   void clearKeys() => _keyboard.clear();
+
+  @override
+  void releaseHeldKeys() => clearKeys();
+
+  @override
+  void onTouchAction(GameAction action) {
+    if (action == GameAction.interact) handleInteract();
+  }
 
   void _exit() {
     clearKeys();
@@ -460,6 +497,12 @@ class LogicDuelGame extends FlameGame
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
+    if (event is KeyDownEvent &&
+        GameSettings.instance.matches(GameAction.interact, event.logicalKey) &&
+        handleInteract()) {
+      clearKeys();
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       _exit();
