@@ -55,8 +55,6 @@ A solução é organizada em três componentes principais:
 * **Banco de dados:** SQLite para armazenamento local e PostgreSQL para armazenamento no servidor.
 * **Ferramentas:** Git, Docker, Docker Compose, Maven e Swagger UI.
 
-## Instrucoes de utilizacao
-
 ## Instruções de utilização
 
 ### Pré-requisitos
