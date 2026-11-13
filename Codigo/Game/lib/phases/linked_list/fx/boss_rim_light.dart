@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'ambient_light.dart';
 import 'linked_list_fx_config.dart';
+import 'texture_smoothing.dart';
 
 /// Warm backlight/rim halo that makes the boss read as the scene's focal
 /// point (Módulo 12, item 3).
@@ -113,7 +114,8 @@ class BossRimLight extends Component {
 
   final Paint _paint = Paint()
     ..blendMode = BlendMode.plus
-    ..filterQuality = FilterQuality.none
+    // Mesma suavização do boss que este contorno acompanha.
+    ..filterQuality = linkedListTextureQuality
     ..isAntiAlias = false
     ..colorFilter = const ColorFilter.mode(
       bossRimLightColor,

@@ -27,6 +27,7 @@ import 'package:flutter/painting.dart'
 import '../../../shared/fx/game_curves.dart';
 import '../wagon/vagao.dart';
 import 'linked_list_effects.dart';
+import 'texture_smoothing.dart';
 
 /// Cor quente das peças do insert (a mesma família do telegraph amarelo).
 const Color insertFxGold = Color(0xFFFFC24A);
@@ -248,6 +249,7 @@ class IncomingWagon extends Component {
 
     // Hot outline: the sprite blown up a touch, tinted gold, additive.
     final glow = Paint()
+      ..filterQuality = linkedListTextureQuality
       ..blendMode = BlendMode.plus
       ..colorFilter = ColorFilter.mode(
         insertFxGold.withValues(alpha: landed ? 1 - flash : 0.35 + 0.4 * pulse),
@@ -257,6 +259,7 @@ class IncomingWagon extends Component {
     sprite.renderRect(canvas, grow, overridePaint: glow);
 
     final body = Paint()
+      ..filterQuality = linkedListTextureQuality
       ..color = Color.fromRGBO(255, 255, 255, landed ? 1 - flash : 0.92);
     sprite.renderRect(canvas, rect, overridePaint: body);
     if (landed) {
@@ -264,6 +267,7 @@ class IncomingWagon extends Component {
         canvas,
         rect,
         overridePaint: Paint()
+          ..filterQuality = linkedListTextureQuality
           ..colorFilter = ColorFilter.mode(
             insertFxHot.withValues(alpha: 1 - flash),
             BlendMode.srcATop,

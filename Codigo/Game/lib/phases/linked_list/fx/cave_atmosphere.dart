@@ -18,6 +18,7 @@ import '../../../shared/fx/parallax_backdrop.dart';
 import '../track/linear_track.dart';
 import '../wagon/vagao.dart';
 import 'linked_list_fx_config.dart';
+import 'texture_smoothing.dart';
 
 // ---------------------------------------------------------------------------
 // Haze between far and mid
@@ -255,6 +256,7 @@ class WagonLavaLight extends Component {
     );
 
     canvas.saveLayer(rect, Paint()..blendMode = BlendMode.plus);
+    sprite.paint.filterQuality = linkedListTextureQuality;
     sprite.render(canvas, size: art.size);
     canvas.drawRect(
       rect,

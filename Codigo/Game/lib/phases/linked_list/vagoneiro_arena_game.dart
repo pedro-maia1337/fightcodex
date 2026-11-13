@@ -29,6 +29,7 @@ import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'audio/linked_list_audio.dart';
 import 'boss/attack_director.dart';
+import 'fx/texture_smoothing.dart';
 import 'boss/boss_combat.dart';
 import 'boss/vagoneiro_boss.dart';
 import 'config/arena_config.dart';
@@ -401,6 +402,9 @@ class VagoneiroArenaGame extends PhaseGame
     await add(cameraDirector);
 
     await _addCinematics();
+
+    // Suavização das texturas de tudo no mundo, menos o personagem.
+    await add(TextureSmoothing(root: world));
 
     // Módulo 12, item 4: watches wagon states from the outside and plays
     // the tremor/falling juice. Adds nothing to, and reads nothing private
