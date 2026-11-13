@@ -294,6 +294,12 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   /// Length of the current window, for the HUD's countdown bar.
   double _exposedTotal = 0;
 
+  /// Seconds left of the phase-change animation. While positive the boss
+  /// is invulnerable and cannot be exposed — the transition is his beat,
+  /// not a free punish window.
+  double _transitionRemaining = 0;
+  bool get isTransitioning => _transitionRemaining > 0;
+
   /// Remaining fraction of the exposed window, 1 -> 0 (0 when closed).
   double get exposedFraction =>
       _exposedTotal <= 0 ? 0 : (_exposedRemaining / _exposedTotal).clamp(0.0, 1.0);
@@ -624,6 +630,10 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     super.update(dt);
     _updateHitReact(dt);
 
+    if (_transitionRemaining > 0) {
+      _transitionRemaining = math.max(0, _transitionRemaining - dt);
+    }
+
     if (_exposedRemaining > 0) {
       _exposedRemaining = math.max(0, _exposedRemaining - dt);
       if (_exposedRemaining == 0 && !isDefeated) {
@@ -648,7 +658,7 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   /// telegraph -> execução -> punição). Extends, never shortens, a window
   /// already open.
   void enterExposed(double duration) {
-    if (isDefeated) {
+    if (isDefeated || isTransitioning) {
       return;
     }
     _exposedRemaining = math.max(_exposedRemaining, duration);
@@ -663,11 +673,12 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   /// (Módulo 14, item 8). Returns whether it landed, so the caller can
   /// pick the right feedback without re-deriving the rule.
   bool takeDamage(int amount) {
-    if (isDefeated || !isExposed) {
+    if (isDefeated || isTransitioning || !isExposed || amount <= 0) {
       return false;
     }
 
-    hp = math.max(0, hp - amount);
+    // Como na Árvore: um golpe nunca atravessa o piso da fase atual.
+    hp = math.max(bossFloorFor(_phase), hp - amount);
     onOperation?.call('boss.hp -= $amount  ->  $hp/$bossMaxHp');
     _log('takeDamage($amount) -> hp $hp/$bossMaxHp');
 
@@ -692,11 +703,17 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   }
 
   void _updatePhase() {
-    final next = phaseForHpFraction(hpFraction);
+    final next = phaseForHp(hp);
     if (next == _phase) {
       return;
     }
     _phase = next;
+    // A troca de fase fecha a guarda na hora: nada de dano durante a
+    // animação. A janela só reabre depois do próximo combo.
+    _exposedRemaining = 0;
+    _exposedTotal = 0;
+    _transitionRemaining = bossPhaseTransitionDuration;
+    _play(BossState.hit); // termina o golpe e volta ao idle sozinho.
     _log('fase -> ${next.label}');
     onPhaseChanged?.call(next);
   }
@@ -707,8 +724,12 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     hp = bossMaxHp;
     _phase = BossPhase.fase1;
     _exposedRemaining = 0;
+    _transitionRemaining = 0;
     _play(BossState.idle);
   }
+
+  /// Test/debug hook: ends the phase-change animation at once.
+  void debugSkipPhaseTransition() => _transitionRemaining = 0;
 
   // ---------------------------------------------------------------------------
   // Debug playback (unchanged entry points — design doc section 4.1)

@@ -298,11 +298,15 @@ void main() {
       expect(phaseForHpFraction(0.329), BossPhase.fase3);
       expect(phaseForHpFraction(0), BossPhase.fase3);
 
-      // And max HP is chosen so whole numbers of hits land in each band.
-      expect(phaseForHpFraction(8 / bossMaxHp), BossPhase.fase1);
-      expect(phaseForHpFraction(7 / bossMaxHp), BossPhase.fase2);
-      expect(phaseForHpFraction(4 / bossMaxHp), BossPhase.fase2);
-      expect(phaseForHpFraction(3 / bossMaxHp), BossPhase.fase3);
+      // The live boss splits its HP at the same floors as the binary tree
+      // boss: 36 HP, 12 per phase.
+      expect(bossMaxHp, 36);
+      expect(phaseForHp(36), BossPhase.fase1);
+      expect(phaseForHp(25), BossPhase.fase1);
+      expect(phaseForHp(24), BossPhase.fase2);
+      expect(phaseForHp(13), BossPhase.fase2);
+      expect(phaseForHp(12), BossPhase.fase3);
+      expect(phaseForHp(1), BossPhase.fase3);
     });
 
     test('the boss is invulnerable outside the exposed window', () async {
@@ -359,14 +363,59 @@ void main() {
       await game.world.add(boss);
       await settle(game, frames: 5);
 
-      // 12 -> 7 crosses 0.66; 7 -> 3 crosses 0.33.
-      for (final target in [7, 3]) {
+      // 36 -> 23 crosses the 24 floor; 23 -> 11 crosses the 12 floor.
+      for (final target in [23, 11]) {
         while (boss.hp > target) {
+          boss.debugSkipPhaseTransition();
           boss.enterExposed(1);
           boss.takeDamage(1);
         }
       }
       expect(seen, [BossPhase.fase2, BossPhase.fase3]);
+    });
+
+    test('a hit never crosses a phase floor', () async {
+      final game = await bootGame();
+      final boss = game.boss;
+      boss.hp = bossPhaseFloors.first + 1;
+      boss.enterExposed(2);
+      expect(boss.takeDamage(bossFinisherDamage), isTrue);
+      expect(boss.hp, bossPhaseFloors.first);
+      expect(boss.phase, BossPhase.fase2);
+    });
+
+    test('the boss is invulnerable during the phase-change animation',
+        () async {
+      final game = await bootGame();
+      await settle(game);
+      final boss = game.boss;
+      boss.hp = bossPhaseFloors.first + 1;
+      boss.enterExposed(5);
+      expect(boss.takeDamage(1), isTrue);
+      expect(boss.phase, BossPhase.fase2);
+
+      // The crossing hit closes the guard and starts the transition.
+      expect(boss.isTransitioning, isTrue);
+      expect(boss.isExposed, isFalse);
+      final hp = boss.hp;
+      expect(
+        game.attackDirector.resolvePlayerAttack(),
+        AttackOutcome.missInvulnerable,
+      );
+      boss.enterExposed(5);
+      expect(boss.isExposed, isFalse,
+          reason: 'cannot be opened mid-transition');
+      expect(boss.takeDamage(1), isFalse);
+      expect(boss.hp, hp);
+      expect(game.attackDirector.isBusy, isFalse);
+
+      // Once the animation ends the fight resumes as normal.
+      for (var i = 0; i < 200; i++) {
+        boss.update(1 / 60);
+      }
+      expect(boss.isTransitioning, isFalse);
+      boss.enterExposed(1);
+      expect(boss.takeDamage(1), isTrue);
     });
   });
 
@@ -544,6 +593,7 @@ void main() {
       while (game.boss.phase == BossPhase.fase1) {
         game.boss.takeDamage(1);
       }
+      game.boss.debugSkipPhaseTransition();
       await settle(game, frames: 10);
 
       // Park the player on a wagon first: the whole game is pumped between
@@ -714,9 +764,11 @@ void main() {
       // the invariant after every beat. This is the acceptance criterion
       // stated as a property, not as a single arrangement.
       while (game.boss.phase != BossPhase.fase3) {
+        game.boss.debugSkipPhaseTransition();
         game.boss.enterExposed(1);
         game.boss.takeDamage(1);
       }
+      game.boss.debugSkipPhaseTransition();
       expect(game.boss.phase, BossPhase.fase3);
 
       for (var beat = 0; beat < 6; beat++) {
@@ -969,8 +1021,9 @@ void main() {
     test('the last hit plays the defeat sheet and holds it', () async {
       final game = await bootGame();
       await settle(game);
-      game.boss.enterExposed(30);
       while (!game.boss.isDefeated) {
+        game.boss.debugSkipPhaseTransition();
+        game.boss.enterExposed(30);
         game.boss.takeDamage(1);
       }
       expect(game.boss.state, BossState.defeated);
@@ -978,6 +1031,29 @@ void main() {
       expect(game.boss.state, BossState.defeated, reason: 'no return to idle');
       game.boss.playState(BossState.observing);
       expect(game.boss.state, BossState.defeated, reason: 'pose is final');
+    });
+
+    test('after the victory the fight never restarts on its own', () async {
+      final game = await bootGame();
+      await settle(game);
+      while (!game.boss.isDefeated) {
+        game.boss.debugSkipPhaseTransition();
+        game.boss.enterExposed(30);
+        game.boss.takeDamage(1);
+      }
+      expect(game.isCompleted, isTrue);
+      await settle(game, frames: 5);
+      expect(game.player.controlsLocked, isTrue);
+
+      // Falling or running out of HP afterwards resets nothing.
+      game.player.onPlayerDeath();
+      for (var i = 0; i < playerMaxHp; i++) {
+        game.player.takeCombatDamage(1, reason: 'teste');
+        await settle(game, frames: 70);
+      }
+      expect(game.boss.isDefeated, isTrue, reason: 'boss was not reset');
+      expect(game.boss.state, BossState.defeated);
+      expect(game.isCompleted, isTrue);
     });
 
     test('a hit on the player makes an idle boss gloat, then idle again',

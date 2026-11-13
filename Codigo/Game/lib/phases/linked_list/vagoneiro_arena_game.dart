@@ -333,11 +333,14 @@ class VagoneiroArenaGame extends PhaseGame
       // Mudança 1 (a) is explicit that this is the hook to reuse, and no
       // new hitbox exists anywhere for it.
       onSupportLost: (_) {
+        // Depois da vitória a luta acabou: nada mais custa HP.
+        if (boss.isDefeated) return;
         combatHud.showCaption('Nó removido: suporte perdido.');
         player.takeCombatDamage(removerNoDamage, reason: 'RemoverNo');
       },
       onDeath: () {
         _spawnLavaSplash(player.position.x);
+        if (boss.isDefeated) return;
         player.takeCombatDamage(quedaDamage, reason: 'queda');
       },
       // Deliberately the ticker and not the caption: the caption is where
@@ -476,7 +479,9 @@ class VagoneiroArenaGame extends PhaseGame
   @override
   void update(double dt) {
     // The opening is the boss's moment: the player stands still under it.
-    player.controlsLocked = cinematics.introPlaying;
+    // After the victory the fight is over: the player stays put until they
+    // confirm the "fase concluída" screen and go back to the hub.
+    player.controlsLocked = cinematics.introPlaying || boss.isDefeated;
     super.update(cinematicTime.scale(dt));
   }
 
@@ -772,6 +777,7 @@ class VagoneiroArenaGame extends PhaseGame
 
   void _onBossDefeated() {
     attackDirector.finish();
+    _pressedKeys = {};
     audio.victory();
     // Módulo 16: slow motion, title card and the camera held on the boss
     // while the defeat sheet plays out.
@@ -786,7 +792,9 @@ class VagoneiroArenaGame extends PhaseGame
   /// game-over screen: this module's scope is making the fight playable,
   /// and UI flow is still out of scope (design doc section 6).
   void _checkPlayerDefeat() {
-    if (!player.isDefeated) {
+    // Once the boss is down the phase is complete: never restart it under
+    // the "fase concluída" screen — only the player's exit leaves it.
+    if (!player.isDefeated || boss.isDefeated) {
       return;
     }
     registrarMorte();
@@ -992,6 +1000,13 @@ class VagoneiroArenaGame extends PhaseGame
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
         _interact()) {
+      return KeyEventResult.handled;
+    }
+
+    // Fase concluída: só a tecla de interagir (acima) faz algo agora — nada
+    // de movimento nem atalhos de debug que reiniciem ou mexam na luta.
+    if (boss.isDefeated) {
+      _pressedKeys = {};
       return KeyEventResult.handled;
     }
 

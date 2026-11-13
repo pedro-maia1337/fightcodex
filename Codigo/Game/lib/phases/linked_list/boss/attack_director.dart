@@ -172,8 +172,9 @@ class AttackDirector extends Component with GameTimeWaits {
     }
 
     // The boss does not start a new attack while he is still being
-    // punished for the last one — the exposed window is the player's turn.
-    if (boss.isExposed) {
+    // punished for the last one — the exposed window is the player's turn —
+    // nor while the phase-change animation plays.
+    if (boss.isExposed || boss.isTransitioning) {
       _nextAttackIn = cadence.interval;
       return;
     }
@@ -664,8 +665,9 @@ class AttackDirector extends Component with GameTimeWaits {
   AttackOutcome resolvePlayerAttack() {
     // The way the blow travels: from the player towards the boss.
     final blowSign = boss.position.x >= player.position.x ? 1.0 : -1.0;
-    if (boss.isExposed) {
-      boss.takeDamage(playerAttackDamage);
+    // Golpe 2 do combo é o finalizador, como na Árvore.
+    final heavy = player.attack.swing == SwordSwing.second;
+    if (boss.takeDamage(heavy ? bossFinisherDamage : bossSwingDamage)) {
       boss.hitReact();
       final at = Vector2(boss.position.x, boss.visibleFootY - 80);
       _spawnFlash(CombatFlash.hit(at));
@@ -695,8 +697,8 @@ class AttackDirector extends Component with GameTimeWaits {
       );
       audio.bossHit();
       shakeCamera();
-      if (!boss.isDefeated) {
-        cinematics.bossHit(direction: Vector2(blowSign, -0.25));
+      if (!boss.isDefeated && !boss.isTransitioning) {
+        cinematics.bossHit(direction: Vector2(blowSign, -0.25), heavy: heavy);
       }
       return lastOutcome = AttackOutcome.hit;
     }
@@ -719,7 +721,11 @@ class AttackDirector extends Component with GameTimeWaits {
       ),
     );
     audio.deflect();
-    hud.showOperation('miss: boss invulnerável fora da janela exposed');
+    hud.showOperation(
+      boss.isTransitioning
+          ? 'miss: boss invulnerável durante a troca de fase'
+          : 'miss: boss invulnerável fora da janela exposed',
+    );
     return lastOutcome = AttackOutcome.missInvulnerable;
   }
 

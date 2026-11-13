@@ -30,7 +30,7 @@ const double introRevealZoom = 1.3;
 /// Total length of the opening, for anything that waits on it.
 const double introDuration = introHoldOnBoss + introBossCard;
 
-const double phaseCardDuration = 2.0;
+const double phaseCardDuration = bossPhaseTransitionDuration;
 const double phaseSlowMoDuration = 0.8;
 const double phaseSlowMoScale = 0.3;
 
@@ -42,7 +42,8 @@ const double pushImpactZoomKick = 0.08;
 const double pushImpactPunch = 16;
 const double pushImpactRoll = -0.02;
 
-const double bossHitStop = 0.05;
+const double bossHitStop = 0.035;
+const double bossHitStopHeavy = 0.08;
 const double bossHitZoomKick = 0.05;
 const double bossHitPunch = 8;
 
@@ -249,13 +250,27 @@ class ArenaCinematics extends Component with GameTimeWaits {
 
   /// The player's sword connected with the exposed boss; [direction] is
   /// the way the blow travelled.
-  void bossHit({Vector2? direction}) {
-    time.hitStop(bossHitStop);
-    camera.kickZoom(amount: bossHitZoomKick, duration: 0.22);
+  ///
+  /// [heavy] is the combo finisher: a longer freeze and a bigger kick, so
+  /// the light hit stays snappy and the second one lands with weight.
+  void bossHit({Vector2? direction, bool heavy = false}) {
+    time.hitStop(heavy ? bossHitStopHeavy : bossHitStop);
+    camera.kickZoom(
+      amount: heavy ? bossHitZoomKick * 1.6 : bossHitZoomKick,
+      duration: 0.22,
+    );
     if (direction != null) {
-      camera.punch(direction, amount: bossHitPunch, duration: 0.25);
+      camera.punch(
+        direction,
+        amount: heavy ? bossHitPunch * 1.5 : bossHitPunch,
+        duration: 0.25,
+      );
     }
-    overlay.flash(cinematicAccentHot, alpha: 0.16, duration: 0.18);
+    overlay.flash(
+      cinematicAccentHot,
+      alpha: heavy ? 0.22 : 0.12,
+      duration: 0.18,
+    );
   }
 
   /// The last hit.

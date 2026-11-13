@@ -60,11 +60,39 @@ BossPhase phaseForHpFraction(double hpFraction) {
 
 /// Boss hit points.
 ///
-/// 12 is chosen so the three bands land on whole numbers of hits without
-/// rounding drift: 12..8 is phase 1 (5 hits), 7..4 is phase 2 (4 hits),
-/// 3..0 is phase 3 (4 hits) — check: 8/12 = 0.667 >= 0.66, 7/12 = 0.583,
-/// 4/12 = 0.333 >= 0.33, 3/12 = 0.25.
-const int bossMaxHp = 12;
+/// Padronizado com o boss da Árvore Binária (`treeBossMaxHp` = 36, pisos
+/// 24/12): 12 era pouco — com o combo de espada o boss caía em poucas
+/// janelas. Cada fase vale 12 de HP: 36..25 é a fase 1, 24..13 a fase 2 e
+/// 12..1 a fase 3.
+const int bossMaxHp = 36;
+
+/// HP em que cada fase termina — o "piso" de cada ato, igual à Árvore. Um
+/// golpe nunca atravessa um piso: o dano para nele, a janela fecha e a
+/// transição de fase começa.
+const List<int> bossPhaseFloors = [24, 12];
+
+/// O piso de HP da [phase] (0 para a última).
+int bossFloorFor(BossPhase phase) =>
+    phase.index < bossPhaseFloors.length ? bossPhaseFloors[phase.index] : 0;
+
+/// A fase de um boss com [hp] pontos de vida: chegar ao piso de uma fase
+/// já é estar na seguinte (como os atos da Árvore).
+BossPhase phaseForHp(int hp) {
+  for (final phase in BossPhase.values) {
+    if (hp > bossFloorFor(phase)) return phase;
+  }
+  return BossPhase.fase3;
+}
+
+/// Dano do golpe 1 da espada e do golpe 2 (finalizador) — os mesmos números
+/// da Árvore (`treeSwingDamage` / `treeFinisherDamage`).
+const int bossSwingDamage = 1;
+const int bossFinisherDamage = 2;
+
+/// Quanto dura a animação de troca de fase. Durante ela o boss está
+/// invulnerável e não ataca: a janela de punição fecha no golpe que cruzou
+/// o piso e só reabre depois do próximo combo.
+const double bossPhaseTransitionDuration = 2.0;
 
 // The player's own numbers (`playerMaxHp`, `playerAttackDamage`,
 // `playerInvulnerabilityDuration`, the stagger) live in
@@ -93,12 +121,16 @@ const int inserirNoDamage = 1;
 /// the boss, so 1.5s barely covered the jump back — the only damage window
 /// in the fight was mostly spent travelling. 2.5s leaves ~1s of actual
 /// swinging after the return jump.
-const double bossExposedAfterInsercao = 2.5;
+///
+/// Correção: com 36 de HP (padrão Árvore) as janelas ficam mais próximas
+/// da janela de 5.5s da Árvore, para que cada abertura renda uma sequência
+/// de golpes de verdade.
+const double bossExposedAfterInsercao = 4.2;
 
 /// How long the boss stays vulnerable after being hit while already
 /// exposed — the stagger that lets a player chain a couple of hits inside
 /// one window instead of one hit ending it.
-const double bossExposedAfterHit = 0.6;
+const double bossExposedAfterHit = 0.5;
 
 // ---------------------------------------------------------------------------
 // Cadence — the *only* thing that separates the three phases (Mudança 1).
@@ -116,7 +148,11 @@ const double bossExposedAfterHit = 0.6;
 /// Now every combo ends in a punish window, so the idle gap is shorter —
 /// the fight alternates "boss attacks / player's turn" instead of long
 /// stretches of waiting.
-const double baseAttackInterval = 2.4;
+///
+/// Correção: 2.4 -> 1.6. As janelas de punição ficaram mais longas, então o
+/// respiro entre combos pode ser mais curto sem deixar a luta sufocante —
+/// o ritmo fica "combo / sua vez / combo" sem tempo morto.
+const double baseAttackInterval = 1.6;
 
 /// How one phase paces the two primitives.
 class PhaseCadence {
@@ -251,10 +287,10 @@ enum AttackOutcome {
 ///   chain), so phases still differ only in cadence and combination.
 enum BossCombo {
   /// One removal, aimed at the player's wagon.
-  corte([BossAttack.removerNo], 1.4, 'CORTE'),
+  corte([BossAttack.removerNo], 3.4, 'CORTE'),
 
   /// Two removals: the player's wagon, then the one they would flee to.
-  varredura([BossAttack.removerNo, BossAttack.removerNo], 1.9, 'VARREDURA'),
+  varredura([BossAttack.removerNo, BossAttack.removerNo], 3.9, 'VARREDURA'),
 
   /// One head insertion (its window is the insertion's own).
   empurrao([BossAttack.inserirNo], bossExposedAfterInsercao, 'EMPURRAO'),
@@ -262,14 +298,14 @@ enum BossCombo {
   /// Two head insertions back to back.
   empurraoDuplo(
     [BossAttack.inserirNo, BossAttack.inserirNo],
-    bossExposedAfterInsercao + 0.5,
+    bossExposedAfterInsercao + 0.6,
     'EMPURRAO DUPLO',
   ),
 
   /// A hole opens, then the rail shifts it towards the player.
   cortaEEmpurra(
     [BossAttack.removerNo, BossAttack.inserirNo],
-    bossExposedAfterInsercao + 0.6,
+    bossExposedAfterInsercao + 0.8,
     'CORTA E EMPURRA',
   );
 
