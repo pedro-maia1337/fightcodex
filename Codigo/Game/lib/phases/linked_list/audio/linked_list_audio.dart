@@ -84,6 +84,13 @@ class LinkedListAudio {
     minGap: _sameFrame,
   );
 
+  /// Brasa da Locomotiva chiando no teto de um vagão.
+  void emberLand() => _audio.play(
+    llSfxLavaSplash,
+    volume: llVolEmberLand,
+    minGap: _sameFrame,
+  );
+
   void bossHit() =>
       _audio.play(llSfxBossHit, volume: llVolBossHit, minGap: _sameFrame);
 

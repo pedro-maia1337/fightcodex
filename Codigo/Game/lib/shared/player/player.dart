@@ -141,6 +141,12 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// Falls back to [respawnPosition] when absent or when it returns null.
   final Vector2? Function()? respawnPointProvider;
 
+  /// Segundos entre a queda e o renascimento. Nesse intervalo o player
+  /// fica escondido e parado (sem física nem input) e os timers de combate
+  /// congelam, então a invulnerabilidade da queda ainda vale quando ele
+  /// reaparece. 0 (padrão) = renasce no mesmo frame, como antes.
+  final double respawnDelay;
+
   /// Extension hook invoked every time [onPlayerDeath] fires; the phase
   /// decides what a fall costs (linked_list charges `quedaDamage`).
   final void Function()? onDeath;
@@ -246,6 +252,7 @@ class Player extends PositionComponent with CollisionCallbacks {
     required this.deathZoneY,
     required this.respawnPosition,
     this.respawnPointProvider,
+    this.respawnDelay = 0,
     this.platformIndexOf,
     this.onDeath,
     this.onLanded,
@@ -272,6 +279,14 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   double _invulnerableRemaining = 0;
   bool get isInvulnerable => _invulnerableRemaining > 0;
+
+  /// Tempo restante até renascer depois de uma queda ([respawnDelay]).
+  double _respawnPending = 0;
+  bool get isRespawning => _respawnPending > 0;
+
+  /// Sobe a cada [resetCombat], para [onPlayerDeath] saber se o próprio
+  /// [onDeath] reiniciou a luta (e então não esperar para renascer).
+  int _combatResets = 0;
 
   /// Reserved (Frente 2): dash i-frames. Always false while
   /// [playerDashGrantsInvulnerability] is off, and nothing consults it yet.
@@ -363,6 +378,16 @@ class Player extends PositionComponent with CollisionCallbacks {
   @override
   void update(double dt) {
     super.update(dt);
+
+    // Caiu: fica fora de cena até o delay acabar, então renasce.
+    if (_respawnPending > 0) {
+      _respawnPending = math.max(0, _respawnPending - dt);
+      if (_respawnPending == 0) {
+        _resetToRespawn();
+        _visual.opacity = 1;
+      }
+      return;
+    }
 
     _tickCombatTimers(dt);
 
@@ -757,7 +782,25 @@ class Player extends PositionComponent with CollisionCallbacks {
       name: 'Player',
     );
 
+    final resetsBefore = _combatResets;
     onDeath?.call();
+    if (_combatResets != resetsBefore) {
+      return; // a queda zerou o HP e a luta já reiniciou o player.
+    }
+
+    if (respawnDelay > 0) {
+      if (_respawnPending > 0) {
+        return; // já esperando para renascer.
+      }
+      _respawnPending = respawnDelay;
+      _verticalVelocity = 0;
+      _knockbackVelocityX = 0;
+      _launchVelocityX = 0;
+      dash.reset();
+      attack.cancel();
+      _visual.opacity = 0;
+      return;
+    }
 
     _resetToRespawn();
   }
@@ -1028,6 +1071,8 @@ class Player extends PositionComponent with CollisionCallbacks {
     hp = playerMaxHp;
     _invulnerableRemaining = 0;
     _staggerRemaining = 0;
+    _respawnPending = 0;
+    _combatResets++;
     _currentSlotIndex = 0;
     _visual.opacity = 1;
     _resetToRespawn();

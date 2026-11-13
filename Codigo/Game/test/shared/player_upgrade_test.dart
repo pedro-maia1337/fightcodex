@@ -769,7 +769,8 @@ void main() {
       final r = await swing(game);
       expect(r.liveFrames, {3});
       expect(r.damageFrames, {3});
-      expect(game.boss.hp, bossMaxHp - 2);
+      // Golpe 1 (1) + finalizador (2), como na Árvore.
+      expect(game.boss.hp, bossMaxHp - 3);
     });
 
     test('outside the exposed window the swing connects but deals nothing',

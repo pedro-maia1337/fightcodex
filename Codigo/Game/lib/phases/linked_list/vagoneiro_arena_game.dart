@@ -29,6 +29,7 @@ import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'audio/linked_list_audio.dart';
 import 'boss/attack_director.dart';
+import 'fx/texture_smoothing.dart';
 import 'boss/boss_combat.dart';
 import 'boss/vagoneiro_boss.dart';
 import 'config/arena_config.dart';
@@ -103,6 +104,10 @@ const BossHudPalette linkedListHudPalette = BossHudPalette(
 /// How far above the chosen wagon a respawned player appears; gravity
 /// drops them onto it, the same way the very first spawn works.
 const double respawnDropHeight = 150;
+
+/// Pausa entre cair na lava e reaparecer no fim da lista: dá tempo de ver
+/// o splash e entender o que aconteceu, em vez de um corte seco.
+const double playerRespawnDelay = 0.9;
 
 /// Initial arena for the boss "O Vagoneiro".
 ///
@@ -313,6 +318,7 @@ class VagoneiroArenaGame extends PhaseGame
       deathZoneY: arenaConfig.deathZone.y,
       respawnPosition: respawnPosition,
       respawnPointProvider: _safeRespawnPoint,
+      respawnDelay: playerRespawnDelay,
       platformIndexOf: _slotIndexOf,
       // Módulo 12, item 4: dust on landing, at the foot contact point the
       // player itself reports (the anchor recalculated in Módulo 11) —
@@ -333,11 +339,14 @@ class VagoneiroArenaGame extends PhaseGame
       // Mudança 1 (a) is explicit that this is the hook to reuse, and no
       // new hitbox exists anywhere for it.
       onSupportLost: (_) {
+        // Depois da vitória a luta acabou: nada mais custa HP.
+        if (boss.isDefeated) return;
         combatHud.showCaption('Nó removido: suporte perdido.');
         player.takeCombatDamage(removerNoDamage, reason: 'RemoverNo');
       },
       onDeath: () {
         _spawnLavaSplash(player.position.x);
+        if (boss.isDefeated) return;
         player.takeCombatDamage(quedaDamage, reason: 'queda');
       },
       // Deliberately the ticker and not the caption: the caption is where
@@ -393,6 +402,9 @@ class VagoneiroArenaGame extends PhaseGame
     await add(cameraDirector);
 
     await _addCinematics();
+
+    // Suavização das texturas de tudo no mundo, menos o personagem.
+    await add(TextureSmoothing(root: world));
 
     // Módulo 12, item 4: watches wagon states from the outside and plays
     // the tremor/falling juice. Adds nothing to, and reads nothing private
@@ -476,7 +488,9 @@ class VagoneiroArenaGame extends PhaseGame
   @override
   void update(double dt) {
     // The opening is the boss's moment: the player stands still under it.
-    player.controlsLocked = cinematics.introPlaying;
+    // After the victory the fight is over: the player stays put until they
+    // confirm the "fase concluída" screen and go back to the hub.
+    player.controlsLocked = cinematics.introPlaying || boss.isDefeated;
     super.update(cinematicTime.scale(dt));
   }
 
@@ -573,24 +587,19 @@ class VagoneiroArenaGame extends PhaseGame
     }
   }
 
-  /// Respawn above the solid wagon nearest to where the player fell, so a
-  /// fall never drops them into the same hole again.
+  /// Respawn no **fim da lista**: o último vagão sólido (o tail, onde a
+  /// luta começa). Cair custa o caminho de volta pelos `next` até o boss,
+  /// em vez de devolver o player ao vagão de onde caiu. Se o tail for um
+  /// buraco, vale o vagão sólido mais próximo do fim.
   Vector2? _safeRespawnPoint() {
-    final x = player.position.x;
-    Slot? best;
-    for (final slot in track.slots) {
+    for (final slot in track.slots.reversed) {
       final vagao = slot.vagao;
       if (vagao == null || !vagao.isSolid || vagao.state == VagaoState.tremor) {
         continue;
       }
-      if (best == null || (slot.x - x).abs() < (best.x - x).abs()) {
-        best = slot;
-      }
+      return Vector2(slot.x, slot.y - respawnDropHeight);
     }
-    if (best == null) {
-      return null;
-    }
-    return Vector2(best.x, best.y - respawnDropHeight);
+    return null;
   }
 
   /// Vagão entrou em `falling`: tremor de tela (Módulo 12), o elo que
@@ -772,6 +781,7 @@ class VagoneiroArenaGame extends PhaseGame
 
   void _onBossDefeated() {
     attackDirector.finish();
+    _pressedKeys = {};
     audio.victory();
     // Módulo 16: slow motion, title card and the camera held on the boss
     // while the defeat sheet plays out.
@@ -786,7 +796,9 @@ class VagoneiroArenaGame extends PhaseGame
   /// game-over screen: this module's scope is making the fight playable,
   /// and UI flow is still out of scope (design doc section 6).
   void _checkPlayerDefeat() {
-    if (!player.isDefeated) {
+    // Once the boss is down the phase is complete: never restart it under
+    // the "fase concluída" screen — only the player's exit leaves it.
+    if (!player.isDefeated || boss.isDefeated) {
       return;
     }
     registrarMorte();
@@ -992,6 +1004,13 @@ class VagoneiroArenaGame extends PhaseGame
     if (event is KeyDownEvent &&
         settings.matches(GameAction.interact, event.logicalKey) &&
         _interact()) {
+      return KeyEventResult.handled;
+    }
+
+    // Fase concluída: só a tecla de interagir (acima) faz algo agora — nada
+    // de movimento nem atalhos de debug que reiniciem ou mexam na luta.
+    if (boss.isDefeated) {
+      _pressedKeys = {};
       return KeyEventResult.handled;
     }
 

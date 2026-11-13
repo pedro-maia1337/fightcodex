@@ -144,6 +144,11 @@ class ParallaxLayer extends Component {
           ..isAntiAlias = false,
         super(priority: priority);
 
+  /// Filtro de amostragem da camada. A fase pode trocar o padrão (ver
+  /// `TextureSmoothing` na lista encadeada).
+  FilterQuality get filterQuality => _paint.filterQuality;
+  set filterQuality(FilterQuality value) => _paint.filterQuality = value;
+
   /// Rendered size of one tile in world px.
   Vector2 get tileSize => sprite.srcSize * scale;
 

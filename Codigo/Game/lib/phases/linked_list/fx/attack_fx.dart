@@ -17,6 +17,7 @@ import '../wagon/chain_segment.dart';
 import '../wagon/vagao.dart';
 import 'ambient_light.dart';
 import 'linked_list_effects.dart';
+import 'texture_smoothing.dart';
 
 // ---------------------------------------------------------------------------
 // Sparks
@@ -296,7 +297,7 @@ class ChainLash extends Component {
   double _age = 0;
   bool _hooked = false;
   double? _recoilStart;
-  final Paint _paint = Paint()..filterQuality = FilterQuality.low;
+  final Paint _paint = Paint()..filterQuality = linkedListTextureQuality;
 
   Vector2 get _to => Vector2(
         vagao.position.x + vagao.landingOffset.x,
