@@ -104,6 +104,10 @@ const BossHudPalette linkedListHudPalette = BossHudPalette(
 /// drops them onto it, the same way the very first spawn works.
 const double respawnDropHeight = 150;
 
+/// Pausa entre cair na lava e reaparecer no fim da lista: dá tempo de ver
+/// o splash e entender o que aconteceu, em vez de um corte seco.
+const double playerRespawnDelay = 0.9;
+
 /// Initial arena for the boss "O Vagoneiro".
 ///
 /// Scope for this step (see docs/boss-vagoneiro-design.md, sections 3, 4.3,
@@ -313,6 +317,7 @@ class VagoneiroArenaGame extends PhaseGame
       deathZoneY: arenaConfig.deathZone.y,
       respawnPosition: respawnPosition,
       respawnPointProvider: _safeRespawnPoint,
+      respawnDelay: playerRespawnDelay,
       platformIndexOf: _slotIndexOf,
       // Módulo 12, item 4: dust on landing, at the foot contact point the
       // player itself reports (the anchor recalculated in Módulo 11) —
@@ -578,24 +583,19 @@ class VagoneiroArenaGame extends PhaseGame
     }
   }
 
-  /// Respawn above the solid wagon nearest to where the player fell, so a
-  /// fall never drops them into the same hole again.
+  /// Respawn no **fim da lista**: o último vagão sólido (o tail, onde a
+  /// luta começa). Cair custa o caminho de volta pelos `next` até o boss,
+  /// em vez de devolver o player ao vagão de onde caiu. Se o tail for um
+  /// buraco, vale o vagão sólido mais próximo do fim.
   Vector2? _safeRespawnPoint() {
-    final x = player.position.x;
-    Slot? best;
-    for (final slot in track.slots) {
+    for (final slot in track.slots.reversed) {
       final vagao = slot.vagao;
       if (vagao == null || !vagao.isSolid || vagao.state == VagaoState.tremor) {
         continue;
       }
-      if (best == null || (slot.x - x).abs() < (best.x - x).abs()) {
-        best = slot;
-      }
+      return Vector2(slot.x, slot.y - respawnDropHeight);
     }
-    if (best == null) {
-      return null;
-    }
-    return Vector2(best.x, best.y - respawnDropHeight);
+    return null;
   }
 
   /// Vagão entrou em `falling`: tremor de tela (Módulo 12), o elo que

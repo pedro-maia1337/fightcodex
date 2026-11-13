@@ -1031,19 +1031,48 @@ void main() {
       }
     });
 
-    test('a fall respawns the player above a solid wagon, never a hole',
+    test('a fall respawns the player at the end of the list, after a pause',
         () async {
       final game = await bootGame();
       await settle(game, frames: 60);
 
-      // Slot 0 is the default spawn; make it a hole and fall near it.
-      game.boss.clearSlot(0);
+      // Fall next to the boss: the respawn is still the tail, not here.
+      final head = game.track.slotAt(0);
+      game.player.position.setValues(head.x, 1000);
+      game.player.onPlayerDeath();
+      expect(game.player.isRespawning, isTrue);
+      expect(game.player.position.x, closeTo(head.x, 0.001),
+          reason: 'stays down for a beat before reappearing');
+
+      // Just short of the delay: still waiting.
+      for (var i = 0; i < (playerRespawnDelay * 60).floor() - 2; i++) {
+        game.player.update(1 / 60);
+      }
+      expect(game.player.isRespawning, isTrue);
+      for (var i = 0; i < 4; i++) {
+        game.player.update(1 / 60);
+      }
+      expect(game.player.isRespawning, isFalse);
+
+      final tail = game.track.slotAt(game.track.slots.length - 1);
+      expect(game.player.position.x, closeTo(tail.x, 0.001));
+      expect(game.player.position.y, lessThan(tail.y));
+    });
+
+    test('a hole at the tail sends the respawn to the last solid wagon',
+        () async {
+      final game = await bootGame();
+      await settle(game, frames: 60);
+
+      final last = game.track.slots.length - 1;
+      game.boss.clearSlot(last);
       game.player.position.setValues(game.track.slotAt(0).x, 1000);
       game.player.onPlayerDeath();
-
-      final slot1 = game.track.slotAt(1);
-      expect(game.player.position.x, closeTo(slot1.x, 0.001));
-      expect(game.player.position.y, lessThan(slot1.y));
+      for (var i = 0; i < (playerRespawnDelay * 60).ceil() + 2; i++) {
+        game.player.update(1 / 60);
+      }
+      final before = game.track.slotAt(last - 1);
+      expect(game.player.position.x, closeTo(before.x, 0.001));
     });
   });
 
