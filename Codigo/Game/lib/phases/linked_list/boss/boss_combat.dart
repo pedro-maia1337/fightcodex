@@ -122,15 +122,20 @@ const int inserirNoDamage = 1;
 /// in the fight was mostly spent travelling. 2.5s leaves ~1s of actual
 /// swinging after the return jump.
 ///
-/// Correção: com 36 de HP (padrão Árvore) as janelas ficam mais próximas
-/// da janela de 5.5s da Árvore, para que cada abertura renda uma sequência
-/// de golpes de verdade.
-const double bossExposedAfterInsercao = 4.2;
+/// Correção 2: um golpe da espada dura ~0.32s (6 frames de 0.07s / 1.3), e
+/// a janela tem que caber 2, no máximo 3 golpes. O empurrão joga quem está
+/// no slot 0 um vagão para longe, então o tempo inclui o pulo de volta.
+const double bossExposedAfterInsercao = 2.0;
 
 /// How long the boss stays vulnerable after being hit while already
 /// exposed — the stagger that lets a player chain a couple of hits inside
 /// one window instead of one hit ending it.
-const double bossExposedAfterHit = 0.5;
+const double bossExposedAfterHit = 0.25;
+
+/// Quantos golpes a janela de punição aceita antes de fechar sozinha, por
+/// mais tempo que ainda reste — é o que garante "2, no máximo 3 golpes"
+/// qualquer que seja a janela.
+const int bossMaxHitsPerWindow = 3;
 
 // ---------------------------------------------------------------------------
 // Cadence — the *only* thing that separates the three phases (Mudança 1).
@@ -287,10 +292,10 @@ enum AttackOutcome {
 ///   chain), so phases still differ only in cadence and combination.
 enum BossCombo {
   /// One removal, aimed at the player's wagon.
-  corte([BossAttack.removerNo], 3.4, 'CORTE'),
+  corte([BossAttack.removerNo], 1.6, 'CORTE'),
 
   /// Two removals: the player's wagon, then the one they would flee to.
-  varredura([BossAttack.removerNo, BossAttack.removerNo], 3.9, 'VARREDURA'),
+  varredura([BossAttack.removerNo, BossAttack.removerNo], 1.8, 'VARREDURA'),
 
   /// One head insertion (its window is the insertion's own).
   empurrao([BossAttack.inserirNo], bossExposedAfterInsercao, 'EMPURRAO'),
@@ -298,14 +303,14 @@ enum BossCombo {
   /// Two head insertions back to back.
   empurraoDuplo(
     [BossAttack.inserirNo, BossAttack.inserirNo],
-    bossExposedAfterInsercao + 0.6,
+    bossExposedAfterInsercao + 0.2,
     'EMPURRAO DUPLO',
   ),
 
   /// A hole opens, then the rail shifts it towards the player.
   cortaEEmpurra(
     [BossAttack.removerNo, BossAttack.inserirNo],
-    bossExposedAfterInsercao + 0.8,
+    bossExposedAfterInsercao + 0.3,
     'CORTA E EMPURRA',
   );
 

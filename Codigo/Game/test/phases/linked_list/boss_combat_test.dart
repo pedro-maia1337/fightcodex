@@ -374,6 +374,36 @@ void main() {
       expect(seen, [BossPhase.fase2, BossPhase.fase3]);
     });
 
+    test('a punish window takes 3 hits at most, however long it is',
+        () async {
+      final game = await bootGame();
+      final boss = game.boss;
+      boss.enterExposed(30);
+      for (var i = 0; i < bossMaxHitsPerWindow; i++) {
+        expect(boss.takeDamage(1), isTrue);
+      }
+      expect(boss.takeDamage(1), isFalse, reason: 'window is spent');
+      expect(boss.hp, bossMaxHp - bossMaxHitsPerWindow);
+      for (var i = 0; i < 30; i++) {
+        boss.update(1 / 60);
+      }
+      expect(boss.isExposed, isFalse, reason: 'guard closes on its own');
+
+      // The next combo opens a fresh window.
+      boss.enterExposed(2);
+      expect(boss.takeDamage(1), isTrue);
+    });
+
+    test('every punish window fits about 2-3 sword swings', () {
+      // One swing: 6 frames at 0.07s, sped up 1.3x by the phase tuning.
+      const swing = 6 * 0.07 / 1.3;
+      for (final combo in BossCombo.values) {
+        expect(combo.recoveryWindow / swing, lessThanOrEqualTo(8),
+            reason: '${combo.label} includes the walk back, but no more');
+        expect(combo.recoveryWindow, lessThanOrEqualTo(2.5));
+      }
+    });
+
     test('a hit never crosses a phase floor', () async {
       final game = await bootGame();
       final boss = game.boss;
@@ -589,8 +619,8 @@ void main() {
 
       // Get the boss out of phase 1 first, so the restart has a phase to
       // roll back.
-      game.boss.enterExposed(5);
       while (game.boss.phase == BossPhase.fase1) {
+        game.boss.enterExposed(5);
         game.boss.takeDamage(1);
       }
       game.boss.debugSkipPhaseTransition();
@@ -1156,8 +1186,8 @@ void main() {
     test('a phase change plays a title card with slow motion', () async {
       final game = await bootGame();
       await settle(game, frames: 300);
-      game.boss.enterExposed(10);
       while (game.boss.phase == BossPhase.fase1) {
+        game.boss.enterExposed(10);
         game.boss.takeDamage(1);
       }
       await settle(game, frames: 2);

@@ -42,6 +42,9 @@ import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.
 ///    comparable. The switches above that fire an attack still fire it.
 ///  * `SNAPSHOT_REMOVER=true` skips the opening and starts one RemoverNo;
 ///    `SNAPSHOT_SETTLE_FRAMES` then picks the moment of the attack.
+///  * `SNAPSHOT_INSERIR_LIVE=true` skips the opening and starts one
+///    InserirNo without waiting for it, so `SNAPSHOT_SETTLE_FRAMES` picks a
+///    moment *inside* the push (wagon hanging, slam, relink arrow...).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -58,6 +61,7 @@ void main() {
   const exposed = bool.fromEnvironment('SNAPSHOT_EXPOSED');
   const noAttacks = bool.fromEnvironment('SNAPSHOT_NO_ATTACKS');
   const remover = bool.fromEnvironment('SNAPSHOT_REMOVER');
+  const inserirLive = bool.fromEnvironment('SNAPSHOT_INSERIR_LIVE');
 
   test('render one arena frame to a png', () async {
     if (outPath.isEmpty) {
@@ -130,6 +134,15 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 4));
       }
       game.attackDirector.removerNo();
+    }
+
+    if (inserirLive) {
+      game.cinematics.skipIntro();
+      for (var i = 0; i < 60; i++) {
+        game.update(1 / 60);
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+      }
+      game.attackDirector.inserirNo();
     }
 
     if (fantasmaSlot >= 0) {

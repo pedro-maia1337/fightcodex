@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show BlendMode, Color, ColorFilter;
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
@@ -560,9 +561,35 @@ class Vagao extends PositionComponent
     _joltAmplitude = amplitude * direction.sign;
   }
 
+  double _flashRemaining = 0;
+
+  /// O vagão pisca branco por [duration] — usado quando o nó novo do
+  /// InserirNo é cravado no slot 0. Só a arte muda; nada de colisão.
+  void flash({double duration = 0.16}) {
+    if (!isLoaded) {
+      return;
+    }
+    _flashRemaining = duration;
+    _visual.paint.colorFilter = const ColorFilter.mode(
+      Color(0xF0FFF6DC),
+      BlendMode.srcATop,
+    );
+  }
+
+  void _updateFlash(double dt) {
+    if (_flashRemaining <= 0) {
+      return;
+    }
+    _flashRemaining -= dt;
+    if (_flashRemaining <= 0) {
+      applyAmbientCoolTint(_visual);
+    }
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
+    _updateFlash(dt);
     if (!isLoaded || (_joltTime == null && _landingTime == null)) {
       return;
     }

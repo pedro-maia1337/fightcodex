@@ -300,6 +300,10 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   double _transitionRemaining = 0;
   bool get isTransitioning => _transitionRemaining > 0;
 
+  /// Golpes que já entraram na janela de punição atual.
+  int _hitsThisWindow = 0;
+  int get hitsThisWindow => _hitsThisWindow;
+
   /// Remaining fraction of the exposed window, 1 -> 0 (0 when closed).
   double get exposedFraction =>
       _exposedTotal <= 0 ? 0 : (_exposedRemaining / _exposedTotal).clamp(0.0, 1.0);
@@ -661,6 +665,9 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     if (isDefeated || isTransitioning) {
       return;
     }
+    if (!isExposed || _hitsThisWindow >= bossMaxHitsPerWindow) {
+      _hitsThisWindow = 0; // janela nova, contagem nova.
+    }
     _exposedRemaining = math.max(_exposedRemaining, duration);
     _exposedTotal = math.max(_exposedRemaining, duration);
     if (_state != BossState.exposed) {
@@ -673,7 +680,11 @@ class VagoneiroBoss extends SpriteAnimationComponent {
   /// (Módulo 14, item 8). Returns whether it landed, so the caller can
   /// pick the right feedback without re-deriving the rule.
   bool takeDamage(int amount) {
-    if (isDefeated || isTransitioning || !isExposed || amount <= 0) {
+    if (isDefeated ||
+        isTransitioning ||
+        !isExposed ||
+        amount <= 0 ||
+        _hitsThisWindow >= bossMaxHitsPerWindow) {
       return false;
     }
 
@@ -693,7 +704,13 @@ class VagoneiroBoss extends SpriteAnimationComponent {
 
     // Stagger: the window stays open a beat longer, so a player who reads
     // the opening can chain a couple of hits inside it.
-    _exposedRemaining = math.max(_exposedRemaining, bossExposedAfterHit);
+    _hitsThisWindow++;
+    if (_hitsThisWindow >= bossMaxHitsPerWindow) {
+      // Limite da janela: a guarda fecha logo depois deste golpe.
+      _exposedRemaining = math.min(_exposedRemaining, bossExposedAfterHit);
+    } else {
+      _exposedRemaining = math.max(_exposedRemaining, bossExposedAfterHit);
+    }
     _exposedTotal = math.max(_exposedTotal, _exposedRemaining);
     _play(BossState.hit);
     _oneShotRemaining = 0; // the exposed timer owns the return to idle.
@@ -725,6 +742,7 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     _phase = BossPhase.fase1;
     _exposedRemaining = 0;
     _transitionRemaining = 0;
+    _hitsThisWindow = 0;
     _play(BossState.idle);
   }
 

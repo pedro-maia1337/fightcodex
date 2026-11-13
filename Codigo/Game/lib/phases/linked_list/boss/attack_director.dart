@@ -11,6 +11,7 @@ import '../../../shared/time/game_time_waits.dart';
 import '../audio/linked_list_audio.dart';
 import '../fx/arena_cinematics.dart';
 import '../fx/attack_fx.dart';
+import '../fx/insert_fx.dart';
 import '../fx/linked_list_effects.dart';
 import '../track/linear_track.dart';
 import '../track/slot.dart';
@@ -505,6 +506,27 @@ class AttackDirector extends Component with GameTimeWaits {
     // component, which starts counting down as soon as it mounts.
     final telegraph = _telegraphDuration() + pushTelegraphExtra;
     _chuff(telegraph);
+
+    // O nó novo desce acorrentado sobre o slot 0 enquanto o boss junta
+    // pressão; ambos somem se a luta reiniciar no meio do telegraph.
+    final beatEpoch = _epoch;
+    bool beatCancelled() => beatEpoch != _epoch || isRemoved;
+    final headSlot = track.slotAt(0);
+    overlayParent
+      ..add(
+        ChargeGather(
+          centre: bossHand,
+          duration: telegraph,
+          isCancelled: beatCancelled,
+        ),
+      )
+      ..add(
+        IncomingWagon(
+          ground: Vector2(headSlot.x, headSlot.y),
+          telegraph: telegraph,
+          isCancelled: beatCancelled,
+        ),
+      );
     await overlayParent.add(
       SlotHighlight(
         position: Vector2(
@@ -558,7 +580,29 @@ class AttackDirector extends Component with GameTimeWaits {
           count: 22,
           maxSpeed: 680,
         ),
+      )
+      ..add(ImpactFlare(centre: Vector2(head.x + 20, head.y - 50)))
+      ..add(
+        ShoveStreaks(
+          cars: [
+            for (final slot in track.slots)
+              if (slot.vagao != null)
+                (Vector2(slot.x, slot.y), slot.index * shuntWaveStep),
+          ],
+        ),
       );
+    // O vagão real do slot 0 assume no lugar do fantasma que acabou de
+    // ser cravado, e a seta mostra o novo encadeamento.
+    head.vagao?.flash();
+    if (track.slots.length > 1 && track.slotAt(1).vagao != null) {
+      final second = track.slotAt(1);
+      overlayParent.add(
+        PointerRelink(
+          from: Vector2(head.x, _standingYFor(head)),
+          to: Vector2(second.x, _standingYFor(second)),
+        ),
+      );
+    }
 
     var flight = 0.4;
     if (playerWasOnEnd) {
@@ -671,6 +715,7 @@ class AttackDirector extends Component with GameTimeWaits {
       boss.hitReact();
       final at = Vector2(boss.position.x, boss.visibleFootY - 80);
       _spawnFlash(CombatFlash.hit(at));
+      overlayParent.add(SlashMark(centre: at, direction: blowSign, heavy: heavy));
       _spawnEffect(impactStarBurst(at));
       // Sparks off the boiler-hot coat, thrown on through him; a ring at
       // the point of impact; steam bursting from the boiler at his back.
