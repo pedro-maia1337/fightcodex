@@ -21,6 +21,27 @@ const String fxWhistleRingAssetPath = '${_particles}whistle-ring.png';
 const String fxImpactStarAssetPath = '${_particles}impact-star.png';
 const String fxSteamPuffAssetPath = '${_particles}steam-puff.png';
 
+// Projéteis (boss/boss_projectiles.dart). Tiras de 6 quadros geradas por
+// `tools/linked_list/process_projectile_sprites.py` a partir dos originais
+// em new-assets/. Arte pintada, não pixel art: desenhadas com suavização.
+
+/// Brasa em voo: 96x96 nativos, em loop, centrada no ponto da brasa.
+const String fxBrasaAssetPath = '${_particles}brasa.png';
+const double brasaSpriteWidth = 46;
+const double brasaStepTime = 0.08;
+
+/// Brasa acesa no teto do vagão: 128x99 nativos, em loop, base no teto.
+const String fxBrasaScorchAssetPath = '${_particles}brasa-scorch.png';
+const double brasaScorchSpriteWidth = 86;
+const double brasaScorchAspect = 128 / 99;
+const double brasaScorchStepTime = 0.09;
+
+/// Elo solto girando: 96x96 nativos, uma volta completa em 6 quadros.
+/// O passo dá ~2.5 voltas por segundo.
+const String fxPonteiroSoltoAssetPath = '${_particles}ponteiro-solto.png';
+const double ponteiroSoltoSpriteWidth = 54;
+const double ponteiroSoltoStepTime = 0.065;
+
 /// Acima dos vagões (1), do foreground (2) e do dim (3), abaixo do overlay
 /// de combate (5).
 const int fxPriorityPhaseEffects = 4;

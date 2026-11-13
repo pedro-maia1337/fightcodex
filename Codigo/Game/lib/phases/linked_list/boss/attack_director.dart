@@ -17,6 +17,7 @@ import '../track/linear_track.dart';
 import '../track/slot.dart';
 import '../wagon/vagao.dart';
 import 'boss_combat.dart';
+import 'boss_projectiles.dart';
 import 'vagoneiro_boss.dart';
 import '../fx/linked_list_fx_config.dart';
 import '../fx/slot_highlight.dart';
@@ -460,6 +461,7 @@ class AttackDirector extends Component with GameTimeWaits {
     );
     await _wait(chainLashExtendTime);
     boss.removerNo(target);
+    _throwLoosePointer(targetSlot, vagao);
 
     // The wagon owns the rest of the timing (tremor + fall); the director
     // only needs to stay out of the way while it plays.
@@ -511,6 +513,7 @@ class AttackDirector extends Component with GameTimeWaits {
     // pressão; ambos somem se a luta reiniciar no meio do telegraph.
     final beatEpoch = _epoch;
     bool beatCancelled() => beatEpoch != _epoch || isRemoved;
+    _spitEmbers(telegraph, beatCancelled);
     final headSlot = track.slotAt(0);
     overlayParent
       ..add(
@@ -690,6 +693,215 @@ class AttackDirector extends Component with GameTimeWaits {
         ));
       }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Projéteis de acompanhamento (não são ataques — ver boss_projectiles.dart)
+  // ---------------------------------------------------------------------------
+
+  /// Brasa da Locomotiva: durante o apito do InserirNo a chaminé cospe
+  /// [brasasPorInsercao] brasas nos vagões perto da cabeça, todas pousando
+  /// antes do empurrão. A primeira mira o vagão do player, se ele estiver
+  /// ao alcance — quem fica acampado no slot 0 é quem paga.
+  void _spitEmbers(double telegraph, bool Function() cancelled) {
+    final top = chimneyTop;
+    if (top == null) {
+      return;
+    }
+    final targets = emberTargets(brasasPorInsercao(boss.phase));
+    if (targets.isEmpty) {
+      return;
+    }
+    final flight = math.min(brasaFlightTime, telegraph * 0.6);
+    final spread = math.max(0.0, telegraph - flight - 0.08);
+    final gap = targets.length > 1 ? spread / (targets.length - 1) : 0.0;
+    for (var i = 0; i < targets.length; i++) {
+      final slot = targets[i];
+      void launch() {
+        if (cancelled()) return;
+        final vagao = slot.vagao;
+        if (vagao == null || !vagao.isSolid) return;
+        final from = top();
+        final land = Vector2(
+          vagao.position.x + vagao.landingOffset.x,
+          _standingYFor(slot),
+        );
+        _spawnEffect(steamPuffBurst(from));
+        overlayParent.add(
+          BrasaShot(
+            from: from,
+            to: land,
+            flightTime: flight,
+            isCancelled: cancelled,
+            onLand: (at) => _emberLanded(vagao, at, cancelled),
+          ),
+        );
+      }
+
+      final delay = i * gap;
+      if (delay <= 0) {
+        launch();
+      } else {
+        add(TimerComponent(period: delay, removeOnFinish: true, onTick: launch));
+      }
+    }
+  }
+
+  /// Os slots que recebem brasa: até [count] vagões firmes entre os
+  /// [brasaAlcanceSlots] primeiros, o do player primeiro.
+  List<Slot> emberTargets(int count) {
+    final pool = [
+      for (final slot in track.slots.take(brasaAlcanceSlots))
+        if (slot.vagao != null &&
+            slot.vagao!.isSolid &&
+            slot.vagao!.state == VagaoState.idle)
+          slot,
+    ]..shuffle(_random);
+    final playerSlot = pool.indexWhere(
+      (s) => s.index == player.currentSlotIndex,
+    );
+    if (playerSlot > 0) {
+      pool.insert(0, pool.removeAt(playerSlot));
+    }
+    return pool.take(count).toList();
+  }
+
+  void _emberLanded(Vagao vagao, Vector2 at, bool Function() cancelled) {
+    if (cancelled() || vagao.isRemoved || !vagao.isSolid) {
+      return;
+    }
+    audio.emberLand();
+    overlayParent
+      ..add(
+        SparkSpray(
+          origin: at,
+          angle: -math.pi / 2,
+          spread: math.pi * 0.9,
+          count: 10,
+          maxSpeed: 380,
+          lifetime: 0.35,
+          color: const Color(0xFFFF6A28),
+        ),
+      )
+      ..add(
+        BrasaScorch(
+          vagao: vagao,
+          at: at,
+          player: player,
+          duration: brasaBurnTime,
+          isCancelled: cancelled,
+          onTouch: () {
+            if (player.takeCombatDamage(brasaDamage, reason: 'Brasa')) {
+              hud.showCaption('Brasa no vagão!');
+            }
+          },
+        ),
+      );
+  }
+
+  /// Ponteiro Solto: o elo que acabou de arrebentar sai girando pelo
+  /// trilho, para longe do boss, e volta para a mão dele.
+  void _throwLoosePointer(Slot slot, Vagao vagao) {
+    final epoch = _epoch;
+    final hand = bossHand;
+    final start = Vector2(
+      vagao.position.x + vagao.landingOffset.x,
+      slot.y - removerNoReticleHeight - 28,
+    );
+    final direction = hand.x >= start.x ? -1.0 : 1.0;
+    final slotSpacing = track.slots.length > 1
+        ? (track.slotAt(1).x - track.slotAt(0).x).abs()
+        : 140.0;
+    // Não deixa o elo sair do trilho: no máximo meia vaga além da ponta.
+    final farEnd = direction < 0
+        ? track.slots.map((s) => s.x).reduce(math.min)
+        : track.slots.map((s) => s.x).reduce(math.max);
+    final room = (farEnd - start.x).abs() + slotSpacing * 0.5;
+    final reach = math.max(
+      slotSpacing,
+      math.min(slotSpacing * ponteiroSoltoAlcanceSlots(boss.phase), room),
+    );
+
+    overlayParent.add(
+      PonteiroSolto(
+        start: start,
+        direction: direction,
+        speed: ponteiroSoltoSpeed(boss.phase),
+        reach: reach,
+        flightY: chestHeightAt,
+        returnTo: () => bossHand,
+        player: player,
+        isCancelled: () => epoch != _epoch || isRemoved || _finished,
+        onHitPlayer: (at) {
+          if (player.takeCombatDamage(ponteiroSoltoDamage,
+              reason: 'Ponteiro Solto')) {
+            hud.showCaption('Ponteiro solto!');
+            overlayParent.add(
+              SparkSpray(origin: at, angle: -math.pi / 2, count: 10),
+            );
+          }
+        },
+        onDeflected: (at) {
+          audio.deflect();
+          hud.showOperation('ponteiro rebatido -> volta para o boss');
+          overlayParent
+            ..add(
+              SparkSpray(
+                origin: at,
+                angle: hand.x >= at.x ? 0 : math.pi,
+                spread: math.pi / 2,
+                count: 12,
+                color: const Color(0xFF9FC4FF),
+                coreColor: const Color(0xFFEAF2FF),
+              ),
+            )
+            ..add(Shockwave(centre: at, radius: 50, squash: 1, duration: 0.2));
+        },
+        onReturnDeflected: _deflectedPointerHitsBoss,
+        onCaught: (at) {
+          overlayParent.add(
+            SparkSpray(origin: at, angle: -math.pi / 2, count: 6, lifetime: 0.25),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Altura do peito de quem está de pé no trilho em [x], interpolada entre
+  /// os dois slots vizinhos — o trilho é um ziguezague, e o elo solto o
+  /// percorre na altura em que acerta quem estiver lá.
+  double chestHeightAt(double x) {
+    const chest = 58.0;
+    final slots = [...track.slots]..sort((a, b) => a.x.compareTo(b.x));
+    if (x <= slots.first.x) return _standingYFor(slots.first) - chest;
+    if (x >= slots.last.x) return _standingYFor(slots.last) - chest;
+    for (var i = 0; i < slots.length - 1; i++) {
+      final a = slots[i];
+      final b = slots[i + 1];
+      if (x <= b.x) {
+        final t = (x - a.x) / (b.x - a.x);
+        final ya = _standingYFor(a);
+        final yb = _standingYFor(b);
+        return ya + (yb - ya) * t - chest;
+      }
+    }
+    return _standingYFor(slots.last) - chest;
+  }
+
+  /// O elo rebatido volta no boss: dano só dentro da janela `exposed`, pelo
+  /// mesmo `takeDamage` da espada; fora dela, ricocheteia na guarda.
+  void _deflectedPointerHitsBoss(Vector2 at) {
+    if (boss.takeDamage(ponteiroRebatidoDamage)) {
+      boss.hitReact();
+      _spawnFlash(CombatFlash.hit(at));
+      _spawnEffect(impactStarBurst(at));
+      audio.bossHit();
+      shakeCamera();
+      hud.showOperation('ponteiro rebatido acertou o boss');
+      return;
+    }
+    _spawnEffect(chainShatterBurst(at));
+    audio.deflect();
   }
 
   // ---------------------------------------------------------------------------

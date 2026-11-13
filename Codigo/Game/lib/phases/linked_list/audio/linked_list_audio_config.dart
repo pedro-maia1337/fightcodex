@@ -74,6 +74,10 @@ const double llVolDeflect = 0.5;
 const double llVolBoilerHiss = 0.6;
 const double llVolLavaSplash = 0.8;
 
+/// Brasa da Locomotiva pousando no teto do vagão: o mesmo chiado da lava,
+/// bem mais baixo.
+const double llVolEmberLand = 0.3;
+
 const double llVolJump = 0.5;
 const double llVolDoubleJump = 0.55;
 const double llVolLand = 0.5;

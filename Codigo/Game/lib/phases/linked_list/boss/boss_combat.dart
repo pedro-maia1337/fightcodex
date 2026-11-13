@@ -387,3 +387,52 @@ BossCombo pickCombo({
   }
   return options.keys.last;
 }
+
+// ---------------------------------------------------------------------------
+// Projéteis de acompanhamento (Brasa da Locomotiva / Ponteiro Solto)
+// ---------------------------------------------------------------------------
+//
+// Não são ataques: não entram em [BossAttack] nem em [BossCombo]. São
+// consequências visíveis das duas primitivas — a locomotiva cospe brasas
+// enquanto junta pressão para o InserirNo, e o elo que o RemoverNo arrebenta
+// sai voando como bumerangue. O roster continua com dois nomes.
+
+/// Dano de pisar numa brasa acesa sobre um vagão.
+const int brasaDamage = 1;
+
+/// Dano de ser atingido pelo elo solto do RemoverNo.
+const int ponteiroSoltoDamage = 1;
+
+/// Dano que o elo rebatido pela espada causa ao voltar no boss — só conta
+/// dentro da janela `exposed`, pelo mesmo `boss.takeDamage()` de sempre.
+const int ponteiroRebatidoDamage = 1;
+
+/// Quantas brasas a chaminé cospe durante o apito de um InserirNo.
+int brasasPorInsercao(BossPhase phase) => switch (phase) {
+      BossPhase.fase1 => 1,
+      BossPhase.fase2 => 2,
+      BossPhase.fase3 => 3,
+    };
+
+/// Só os vagões perto da cabeça recebem brasas: elas punem quem fica
+/// acampado no slot 0 esperando o empurrão, não o trilho inteiro.
+const int brasaAlcanceSlots = 4;
+
+/// Tempo de voo da brasa (do topo da chaminé ao teto do vagão), em segundos,
+/// e quanto ela queima depois de pousar.
+const double brasaFlightTime = 0.75;
+const double brasaBurnTime = 1.1;
+
+/// Velocidade inicial do elo solto (px/s) por fase, e quantos slots ele
+/// percorre antes de dar a volta.
+double ponteiroSoltoSpeed(BossPhase phase) => switch (phase) {
+      BossPhase.fase1 => 620,
+      BossPhase.fase2 => 720,
+      BossPhase.fase3 => 820,
+    };
+
+double ponteiroSoltoAlcanceSlots(BossPhase phase) => switch (phase) {
+      BossPhase.fase1 => 2.2,
+      BossPhase.fase2 => 2.8,
+      BossPhase.fase3 => 3.4,
+    };
