@@ -58,7 +58,7 @@ const double shuntWaveAmplitude = 18;
 /// takes to reach the cart, and the height of the lock-on reticle above
 /// the slot's ground point (the cart's body).
 const double removerNoWindUp = 0.35;
-const double chainLashExtendTime = 0.18;
+const double chainLashExtendTime = 0.24;
 const double removerNoReticleHeight = 42;
 
 /// InserirNo: how often the locomotive chuffs while the whistle telegraph
@@ -97,8 +97,14 @@ class AttackDirector extends Component with GameTimeWaits {
   /// Null = no locomotive in this arena.
   final Vector2 Function()? chimneyTop;
 
+  /// Onde ficam os pivôs das correntes que penduram os vagões (o trilho de
+  /// cima): o vagão puxado pelo RemoverNo balança como pêndulo a partir
+  /// daí. Nulo = um comprimento padrão.
+  final double? railBottomY;
+
   AttackDirector({
     this.chimneyTop,
+    this.railBottomY,
     required this.boss,
     required this.track,
     required this.player,
@@ -407,6 +413,19 @@ class AttackDirector extends Component with GameTimeWaits {
         color: removerNoTelegraphColor,
       ),
     );
+    // De onde vem e o que arrebenta: o arco da corrente até o engate e o
+    // engate esquentando e rachando.
+    final aimed = targetSlot.vagao;
+    if (aimed != null) {
+      overlayParent.add(
+        RemovalTelegraph(
+          from: () => bossHand,
+          vagao: aimed,
+          duration: telegraph,
+          color: removerNoTelegraphColor,
+        ),
+      );
+    }
     // The lock-on: brackets closing on the cart. The camera stays on the
     // player — the opening is the only shot that takes it away.
     await overlayParent.add(
@@ -446,6 +465,24 @@ class AttackDirector extends Component with GameTimeWaits {
         from: hand,
         vagao: vagao,
         extendTime: chainLashExtendTime,
+        maxHold: vagaoTremorDuration + 0.6,
+        pivotLength: _pivotLengthFor(vagao),
+        onYank: (at) {
+          boss.playState(BossState.chainThrow);
+          overlayParent
+            ..add(
+              SparkSpray(
+                origin: at,
+                angle: math.atan2(hand.y - at.y, hand.x - at.x),
+                spread: math.pi / 3,
+                count: 8,
+                maxSpeed: 420,
+                lifetime: 0.3,
+              ),
+            )
+            ..add(Shockwave(centre: at, radius: 34, squash: 1, duration: 0.18));
+          cinematics.chainYank(at: at);
+        },
         onHook: (at) {
           overlayParent.add(
             SparkSpray(
@@ -467,6 +504,13 @@ class AttackDirector extends Component with GameTimeWaits {
     // only needs to stay out of the way while it plays.
     await _wait(vagaoTremorDuration);
     boss.playState(BossState.idle);
+  }
+
+  /// Do trilho de cima até o meio do vagão: o comprimento do pêndulo.
+  double _pivotLengthFor(Vagao vagao) {
+    final rail = railBottomY;
+    if (rail == null) return 300;
+    return math.max(120, vagao.position.y - vagaoLandingHeight * 0.5 - rail);
   }
 
   /// Where the boss's chain hand is: low on the side facing the track.
@@ -492,17 +536,14 @@ class AttackDirector extends Component with GameTimeWaits {
   /// sells the push — the shove is felt, not simulated — and Mudança 2 is
   /// entirely about making that tween read as a shove instead of a cut.
   Future<void> inserirNo() async {
-    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass, the
-    // banner and the camera leaning in on the head of the list.
+    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass. O
+    // aviso vai para o HUD, como o do RemoverNo — a câmera fica com o
+    // player e a vida continua à vista.
     boss.playState(BossState.whistle);
     hud.showOperation('apito - empurrao vindo do slot[0]');
+    hud.announce('INSERIR NA CABECA');
     _whistle();
-    cinematics.pushTelegraph(
-      headFocus: Vector2(
-        (track.slotAt(0).x + boss.position.x) / 2,
-        track.slotAt(0).y - 160,
-      ),
-    );
+    cinematics.pushTelegraph();
 
     // See removerNo: the duration is held rather than read back off the
     // component, which starts counting down as soon as it mounts.
@@ -607,7 +648,6 @@ class AttackDirector extends Component with GameTimeWaits {
       );
     }
 
-    var flight = 0.4;
     if (playerWasOnEnd) {
       // Their node is the one that fell off the end of the line.
       hud.showCaption('Fim da linha.');
@@ -619,10 +659,10 @@ class AttackDirector extends Component with GameTimeWaits {
         hud.showOperation(
           'conteudo de slot[$playerIndexBefore] agora em slot[$destination]',
         );
-        flight = player.launchTo(Vector2(slot.x, _standingYFor(slot)));
+        player.launchTo(Vector2(slot.x, _standingYFor(slot)));
       }
     }
-    cinematics.pushImpact(flightTime: flight);
+    cinematics.pushImpact();
 
     // The punish window is opened by the combo once all its steps are
     // done (Módulo 16), so a double push does not open the guard between
@@ -713,10 +753,29 @@ class AttackDirector extends Component with GameTimeWaits {
       return;
     }
     final flight = math.min(brasaFlightTime, telegraph * 0.6);
-    final spread = math.max(0.0, telegraph - flight - 0.08);
+    // A primeira sai depois de um respiro, para o alerta ser lido antes.
+    final lead = math.min(brasaAlertLead, math.max(0.0, telegraph - flight - 0.1));
+    final spread = math.max(0.0, telegraph - flight - lead - 0.08);
     final gap = targets.length > 1 ? spread / (targets.length - 1) : 0.0;
     for (var i = 0; i < targets.length; i++) {
       final slot = targets[i];
+      final delay = lead + i * gap;
+      // O alerta nasce já, no começo do apito, e esquenta até o impacto:
+      // o player vê todos os pontos de queda de uma vez.
+      final marked = slot.vagao;
+      if (marked != null) {
+        overlayParent.add(
+          BrasaWarning(
+            vagao: marked,
+            at: Vector2(
+              marked.position.x + marked.landingOffset.x,
+              _standingYFor(slot),
+            ),
+            leadTime: delay + flight,
+            isCancelled: cancelled,
+          ),
+        );
+      }
       void launch() {
         if (cancelled()) return;
         final vagao = slot.vagao;
@@ -726,7 +785,21 @@ class AttackDirector extends Component with GameTimeWaits {
           vagao.position.x + vagao.landingOffset.x,
           _standingYFor(slot),
         );
+        // A chaminé tossindo a brasa: vapor, clarão e fagulhas para cima.
         _spawnEffect(steamPuffBurst(from));
+        overlayParent
+          ..add(ImpactFlare(centre: from))
+          ..add(
+            SparkSpray(
+              origin: from,
+              angle: -math.pi / 2,
+              spread: math.pi / 2.2,
+              count: 14,
+              maxSpeed: 560,
+              lifetime: 0.4,
+              color: const Color(0xFFFF7A2A),
+            ),
+          );
         overlayParent.add(
           BrasaShot(
             from: from,
@@ -738,7 +811,6 @@ class AttackDirector extends Component with GameTimeWaits {
         );
       }
 
-      final delay = i * gap;
       if (delay <= 0) {
         launch();
       } else {
@@ -771,18 +843,21 @@ class AttackDirector extends Component with GameTimeWaits {
       return;
     }
     audio.emberLand();
+    cinematics.emberImpact(at: at);
+    vagao.jolt(delay: 0, amplitude: 6, direction: 1);
     overlayParent
       ..add(
         SparkSpray(
           origin: at,
           angle: -math.pi / 2,
           spread: math.pi * 0.9,
-          count: 10,
-          maxSpeed: 380,
-          lifetime: 0.35,
+          count: 22,
+          maxSpeed: 520,
+          lifetime: 0.45,
           color: const Color(0xFFFF6A28),
         ),
       )
+      ..add(ImpactFlare(centre: at - Vector2(0, 20)))
       ..add(
         BrasaScorch(
           vagao: vagao,
@@ -812,13 +887,15 @@ class AttackDirector extends Component with GameTimeWaits {
     final slotSpacing = track.slots.length > 1
         ? (track.slotAt(1).x - track.slotAt(0).x).abs()
         : 140.0;
-    // Não deixa o elo sair do trilho: no máximo meia vaga além da ponta.
+    // O ápice fica sobre o trilho, onde a espada alcança: no máximo um
+    // quarto de vaga além da ponta. Quebrado na cauda, ele quase não vai —
+    // e a volta, que persegue o player, atravessa a lista inteira.
     final farEnd = direction < 0
         ? track.slots.map((s) => s.x).reduce(math.min)
         : track.slots.map((s) => s.x).reduce(math.max);
-    final room = (farEnd - start.x).abs() + slotSpacing * 0.5;
+    final room = (farEnd - start.x).abs() + slotSpacing * 0.25;
     final reach = math.max(
-      slotSpacing,
+      slotSpacing * 0.5,
       math.min(slotSpacing * ponteiroSoltoAlcanceSlots(boss.phase), room),
     );
 
@@ -843,6 +920,9 @@ class AttackDirector extends Component with GameTimeWaits {
         },
         onDeflected: (at) {
           audio.deflect();
+          cinematics.pointerDeflect(
+            direction: Vector2(bossHand.x >= at.x ? 1 : -1, -0.2),
+          );
           hud.showOperation('ponteiro rebatido -> volta para o boss');
           overlayParent
             ..add(
@@ -855,7 +935,15 @@ class AttackDirector extends Component with GameTimeWaits {
                 coreColor: const Color(0xFFEAF2FF),
               ),
             )
-            ..add(Shockwave(centre: at, radius: 50, squash: 1, duration: 0.2));
+            ..add(
+              Shockwave(
+                centre: at,
+                radius: 70,
+                squash: 1,
+                duration: 0.25,
+                color: const Color(0xFFBFE0FF),
+              ),
+            );
         },
         onReturnDeflected: _deflectedPointerHitsBoss,
         onCaught: (at) {

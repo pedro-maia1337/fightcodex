@@ -1,7 +1,8 @@
 // Arquivos, volumes e vozes simultâneas do áudio da fase do Vagoneiro.
 //
-// Os efeitos da fase são sintetizados por `tools/linked_list/gen_sfx.py`
-// (rode de novo para regenerar). Os sons do player são os mesmos da fase
+// Os efeitos da fase são sintetizados por `tools/linked_list/gen_sfx.py` e
+// a trilha por `tools/linked_list/gen_music.py` (rode de novo para
+// regenerar). Os sons do player são os mesmos da fase
 // binary_tree, referenciados pelo caminho de lá.
 
 library;
@@ -17,10 +18,16 @@ const String _player = 'phases/binary_tree/audio/sfx/';
 
 // --- Trilha -----------------------------------------------------------------
 
-/// Uma faixa por fase do boss (1, 2, 3). Vazia até as músicas serem
-/// produzidas — ver os prompts em docs; com a lista vazia, as transições
-/// tocam só o stinger.
-const List<String> llMusicPhases = [];
+/// Uma faixa por fase do boss (1, 2, 3), compostas e sintetizadas por
+/// `tools/linked_list/gen_music.py`: a mesma música (ré menor, o tema do
+/// apito) acelerando — caldeira (104 BPM), pressão (120), descarrilho
+/// (136) —, então o crossfade entre fases soa como o trem ganhando
+/// velocidade. Loops sem emenda, na loudness da trilha da Árvore.
+const List<String> llMusicPhases = [
+  '${_ll}music/phase1_caldeira.mp3',
+  '${_ll}music/phase2_pressao.mp3',
+  '${_ll}music/phase3_descarrilho.mp3',
+];
 
 const String llStingerPhase = '${_ll}music/stinger_phase.wav';
 const String llStingerVictory = '${_ll}music/stinger_victory.wav';

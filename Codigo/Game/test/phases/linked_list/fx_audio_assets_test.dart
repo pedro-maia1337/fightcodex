@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/phases/linked_list/audio/linked_list_audio_config.dart';
+import 'package:linked_list_first_phase/phases/linked_list/boss/boss_combat.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/linked_list_effects.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/list_plaques.dart';
 
@@ -24,6 +25,14 @@ void main() {
         isTrue,
         reason: path,
       );
+    }
+  });
+
+  test('the fight has one music loop per boss phase', () {
+    expect(llMusicPhases, hasLength(BossPhase.values.length));
+    for (final path in llMusicPhases) {
+      expect(llAudioStreams, contains(path), reason: 'preloaded as a stream');
+      expect(path, endsWith('.mp3'));
     }
   });
 

@@ -452,6 +452,7 @@ class VagoneiroArenaGame extends PhaseGame
       audio: audio,
       cinematics: cinematics,
       chimneyTop: () => bossDock.chimneyTop,
+      railBottomY: arenaConfig.overheadRail?.bottomY,
     );
     await add(attackDirector);
 
@@ -522,6 +523,7 @@ class VagoneiroArenaGame extends PhaseGame
       dim: arenaDim,
       time: cinematicTime,
       camera: cameraDirector,
+      playerPosition: () => player.position,
     );
     await add(cinematics);
   }
@@ -605,7 +607,6 @@ class VagoneiroArenaGame extends PhaseGame
   /// Vagão entrou em `falling`: tremor de tela (Módulo 12), o elo que
   /// prende o vagão estilhaçando e o estalo + queda no áudio.
   void _onWagonFalling(Vagao vagao) {
-    cameraDirector.shake();
     audio.wagonFalls();
     final link = Vector2(
       vagao.position.x,
@@ -622,7 +623,7 @@ class VagoneiroArenaGame extends PhaseGame
         ),
       );
     }
-    cinematics.wagonBreak();
+    cinematics.wagonBreak(at: link);
 
     // The cart drops into the lava instead of vanishing in place.
     final surface = _lavaSurfaceY;
@@ -646,7 +647,7 @@ class VagoneiroArenaGame extends PhaseGame
               ),
             );
             audio.lavaSplash();
-            cinematics.wagonSplash();
+            cinematics.wagonSplash(at: at);
           },
         ),
       );

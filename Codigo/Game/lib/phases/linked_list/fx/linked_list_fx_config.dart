@@ -22,9 +22,9 @@ import '../linked_list_assets.dart';
 /// ends, not authored to tile; drawn centred and mirror-tiled.
 const String backgroundLayerFarAssetPath = '${linkedListAssetRoot}background/layer-far.png';
 
-/// 2138x736 delivered (shipped x [backdropSupersample]), real alpha in the
-/// arch openings (keyed out of a painted
-/// checkerboard by tools/linked_list/process_new_assets.py) — the
+/// 2124x740 delivered (shipped x [backdropSupersample]), pixel art with
+/// real alpha in the arch openings — binarised and cleaned by
+/// `clean_mid` in tools/linked_list/process_new_assets.py — the
 /// *intermediate* layer; its gaps reveal [backgroundLayerFarAssetPath].
 const String backgroundLayerMidAssetPath = '${linkedListAssetRoot}background/layer-mid.png';
 
@@ -79,11 +79,12 @@ const double parallaxFactorForeground = 1.25;
 /// Coverage of the camera's pan without leaning on the mirror tiling
 /// (arena 3200, view 1520, so the camera travels 1680px):
 ///  * far: 2137 x 1.18 = 2522px; needs 1520 + 0.25 x 1680 = 1940;
-///  * mid: 2138 x 1.30 = 2779px; needs 1520 + 0.55 x 1680 = 2444.
+///  * mid: 2124 x 1.30 = 2761px; needs 1520 + 0.55 x 1680 = 2444.
 /// Both panoramas therefore show their cave walls only past the arena's
 /// ends; the foreground (1.25 x 1680 of travel) is always tiled.
 ///
-/// These are per pixel **of the delivered art** (2137/2138/1840 x 736).
+/// These are per pixel **of the delivered art** (2137x736, 2124x740 and
+/// 1840x736).
 /// The PNGs ship [backdropSupersample] times larger, so the layers are
 /// loaded at `parallaxScale* / backdropSupersample`.
 const double parallaxScaleFar = 1.18;
@@ -639,14 +640,15 @@ const List<PaintedLantern> layerFarLanterns = [
   PaintedLantern(164, 188, 100),
   PaintedLantern(1987, 241, 100),
 ];
+/// layer-mid novo (2124x740): as cinco lanternas penduradas. A janela
+/// acesa da torre do meio e as rachaduras de lava passam no critério de
+/// cor mas não são lanternas.
 const List<PaintedLantern> layerMidLanterns = [
-  PaintedLantern(241, 204, 120),
-  PaintedLantern(1093, 198, 120),
-  PaintedLantern(605, 343, 110),
-  PaintedLantern(1578, 301, 120),
-  PaintedLantern(2018, 276, 120),
-  PaintedLantern(93, 271, 60),
-  PaintedLantern(1563, 535, 50),
+  PaintedLantern(315, 175, 120),
+  PaintedLantern(907, 233, 120),
+  PaintedLantern(781, 296, 120),
+  PaintedLantern(1429, 230, 110),
+  PaintedLantern(1920, 184, 120),
 ];
 
 /// Far lanterns sit behind the haze, so they glow dimmer.

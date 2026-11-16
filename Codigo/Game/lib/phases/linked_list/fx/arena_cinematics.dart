@@ -35,28 +35,39 @@ const double phaseSlowMoDuration = 0.8;
 const double phaseSlowMoScale = 0.3;
 
 const double pushImpactHitStop = 0.09;
-const double pushImpactShake = 11;
+const double pushImpactShake = 9;
 const double pushImpactShakeDuration = 0.45;
 const double pushImpactZoomKick = 0.08;
 
-const double pushImpactPunch = 16;
-const double pushImpactRoll = -0.02;
 
 const double bossHitStop = 0.035;
 const double bossHitStopHeavy = 0.08;
 const double bossHitZoomKick = 0.05;
 const double bossHitPunch = 8;
 
-/// RemoverNo: the kick when his chain bites, and the freeze, kick and
-/// tilt when the link snaps.
-const double chainHookPunch = 6;
+/// RemoverNo: o tremor quando a corrente morde e quando o elo arrebenta
+/// (escalados pela distância ao player — ver [ArenaCinematics.nearness]).
+const double chainHookShake = 3;
 const double chainHookHitStop = 0.03;
+const double chainYankShake = 2.5;
 const double wagonBreakHitStop = 0.06;
-const double wagonBreakPunch = 10;
-const double wagonBreakRoll = 0.014;
+const double wagonBreakShake = 7;
+const double wagonSplashShake = 4;
+const double emberImpactShake = 5;
 
-const double playerHurtPunch = 9;
-const double playerHurtRoll = 0.012;
+// --- Câmera durante a luta (como a Árvore Binária) ----------------------------
+//
+// Nos ataques do boss a câmera fica com o player: sem letterbox, sem
+// escurecer e sem enquadrar a ameaça — o HUD (a vida) fica sempre à vista.
+// O foco só vai para o boss nos momentos sem jogo (abertura, troca de fase,
+// derrota).
+
+/// Tremor dos impactos do boss: cheio até [shakeNearDistance] px do
+/// player, caindo até [shakeFarFloor] a [shakeFarDistance] px — como a
+/// erupção das raízes da Árvore (forte perto, fraco longe), mas contínuo.
+const double shakeNearDistance = 260;
+const double shakeFarDistance = 900;
+const double shakeFarFloor = 0.3;
 
 const double defeatSlowMoDuration = 1.4;
 const double defeatSlowMoScale = 0.25;
@@ -79,12 +90,26 @@ class ArenaCinematics extends Component with GameTimeWaits {
     required this.dim,
     required this.time,
     required this.camera,
+    this.playerPosition,
   });
 
   final CinematicOverlay overlay;
   final ArenaDim dim;
   final CinematicTime time;
   final CameraDirector camera;
+
+  /// Onde está o player (o pé), para escalar os tremores pela distância. Nulo = trata tudo como perto.
+  final Vector2 Function()? playerPosition;
+
+  /// 1 perto do player, caindo até [shakeFarFloor] longe dele.
+  double nearness(Vector2 at) {
+    final player = playerPosition?.call();
+    if (player == null) return 1;
+    final d = (at - player).length;
+    final t = ((d - shakeNearDistance) / (shakeFarDistance - shakeNearDistance))
+        .clamp(0.0, 1.0);
+    return 1 - (1 - shakeFarFloor) * t;
+  }
 
   /// Bumped by every beat that owns the letterbox, so an older beat's
   /// timed release cannot cut a newer one short.
@@ -175,23 +200,44 @@ class ArenaCinematics extends Component with GameTimeWaits {
   /// The boss's chain bites into the wagon: a short freeze and a kick in
   /// the direction it was thrown.
   void chainHook({required Vector2 from, required Vector2 at}) {
-    time.hitStop(chainHookHitStop);
-    camera.punch(at - from, amount: chainHookPunch, duration: 0.25);
+    final near = nearness(at);
+    if (near > 0.6) {
+      time.hitStop(chainHookHitStop);
+    }
+    camera.shake(amplitude: chainHookShake * near, duration: 0.2);
   }
 
-  /// The link snaps and the wagon drops.
-  void wagonBreak() {
-    time.hitStop(wagonBreakHitStop);
-    camera
-      ..punch(Vector2(0, 1), amount: wagonBreakPunch, duration: 0.4)
-      ..roll(wagonBreakRoll, duration: 0.45);
+  /// Um tranco da corrente do RemoverNo: tremor curto, mais forte perto.
+  void chainYank({required Vector2 at}) {
+    camera.shake(amplitude: chainYankShake * nearness(at), duration: 0.14);
+  }
+
+  /// Uma Brasa da Locomotiva explode no teto de um vagão.
+  void emberImpact({required Vector2 at}) {
+    camera.shake(amplitude: emberImpactShake * nearness(at), duration: 0.22);
+  }
+
+  /// A espada rebate o Ponteiro Solto: um quadro congelado e o tranco na
+  /// direção em que ele volta.
+  void pointerDeflect({required Vector2 direction}) {
+    time.hitStop(0.05);
+    camera.punch(direction, amount: 7, duration: 0.2);
+    overlay.flash(const Color(0xFFBFE0FF), alpha: 0.1, duration: 0.12);
+  }
+
+  /// The link snaps and the wagon drops. Congela só se for perto do
+  /// player — um vagão caindo do outro lado não para a luta dele.
+  void wagonBreak({required Vector2 at}) {
+    final near = nearness(at);
+    if (near > 0.6) {
+      time.hitStop(wagonBreakHitStop);
+    }
+    camera.shake(amplitude: wagonBreakShake * near, duration: 0.35);
   }
 
   /// The wagon hits the lava.
-  void wagonSplash() {
-    camera
-      ..shake(amplitude: 4, duration: 0.3)
-      ..punch(Vector2(0, 1), amount: 5, duration: 0.3);
+  void wagonSplash({required Vector2 at}) {
+    camera.shake(amplitude: wagonSplashShake * nearness(at), duration: 0.3);
   }
 
   /// Boss crossed into a new phase.
@@ -215,37 +261,21 @@ class ArenaCinematics extends Component with GameTimeWaits {
     }
   }
 
-  /// The whistle before a head insertion: banner, dim, camera leans in on
-  /// the head of the list.
-  void pushTelegraph({required Vector2 headFocus}) {
-    ++_beat;
-    overlay
-      ..letterbox = true
-      ..mode = CinematicTextMode.banner
-      ..title = 'INSERIR NA CABECA'
-      ..caption = 'insertAtHead(novoVagao)';
-    dim.target = 0.5;
-    camera
-      ..frame(focus: headFocus, weight: 0.45, zoom: 1.08)
-      ..shake(amplitude: 1.5, duration: 0.6);
+  /// The whistle before a head insertion: só o trilho tremendo de leve
+  /// enquanto a locomotiva junta pressão. O aviso fica no HUD e no próprio
+  /// trilho (vagão fantasma, alerta das brasas, destaque do slot 0).
+  void pushTelegraph() {
+    camera.shake(amplitude: 1.5, duration: 0.6);
   }
 
-  /// The shove lands: freeze, hard shake, zoom punch, warm flash; the
-  /// letterbox lets go once the player has been thrown.
-  Future<void> pushImpact({required double flightTime}) async {
-    final beat = _beat;
+  /// The shove lands: freeze, shake, zoom kick and a warm flash — como o
+  /// impacto do Golpe da Raiz, sem empurrar nem girar o quadro.
+  void pushImpact() {
     time.hitStop(pushImpactHitStop);
-    // The shove travels from the boss down the list (towards -x here).
     camera
       ..shake(amplitude: pushImpactShake, duration: pushImpactShakeDuration)
-      ..kickZoom(amount: pushImpactZoomKick, duration: 0.35)
-      ..punch(Vector2(-1, 0), amount: pushImpactPunch, duration: 0.45)
-      ..roll(pushImpactRoll, duration: 0.5);
+      ..kickZoom(amount: pushImpactZoomKick, duration: 0.35);
     overlay.flash(cinematicAccentHot, alpha: 0.32, duration: 0.3);
-    await waitGameTime(flightTime + 0.35);
-    if (beat == _beat) {
-      _clear();
-    }
   }
 
   /// The player's sword connected with the exposed boss; [direction] is
@@ -285,10 +315,9 @@ class ArenaCinematics extends Component with GameTimeWaits {
 
   /// A hit landed on the player.
   void playerHurt() {
+    // O tremor fica com a arena (`onDamaged`); aqui só o congelamento e
+    // o flash, como o `playerHit` da Árvore.
     time.hitStop(playerHurtHitStop);
-    camera
-      ..punch(Vector2(0, 1), amount: playerHurtPunch, duration: 0.3)
-      ..roll(playerHurtRoll, duration: 0.35);
     overlay.flash(cinematicDanger, alpha: 0.22, duration: 0.25);
   }
 
