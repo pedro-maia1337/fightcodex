@@ -521,24 +521,15 @@ def lava():
 # tile espelhado, cobririam os vagões ao passar na frente da câmera.
 FOREGROUND_CROP_X = (150, 1990)
 
-# Névoa sobre as torres lilás claras dentro dos arcos do layer-mid: eram os
-# pixels mais claros da tela, bem atrás dos vagões. Só entram áreas frias
-# (sem lava/lanternas) cujo brilho local passa de MID_FOG_LUM, e só abaixo
-# da linha MID_FOG_TOP (as estalactites do topo ficam como estão).
-MID_FOG_COLOR = (34, 26, 48)
-MID_FOG_STRENGTH = 0.6
-MID_FOG_LUM = (70, 110)
-MID_FOG_TOP = (280, 330)
-
 # Foreground como silhueta contra a luz: menos saturação e menos brilho,
 # para ler como plano da frente e não como chão onde se pisa.
 FOREGROUND_DESATURATE = 0.45
 FOREGROUND_DARKEN = 0.7
 
-# Cor-para-alfa do layer-mid (ver white_to_alpha): rampas de "claro"
-# (mínimo dos canais) e de "pouco saturado".
-WHITE_KEY_LO = (115, 165)
-WHITE_KEY_SAT = (55, 85)
+# layer-mid: ilhas menores que isso (px de origem) saem dos vãos; furos
+# transparentes fechados de até MID_MAX_PINHOLE px são preenchidos.
+MID_MIN_ISLAND = 12
+MID_MAX_PINHOLE = 24
 
 # Fator em que as três camadas do fundo são entregues (ver supersample).
 # Precisa bater com `backdropSupersample` em linked_list_fx_config.dart.
@@ -551,112 +542,10 @@ def _ramp(x, lo, hi):
     return np.clip((x - lo) / (hi - lo), 0, 1)
 
 
-def calm_mid_highlights(rgba):
-    """Puxa para ``MID_FOG_COLOR`` as áreas claras e frias do layer-mid.
-
-    A máscara é o brilho **local** (média gaussiana dos pixels frios), não
-    o do pixel, para cobrir a torre inteira — inclusive as sombras dela —
-    em vez de pontilhar só os realces; depois é suavizada para não deixar
-    contorno.
-    """
-    rgb = rgba[..., :3].astype(float)
-    opaque = rgba[..., 3] > 0
-    lum = rgb @ [0.299, 0.587, 0.114]
-    cool = rgb[..., 2] >= rgb[..., 0] - 4
-    pale = np.where(opaque & cool, lum, 0)
-    local = ndimage.gaussian_filter(pale, 6) / np.maximum(
-        ndimage.gaussian_filter(opaque.astype(float), 6), 1e-3)
-    rows = _ramp(np.arange(rgba.shape[0]), *MID_FOG_TOP)[:, None]
-    mask = ndimage.gaussian_filter(_ramp(local, *MID_FOG_LUM) * rows, 3)
-    mask *= opaque & cool
-    k = (MID_FOG_STRENGTH * mask)[..., None]
-    out = rgba.copy()
-    out[..., :3] = np.clip(rgb * (1 - k) + np.array(MID_FOG_COLOR) * k + 0.5, 0, 255)
-    print(f"  layer-mid: névoa sobre {(mask > 0.05).mean():.1%} da área")
-    return out
 
 
-def despeckle_edges(rgba):
-    """Tira os restos claros do xadrez nas bordas dos vãos do layer-mid.
-
-    O recorte de :func:`backdrop` pega o xadrez puro (``lo >= 200``), mas o
-    contorno da arte foi suavizado contra ele e ficou com pixels de
-    transição, claros e quase sem saturação (~170-220, levemente lilás), que
-    em jogo apareciam como pontos brancos soltos em volta dos arcos. Duas
-    etapas:
-
-    1. pixels claros encostados num vão saem, em até 4 passadas de 1px
-       (a franja tem 1-3px);
-    2. pontinhos claros isolados (até 12px) a menos de 4px de um vão, que
-       não encostam nele, recebem a cor média da arte escura em volta.
-
-    O limiar (``lo >= 150``) fica acima das estalactites lilás de verdade
-    (``lo`` ~130-145), que continuam.
-    """
-    out = rgba.copy()
-    rgb = out[..., :3].astype(int)
-    lo, hi = rgb.min(-1), rgb.max(-1)
-    light = (lo >= 150) & (hi - lo <= 45)
-    removed = 0
-    for _ in range(4):
-        hole = out[..., 3] == 0
-        edge = light & ~hole & ndimage.binary_dilation(hole)
-        if not edge.any():
-            break
-        out[edge] = 0
-        removed += int(edge.sum())
-
-    hole = out[..., 3] == 0
-    speck = light & ~hole & ndimage.binary_dilation(hole, iterations=4)
-    labels, count = ndimage.label(speck)
-    if count:
-        sizes = ndimage.sum(speck, labels, index=np.arange(1, count + 1))
-        speck &= np.isin(labels, np.where(sizes <= 12)[0] + 1)
-    dark = ~hole & ~light
-    for ch in range(3):
-        values = np.where(dark, rgb[..., ch], 0).astype(float)
-        mean = ndimage.uniform_filter(values, 5) / np.maximum(
-            ndimage.uniform_filter(dark.astype(float), 5), 1e-3)
-        out[..., ch] = np.where(speck, np.clip(mean + 0.5, 0, 255), out[..., ch])
-    print(f"  layer-mid: {removed}px de franja clara removidos, "
-          f"{int(speck.sum())}px de pontos recoloridos")
-    return out
 
 
-def white_to_alpha(rgba):
-    """Desfaz a mistura com o branco nas áreas claras e frias do layer-mid.
-
-    O gerador pintou a arte por cima do xadrez branco em vez de exportar
-    alfa: nas bordas suaves e nos bolsões fechados (furos da balaustrada,
-    rendilhado dos arcos, estalactites desbotadas) a cor final é a da arte
-    misturada com branco, e esses pixels não encostam em nenhum vão para o
-    recorte pegar. Em jogo eram as manchas e pontos brancos.
-
-    "Cor para alfa" com chave branca, o mesmo da ferramenta do GIMP: um
-    pixel ``c`` é lido como ``a * arte + (1 - a) * branco``, com
-    ``a = max(255 - c) / 255``; a arte recuperada é escura e o pixel fica
-    translúcido, mostrando o layer-far atrás. Só vale onde o pixel é claro
-    e pouco saturado e com tom frio (lava e lanternas ficam), com rampa
-    suave nos limiares para não marcar contorno.
-    """
-    rgb = rgba[..., :3].astype(float)
-    a0 = rgba[..., 3].astype(float) / 255
-    lo = rgb.min(-1)
-    sat = rgb.max(-1) - lo
-    cool = rgb[..., 2] >= rgb[..., 0] - 10
-    weight = _ramp(lo, *WHITE_KEY_LO) * (1 - _ramp(sat, *WHITE_KEY_SAT)) * cool
-    weight = ndimage.gaussian_filter(weight, 0.8)
-    alpha = np.clip((255 - rgb).max(-1) / 255, 1e-3, 1)
-    art = np.clip(255 - (255 - rgb) / alpha[..., None], 0, 255)
-    new_a = a0 * (1 - weight + weight * alpha)
-    # Mistura em pré-multiplicado, para a borda não escurecer a mais.
-    premult = (rgb * (1 - weight[..., None]) + art * (weight * alpha)[..., None]) * a0[..., None]
-    out = rgba.copy()
-    out[..., :3] = np.clip(premult / np.maximum(new_a[..., None], 1e-3) + 0.5, 0, 255)
-    out[..., 3] = np.clip(new_a * 255 + 0.5, 0, 255)
-    out[out[..., 3] == 0, :3] = 0
-    print(f"  layer-mid: branco desfeito em {(weight > 0.05).mean():.1%} da área")
-    return out
 
 
 def supersample(rgba, sharpen=True):
@@ -719,6 +608,59 @@ def lanterns():
                       f"{xs.max() - xs.min() + 1}x{ys.max() - ys.min() + 1}")
 
 
+def clean_mid(rgba):
+    """O layer-mid novo: pixel art com alfa real, sem o xadrez pintado.
+
+    O PNG chegou com dois vícios de exportação, os dois corrigidos aqui:
+
+    1. a arte vem *quase* opaca (alfa 249-254, não 255) e os vãos têm um pó
+       de alfa 1-4 (~50 mil pixels) que fragmenta cada vão em centenas de
+       pedaços. O alfa vira binário em 128 — pixel art não tem meio-termo,
+       e qualquer pixel translúcido dentro da arte deixa o layer-far, que
+       anda em outra velocidade, "ferver" por trás (era o granulado);
+    2. sobram ilhas de poucos pixels soltas nos vãos e furinhos dentro da
+       pedra: as ilhas saem, os furos fechados ganham a cor da vizinhança.
+
+    Depois amplia por ``BACKDROP_SUPERSAMPLE`` com Lanczos em alfa
+    pré-multiplicado e **sem** unsharp — o realce é o que estourava as
+    bordas e granulava a arte antiga. O alfa só fica parcial na borda de
+    1px (antisserrilhado contra transparente, sem franja clara).
+    """
+    out = rgba.copy()
+    solid = out[..., 3] >= 128
+
+    labels, count = ndimage.label(solid)
+    if count:
+        sizes = ndimage.sum(np.ones_like(labels), labels, range(1, count + 1))
+        solid &= ~np.isin(labels, np.where(sizes < MID_MIN_ISLAND)[0] + 1)
+
+    holes, count = ndimage.label(~solid)
+    border = set(np.unique(np.concatenate(
+        [holes[0], holes[-1], holes[:, 0], holes[:, -1]])).tolist())
+    sizes = ndimage.sum(np.ones_like(holes), holes, range(1, count + 1))
+    pin = np.isin(holes, [i + 1 for i in np.where(sizes <= MID_MAX_PINHOLE)[0]
+                          if i + 1 not in border])
+    rgb = out[..., :3].astype(float)
+    weight = (solid & ~pin).astype(float)
+    for ch in range(3):
+        mean = ndimage.uniform_filter(rgb[..., ch] * weight, 5) / np.maximum(
+            ndimage.uniform_filter(weight, 5), 1e-3)
+        out[..., ch] = np.where(pin, np.clip(mean + 0.5, 0, 255), out[..., ch])
+    solid |= pin
+
+    out[..., 3] = np.where(solid, 255, 0)
+    out[~solid, :3] = 0
+    print(f"  layer-mid: {(~solid).mean():.1%} transparente, "
+          f"{int(pin.sum())}px de furos fechados")
+
+    big = supersample(out, sharpen=False)
+    a = big[..., 3]
+    a[a >= 248] = 255
+    a[a < 8] = 0
+    big[a == 0, :3] = 0
+    return big
+
+
 def silhouette(rgba):
     """Dessatura e escurece a camada (alfa intacto)."""
     rgb = rgba[..., :3].astype(float)
@@ -735,14 +677,7 @@ def backdrop():
     por ``BACKDROP_SUPERSAMPLE`` e nítidas (:func:`supersample`).
 
     * ``layer-far``: veio opaca (RGB); só ganha o canal alfa;
-    * ``layer-mid``: veio **sem alfa**, com o xadrez pintado nos vãos dos
-      arcos — mas nos tons 255/215, não nos 236/252 que
-      :func:`remove_checkerboard` reconhece. Aqui o critério é mais simples,
-      porque a camada não tem branco próprio (lanternas e lava são quentes,
-      saturadas): todo pixel claro e sem saturação é fundo, mais uma franja
-      de 2px do contorno suavizado contra o branco, e os restos claros que
-      sobram nas bordas (:func:`despeckle_edges`). Depois, névoa sobre as
-      torres claras dos arcos (:func:`calm_mid_highlights`);
+    * ``layer-mid``: pixel art com alfa real (ver :func:`clean_mid`);
     * ``foreground-frame``: alfa real; limpa a névoa, corta as pontas
       (ver ``FOREGROUND_CROP_X``) e vira silhueta (:func:`silhouette`).
 
@@ -753,24 +688,7 @@ def backdrop():
     far[..., 3] = 255
     save(supersample(far), "background/layer-far.png")
 
-    mid = load_rgba("layer-mid.png")
-    rgb = mid[..., :3].astype(int)
-    lo, hi = rgb.min(-1), rgb.max(-1)
-    background = (lo >= 200) & (hi - lo <= 14)
-    for _ in range(2):
-        fringe = ndimage.binary_dilation(background) & ~background
-        fringe &= (lo >= 150) & (hi - lo <= 26)
-        background |= fringe
-    # Pontinhos de xadrez presos entre pedras (menores que um quadrado).
-    background = ndimage.binary_closing(background, iterations=1) | background
-    mid[..., 3] = np.where(background, 0, 255)
-    mid = clean_alpha(mid, min_island=20)
-    print(f"  layer-mid: {background.mean():.1%} da área virou transparente")
-    # O cor-para-alfa vem por último, já na resolução final: pega tanto a
-    # mistura com o branco do original quanto o que o realce de
-    # `supersample` tenha clareado.
-    mid = calm_mid_highlights(despeckle_edges(mid))
-    save(white_to_alpha(supersample(mid)), "background/layer-mid.png")
+    save(clean_mid(load_rgba("layer-mid.png")), "background/layer-mid.png")
 
     fg = clean_alpha(load_rgba("foreground-frame.png"), floor=20, min_island=20)
     x0, x1 = FOREGROUND_CROP_X
