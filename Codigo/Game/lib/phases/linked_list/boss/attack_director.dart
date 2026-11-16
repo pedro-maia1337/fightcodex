@@ -713,10 +713,29 @@ class AttackDirector extends Component with GameTimeWaits {
       return;
     }
     final flight = math.min(brasaFlightTime, telegraph * 0.6);
-    final spread = math.max(0.0, telegraph - flight - 0.08);
+    // A primeira sai depois de um respiro, para o alerta ser lido antes.
+    final lead = math.min(brasaAlertLead, math.max(0.0, telegraph - flight - 0.1));
+    final spread = math.max(0.0, telegraph - flight - lead - 0.08);
     final gap = targets.length > 1 ? spread / (targets.length - 1) : 0.0;
     for (var i = 0; i < targets.length; i++) {
       final slot = targets[i];
+      final delay = lead + i * gap;
+      // O alerta nasce já, no começo do apito, e esquenta até o impacto:
+      // o player vê todos os pontos de queda de uma vez.
+      final marked = slot.vagao;
+      if (marked != null) {
+        overlayParent.add(
+          BrasaWarning(
+            vagao: marked,
+            at: Vector2(
+              marked.position.x + marked.landingOffset.x,
+              _standingYFor(slot),
+            ),
+            leadTime: delay + flight,
+            isCancelled: cancelled,
+          ),
+        );
+      }
       void launch() {
         if (cancelled()) return;
         final vagao = slot.vagao;
@@ -726,7 +745,21 @@ class AttackDirector extends Component with GameTimeWaits {
           vagao.position.x + vagao.landingOffset.x,
           _standingYFor(slot),
         );
+        // A chaminé tossindo a brasa: vapor, clarão e fagulhas para cima.
         _spawnEffect(steamPuffBurst(from));
+        overlayParent
+          ..add(ImpactFlare(centre: from))
+          ..add(
+            SparkSpray(
+              origin: from,
+              angle: -math.pi / 2,
+              spread: math.pi / 2.2,
+              count: 14,
+              maxSpeed: 560,
+              lifetime: 0.4,
+              color: const Color(0xFFFF7A2A),
+            ),
+          );
         overlayParent.add(
           BrasaShot(
             from: from,
@@ -738,7 +771,6 @@ class AttackDirector extends Component with GameTimeWaits {
         );
       }
 
-      final delay = i * gap;
       if (delay <= 0) {
         launch();
       } else {
@@ -771,18 +803,21 @@ class AttackDirector extends Component with GameTimeWaits {
       return;
     }
     audio.emberLand();
+    cinematics.emberImpact();
+    vagao.jolt(delay: 0, amplitude: 6, direction: 1);
     overlayParent
       ..add(
         SparkSpray(
           origin: at,
           angle: -math.pi / 2,
           spread: math.pi * 0.9,
-          count: 10,
-          maxSpeed: 380,
-          lifetime: 0.35,
+          count: 22,
+          maxSpeed: 520,
+          lifetime: 0.45,
           color: const Color(0xFFFF6A28),
         ),
       )
+      ..add(ImpactFlare(centre: at - Vector2(0, 20)))
       ..add(
         BrasaScorch(
           vagao: vagao,
@@ -812,13 +847,15 @@ class AttackDirector extends Component with GameTimeWaits {
     final slotSpacing = track.slots.length > 1
         ? (track.slotAt(1).x - track.slotAt(0).x).abs()
         : 140.0;
-    // Não deixa o elo sair do trilho: no máximo meia vaga além da ponta.
+    // O ápice fica sobre o trilho, onde a espada alcança: no máximo um
+    // quarto de vaga além da ponta. Quebrado na cauda, ele quase não vai —
+    // e a volta, que persegue o player, atravessa a lista inteira.
     final farEnd = direction < 0
         ? track.slots.map((s) => s.x).reduce(math.min)
         : track.slots.map((s) => s.x).reduce(math.max);
-    final room = (farEnd - start.x).abs() + slotSpacing * 0.5;
+    final room = (farEnd - start.x).abs() + slotSpacing * 0.25;
     final reach = math.max(
-      slotSpacing,
+      slotSpacing * 0.5,
       math.min(slotSpacing * ponteiroSoltoAlcanceSlots(boss.phase), room),
     );
 
@@ -843,6 +880,9 @@ class AttackDirector extends Component with GameTimeWaits {
         },
         onDeflected: (at) {
           audio.deflect();
+          cinematics.pointerDeflect(
+            direction: Vector2(bossHand.x >= at.x ? 1 : -1, -0.2),
+          );
           hud.showOperation('ponteiro rebatido -> volta para o boss');
           overlayParent
             ..add(
@@ -855,7 +895,15 @@ class AttackDirector extends Component with GameTimeWaits {
                 coreColor: const Color(0xFFEAF2FF),
               ),
             )
-            ..add(Shockwave(centre: at, radius: 50, squash: 1, duration: 0.2));
+            ..add(
+              Shockwave(
+                centre: at,
+                radius: 70,
+                squash: 1,
+                duration: 0.25,
+                color: const Color(0xFFBFE0FF),
+              ),
+            );
         },
         onReturnDeflected: _deflectedPointerHitsBoss,
         onCaught: (at) {

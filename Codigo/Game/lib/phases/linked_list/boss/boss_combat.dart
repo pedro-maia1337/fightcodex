@@ -423,6 +423,10 @@ const int brasaAlcanceSlots = 4;
 const double brasaFlightTime = 0.75;
 const double brasaBurnTime = 1.1;
 
+/// Quanto tempo o alerta no teto fica sozinho antes da primeira brasa sair
+/// da chaminé — o aviso precisa ser lido antes de existir o cometa.
+const double brasaAlertLead = 0.35;
+
 /// Velocidade inicial do elo solto (px/s) por fase, e quantos slots ele
 /// percorre antes de dar a volta.
 double ponteiroSoltoSpeed(BossPhase phase) => switch (phase) {

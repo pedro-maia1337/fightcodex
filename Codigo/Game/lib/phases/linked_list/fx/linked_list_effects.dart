@@ -8,6 +8,8 @@
 library;
 
 import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
+import 'package:flame/sprite.dart';
 
 import '../../../shared/fx/sprite_burst.dart';
 import '../linked_list_assets.dart';
@@ -21,26 +23,70 @@ const String fxWhistleRingAssetPath = '${_particles}whistle-ring.png';
 const String fxImpactStarAssetPath = '${_particles}impact-star.png';
 const String fxSteamPuffAssetPath = '${_particles}steam-puff.png';
 
-// Projéteis (boss/boss_projectiles.dart). Tiras de 6 quadros geradas por
-// `tools/linked_list/process_projectile_sprites.py` a partir dos originais
-// em new-assets/. Arte pintada, não pixel art: desenhadas com suavização.
+// Projéteis (boss/boss_projectiles.dart), gerados por
+// `tools/linked_list/gen_projectile_sprites.py`. A brasa reaproveita a arte
+// da Fúria da Árvore Binária (wisp e coluna de fogo) remapeada para o fogo
+// da caldeira; o ponteiro é o elo partido da própria corrente da fase.
 
-/// Brasa em voo: 96x96 nativos, em loop, centrada no ponto da brasa.
-const String fxBrasaAssetPath = '${_particles}brasa.png';
-const double brasaSpriteWidth = 46;
-const double brasaStepTime = 0.08;
+/// Brasa em voo — um cometa: grade 8x2 de 116x54, 16 quadros em loop,
+/// cabeça à direita (o código gira o sprite na direção do voo).
+const String fxBrasaCometaAssetPath = '${_particles}brasa-cometa.png';
+const double brasaCometaFrameWidth = 116;
+const double brasaCometaFrameHeight = 54;
+const int brasaCometaFrames = 16;
+const double brasaCometaStepTime = 0.045;
+const double brasaCometaWidth = 108;
 
-/// Brasa acesa no teto do vagão: 128x99 nativos, em loop, base no teto.
-const String fxBrasaScorchAssetPath = '${_particles}brasa-scorch.png';
-const double brasaScorchSpriteWidth = 86;
-const double brasaScorchAspect = 128 / 99;
-const double brasaScorchStepTime = 0.09;
+/// Onde fica a cabeça do cometa dentro do quadro (o ponto do projétil).
+const double brasaCometaHeadX = 0.737;
+const double brasaCometaHeadY = 0.55;
 
-/// Elo solto girando: 96x96 nativos, uma volta completa em 6 quadros.
-/// O passo dá ~2.5 voltas por segundo.
+/// Coluna de fogo da explosão no teto: grade 8x4 de 320x180, 31 quadros,
+/// base do fogo na borda de baixo.
+const String fxBrasaColunaAssetPath = '${_particles}brasa-coluna.png';
+const double brasaColunaFrameWidth = 320;
+const double brasaColunaFrameHeight = 180;
+const int brasaColunaFrames = 31;
+const double brasaColunaStepTime = 0.05;
+const double brasaColunaWidth = 150;
+const double brasaColunaHeight = 128;
+
+/// Elo solto: 6 quadros 128x128 (só o brilho das pontas muda; o giro é
+/// feito no código). A versão azul é o elo depois de rebatido.
 const String fxPonteiroSoltoAssetPath = '${_particles}ponteiro-solto.png';
-const double ponteiroSoltoSpriteWidth = 54;
-const double ponteiroSoltoStepTime = 0.065;
+const String fxPonteiroRebatidoAssetPath =
+    '${_particles}ponteiro-solto-rebatido.png';
+const double ponteiroSoltoSpriteWidth = 74;
+const double ponteiroSoltoStepTime = 0.07;
+
+/// Animações de grade (N quadros em linhas de [columns]) em cache, para
+/// as folhas que não seguem a tira de 6 do [ParticleSheets].
+class GridSheets {
+  static final Map<String, SpriteAnimation> _cache = {};
+
+  static Future<SpriteAnimation> animation(
+    String path, {
+    required Vector2 frame,
+    required int count,
+    required double stepTime,
+  }) async {
+    final key = '$path|$stepTime';
+    final cached = _cache[key];
+    if (cached != null) {
+      return cached;
+    }
+    final sheet = SpriteSheet(
+      image: await Flame.images.load(path),
+      srcSize: frame,
+    );
+    final animation = SpriteAnimation.spriteList(
+      [for (var i = 0; i < count; i++) sheet.getSpriteById(i)],
+      stepTime: stepTime,
+    );
+    _cache[key] = animation;
+    return animation;
+  }
+}
 
 /// Acima dos vagões (1), do foreground (2) e do dim (3), abaixo do overlay
 /// de combate (5).

@@ -179,6 +179,21 @@ class ArenaCinematics extends Component with GameTimeWaits {
     camera.punch(at - from, amount: chainHookPunch, duration: 0.25);
   }
 
+  /// Uma Brasa da Locomotiva explode no teto de um vagão.
+  void emberImpact() {
+    camera
+      ..shake(amplitude: 5, duration: 0.22)
+      ..punch(Vector2(0, 1), amount: 4, duration: 0.2);
+  }
+
+  /// A espada rebate o Ponteiro Solto: um quadro congelado e o tranco na
+  /// direção em que ele volta.
+  void pointerDeflect({required Vector2 direction}) {
+    time.hitStop(0.05);
+    camera.punch(direction, amount: 7, duration: 0.2);
+    overlay.flash(const Color(0xFFBFE0FF), alpha: 0.1, duration: 0.12);
+  }
+
   /// The link snaps and the wagon drops.
   void wagonBreak() {
     time.hitStop(wagonBreakHitStop);

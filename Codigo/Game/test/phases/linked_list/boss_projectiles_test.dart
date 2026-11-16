@@ -57,24 +57,75 @@ void main() {
     expect(BossAttack.values, hasLength(2));
   });
 
-  // Saídas de tools/linked_list/process_projectile_sprites.py: 6 quadros
-  // numa linha (o corte do ParticleSheets), e quadrados onde o desenho é
-  // centrado no ponto do projétil.
-  test('projectile sheets keep the 6-in-a-row grid the code slices', () {
+  // Saídas de tools/linked_list/gen_projectile_sprites.py: as grades que o
+  // código corta (GridSheets / ParticleSheets) precisam bater com a arte.
+  test('projectile sheets keep the grids the code slices', () {
     (int, int) size(String path) {
       final bytes = File('assets/$path').readAsBytesSync();
       final data = ByteData.sublistView(bytes);
       return (data.getUint32(16), data.getUint32(20));
     }
 
-    for (final path in [fxBrasaAssetPath, fxPonteiroSoltoAssetPath]) {
+    void grid(String path, double fw, double fh, int count) {
+      final (w, h) = size(path);
+      expect(w % fw, 0, reason: path);
+      expect(h % fh, 0, reason: path);
+      expect((w ~/ fw) * (h ~/ fh), greaterThanOrEqualTo(count), reason: path);
+    }
+
+    grid(fxBrasaCometaAssetPath, brasaCometaFrameWidth,
+        brasaCometaFrameHeight, brasaCometaFrames);
+    grid(fxBrasaColunaAssetPath, brasaColunaFrameWidth,
+        brasaColunaFrameHeight, brasaColunaFrames);
+    for (final path in [fxPonteiroSoltoAssetPath, fxPonteiroRebatidoAssetPath]) {
       final (w, h) = size(path);
       expect(w % 6, 0, reason: path);
       expect(w ~/ 6, h, reason: '$path: células quadradas');
     }
-    final (w, h) = size(fxBrasaScorchAssetPath);
-    expect(w % 6, 0);
-    expect((w / 6) / h, closeTo(brasaScorchAspect, 0.01));
+  });
+
+  test('every ember is announced on the roof before it is spat', () async {
+    final game = await bootGame();
+    await standOn(game, 2);
+    var done = false;
+    game.attackDirector.inserirNo().whenComplete(() => done = true);
+    await settle(game, frames: 2);
+    final warnings = game.world.children.whereType<BrasaWarning>().toList();
+    expect(warnings, hasLength(brasasPorInsercao(game.boss.phase)));
+    expect(game.world.children.whereType<BrasaShot>(), isEmpty,
+        reason: 'o alerta vem antes do cometa');
+    for (var i = 0; i < 400 && !done; i++) {
+      await settle(game);
+    }
+    await settle(game, frames: 30);
+    expect(game.world.children.whereType<BrasaWarning>(), isEmpty);
+  });
+
+  test('the eruption burns the whole body, the bed only the feet', () async {
+    final game = await bootGame();
+    await standOn(game, 1);
+    final player = game.player;
+    final vagao = game.track.slotAt(1).vagao!;
+    // Pulando baixo por cima do ponto: o pé 40px acima do teto.
+    final roof = player.position.clone();
+    player.position.y -= 40;
+    var touches = 0;
+    final scorch = BrasaScorch(
+      vagao: vagao,
+      at: roof,
+      player: player,
+      isCancelled: () => false,
+      onTouch: () => touches++,
+    );
+    await game.world.add(scorch);
+    await Future<void>.delayed(const Duration(milliseconds: 3));
+    expect(scorch.erupting, isTrue);
+    expect(scorch.touchesPlayer, isTrue, reason: 'a coluna pega no ar');
+    for (var i = 0; i < 40 && scorch.erupting; i++) {
+      scorch.update(1 / 60);
+    }
+    player.position.y = roof.y - 40;
+    expect(scorch.touchesPlayer, isFalse, reason: 'o leito só queima o pé');
   });
 
   test('embers go to the head of the list, the player first', () async {
