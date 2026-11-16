@@ -58,7 +58,7 @@ const double shuntWaveAmplitude = 18;
 /// takes to reach the cart, and the height of the lock-on reticle above
 /// the slot's ground point (the cart's body).
 const double removerNoWindUp = 0.35;
-const double chainLashExtendTime = 0.18;
+const double chainLashExtendTime = 0.24;
 const double removerNoReticleHeight = 42;
 
 /// InserirNo: how often the locomotive chuffs while the whistle telegraph
@@ -97,8 +97,14 @@ class AttackDirector extends Component with GameTimeWaits {
   /// Null = no locomotive in this arena.
   final Vector2 Function()? chimneyTop;
 
+  /// Onde ficam os pivôs das correntes que penduram os vagões (o trilho de
+  /// cima): o vagão puxado pelo RemoverNo balança como pêndulo a partir
+  /// daí. Nulo = um comprimento padrão.
+  final double? railBottomY;
+
   AttackDirector({
     this.chimneyTop,
+    this.railBottomY,
     required this.boss,
     required this.track,
     required this.player,
@@ -407,6 +413,19 @@ class AttackDirector extends Component with GameTimeWaits {
         color: removerNoTelegraphColor,
       ),
     );
+    // De onde vem e o que arrebenta: o arco da corrente até o engate e o
+    // engate esquentando e rachando.
+    final aimed = targetSlot.vagao;
+    if (aimed != null) {
+      overlayParent.add(
+        RemovalTelegraph(
+          from: () => bossHand,
+          vagao: aimed,
+          duration: telegraph,
+          color: removerNoTelegraphColor,
+        ),
+      );
+    }
     // The lock-on: brackets closing on the cart. The camera stays on the
     // player — the opening is the only shot that takes it away.
     await overlayParent.add(
@@ -446,6 +465,24 @@ class AttackDirector extends Component with GameTimeWaits {
         from: hand,
         vagao: vagao,
         extendTime: chainLashExtendTime,
+        maxHold: vagaoTremorDuration + 0.6,
+        pivotLength: _pivotLengthFor(vagao),
+        onYank: (at) {
+          boss.playState(BossState.chainThrow);
+          overlayParent
+            ..add(
+              SparkSpray(
+                origin: at,
+                angle: math.atan2(hand.y - at.y, hand.x - at.x),
+                spread: math.pi / 3,
+                count: 8,
+                maxSpeed: 420,
+                lifetime: 0.3,
+              ),
+            )
+            ..add(Shockwave(centre: at, radius: 34, squash: 1, duration: 0.18));
+          cinematics.chainYank(at: at);
+        },
         onHook: (at) {
           overlayParent.add(
             SparkSpray(
@@ -467,6 +504,13 @@ class AttackDirector extends Component with GameTimeWaits {
     // only needs to stay out of the way while it plays.
     await _wait(vagaoTremorDuration);
     boss.playState(BossState.idle);
+  }
+
+  /// Do trilho de cima até o meio do vagão: o comprimento do pêndulo.
+  double _pivotLengthFor(Vagao vagao) {
+    final rail = railBottomY;
+    if (rail == null) return 300;
+    return math.max(120, vagao.position.y - vagaoLandingHeight * 0.5 - rail);
   }
 
   /// Where the boss's chain hand is: low on the side facing the track.

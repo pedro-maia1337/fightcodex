@@ -49,6 +49,7 @@ const double bossHitPunch = 8;
 /// (escalados pela distância ao player — ver [ArenaCinematics.nearness]).
 const double chainHookShake = 3;
 const double chainHookHitStop = 0.03;
+const double chainYankShake = 2.5;
 const double wagonBreakHitStop = 0.06;
 const double wagonBreakShake = 7;
 const double wagonSplashShake = 4;
@@ -204,6 +205,11 @@ class ArenaCinematics extends Component with GameTimeWaits {
       time.hitStop(chainHookHitStop);
     }
     camera.shake(amplitude: chainHookShake * near, duration: 0.2);
+  }
+
+  /// Um tranco da corrente do RemoverNo: tremor curto, mais forte perto.
+  void chainYank({required Vector2 at}) {
+    camera.shake(amplitude: chainYankShake * nearness(at), duration: 0.14);
   }
 
   /// Uma Brasa da Locomotiva explode no teto de um vagão.

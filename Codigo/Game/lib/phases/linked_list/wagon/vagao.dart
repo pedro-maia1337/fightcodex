@@ -461,24 +461,57 @@ class Vagao extends PositionComponent
   /// *this frame's* resting offset instead of to zero.
   void _syncVisualPosition() {
     _visual.position.setValues(
-      _frameOffset.x + _jitter.x + _joltOffset + _landing.x,
-      _frameOffset.y + _jitter.y + _landing.y + _plungeDrop,
+      _frameOffset.x + _jitter.x + _joltOffset + _landing.x + _tug.x +
+          _plungeDx,
+      _frameOffset.y + _jitter.y + _landing.y + _tug.y + _plungeDrop,
     );
   }
 
   double _plungeDrop = 0;
+  double _plungeDx = 0;
+  double _plungeAngle = 0;
 
   /// The fall into the lava (`WagonPlunge`): the **art** drops [drop] px,
-  /// tips by [angle] and fades to [opacity]. Only meaningful while
-  /// [VagaoState.falling] — the collider is already gone by then.
-  void setPlunge(double drop, {double angle = 0, double opacity = 1}) {
+  /// slides [dx] px sideways, tips by [angle] and fades to [opacity]. Only
+  /// meaningful while [VagaoState.falling] — the collider is already gone.
+  void setPlunge(
+    double drop, {
+    double dx = 0,
+    double angle = 0,
+    double opacity = 1,
+  }) {
     if (!isLoaded) {
       return;
     }
     _plungeDrop = drop;
+    _plungeDx = dx;
+    _plungeAngle = angle;
     _visual
-      ..angle = angle
+      ..angle = _tugAngle + _plungeAngle
       ..opacity = opacity;
+    _syncVisualPosition();
+  }
+
+  // --- Puxão da corrente (RemoverNo) ------------------------------------------
+
+  final Vector2 _tug = Vector2.zero();
+  double _tugAngle = 0;
+
+  /// Velocidade da arte no instante em que a corrente arrebenta (world
+  /// px/s) — o `WagonPlunge` parte dela, então o vagão sai voando na
+  /// direção do puxão em vez de despencar parado.
+  final Vector2 tugVelocity = Vector2.zero();
+
+  /// O vagão balançando no trilho de cima, puxado pela corrente do boss
+  /// (`ChainLash`): a **arte** desloca [offset] e inclina [angle]. Como o
+  /// jolt e o jitter, o collider e a sombra não se mexem.
+  void setTug(Vector2 offset, {double angle = 0}) {
+    if (!isLoaded) {
+      return;
+    }
+    _tug.setFrom(offset);
+    _tugAngle = angle;
+    _visual.angle = _tugAngle + _plungeAngle;
     _syncVisualPosition();
   }
 
@@ -499,7 +532,7 @@ class Vagao extends PositionComponent
 
   /// The art's current landing displacement (x: sway, y: bounce, world px),
   /// for the hanger chains to follow.
-  Vector2 get landingOffset => _landing.clone();
+  Vector2 get landingOffset => _landing + _tug;
 
   /// The cart giving under the player's weight: the **art** dips [bounce]
   /// px and springs back over [vagaoLandingBounceDuration], and swings

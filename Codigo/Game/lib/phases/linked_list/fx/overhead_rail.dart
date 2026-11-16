@@ -100,9 +100,14 @@ class OverheadRail extends PositionComponent {
           vagao != null && visible ? vagao.landingOffset : Vector2.zero();
       for (final (i, hanger) in (_hangers[slot.index] ?? const <_Hanger>[]).indexed) {
         hanger.visible = visible;
+        // O pé da corrente vai exatamente até o vagão deslocado: ângulo e
+        // comprimento do pivô no trilho até lá (vale para o balanço do
+        // pouso e para o pêndulo do puxão do RemoverNo).
+        final footY = hanger.length + landing.y;
         hanger.sway = (trembling ? math.sin(_time * 36 + i * 2.1) * 0.06 : 0) -
-            math.asin((landing.x / hanger.length).clamp(-1.0, 1.0));
-        hanger.stretch = (hanger.length + landing.y) / hanger.length;
+            math.atan2(landing.x, footY);
+        hanger.stretch =
+            math.sqrt(landing.x * landing.x + footY * footY) / hanger.length;
       }
     }
   }

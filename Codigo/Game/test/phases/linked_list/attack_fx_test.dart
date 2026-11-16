@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:ui' show Color;
 
 import 'package:flame/components.dart';
@@ -86,6 +88,49 @@ void main() {
     expect(game.attackDirector.openHoleCount, greaterThan(0));
     await settle(game, frames: 60);
     expect(game.world.children.whereType<ChainLash>(), isEmpty);
+  });
+
+  test('the reeled-in chain swings the cart towards the boss and flings it',
+      () async {
+    final game = await bootGame();
+    game.attackDirector.autoSchedule = false;
+    await settle(game, frames: 120);
+    final hand = game.attackDirector.bossHand;
+
+    var sawTelegraph = false;
+    var maxPull = 0.0;
+    ChainLash? lash;
+    var done = false;
+    // The player stands elsewhere, so the boss is free to pick any slot;
+    // force this one through the primitive the director uses.
+    game.player.position.setValues(game.track.slotAt(6).x, 300);
+    game.attackDirector.removerNo().whenComplete(() => done = true);
+    for (var i = 0; i < 60 * 6 && !done; i++) {
+      await settle(game);
+      sawTelegraph |=
+          game.world.children.whereType<RemovalTelegraph>().isNotEmpty;
+      lash ??= game.world.children.whereType<ChainLash>().firstOrNull;
+      final target = lash?.vagao;
+      if (target != null && lash!.isHooked) {
+        final towardBoss = hand.x > target.position.x ? 1.0 : -1.0;
+        maxPull = math.max(maxPull, target.landingOffset.x * towardBoss);
+      }
+    }
+    // The attack returns as the tremor ends; the link snaps right after.
+    await settle(game, frames: 10);
+    expect(sawTelegraph, isTrue, reason: 'the chain path and the hot hook');
+    expect(lash, isNotNull);
+    expect(maxPull, greaterThan(8),
+        reason: 'the taut chain drags the cart his way on its hangers');
+    expect(maxPull, lessThan(80),
+        reason: 'while it is still floor, the art stays near the collider');
+    final flung = lash!.vagao.tugVelocity;
+    final sign = game.attackDirector.bossHand.x > lash.vagao.position.x
+        ? 1.0
+        : -1.0;
+    expect(flung.x * sign, greaterThan(200),
+        reason: 'when the link snaps the cart flies towards the boss');
+    expect(flung.y, lessThan(0), reason: 'popped up before it drops');
   });
 
   test('the aim does not pull the camera off the player', () async {

@@ -452,6 +452,7 @@ class VagoneiroArenaGame extends PhaseGame
       audio: audio,
       cinematics: cinematics,
       chimneyTop: () => bossDock.chimneyTop,
+      railBottomY: arenaConfig.overheadRail?.bottomY,
     );
     await add(attackDirector);
 
