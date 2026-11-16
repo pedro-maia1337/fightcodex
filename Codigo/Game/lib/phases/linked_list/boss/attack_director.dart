@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Rect;
 
 import 'package:flame/components.dart';
 
@@ -492,15 +492,19 @@ class AttackDirector extends Component with GameTimeWaits {
   /// sells the push — the shove is felt, not simulated — and Mudança 2 is
   /// entirely about making that tween read as a shove instead of a cut.
   Future<void> inserirNo() async {
-    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass, the
-    // banner and the camera leaning in on the head of the list.
+    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass and
+    // the banner. A câmera abre para mostrar o boss e a cabeça da lista
+    // junto do player, sem nunca tirá-lo do quadro.
     boss.playState(BossState.whistle);
     hud.showOperation('apito - empurrao vindo do slot[0]');
     _whistle();
+    final headSlot = track.slotAt(0);
     cinematics.pushTelegraph(
-      headFocus: Vector2(
-        (track.slotAt(0).x + boss.position.x) / 2,
-        track.slotAt(0).y - 160,
+      threat: Rect.fromLTRB(
+        math.min(headSlot.x, boss.position.x - boss.size.x * 0.3),
+        boss.visibleFootY - boss.size.y * 0.8,
+        math.max(headSlot.x, boss.position.x + boss.size.x * 0.3),
+        math.max(headSlot.y, boss.visibleFootY),
       ),
     );
 
@@ -514,7 +518,6 @@ class AttackDirector extends Component with GameTimeWaits {
     final beatEpoch = _epoch;
     bool beatCancelled() => beatEpoch != _epoch || isRemoved;
     _spitEmbers(telegraph, beatCancelled);
-    final headSlot = track.slotAt(0);
     overlayParent
       ..add(
         ChargeGather(
@@ -803,7 +806,7 @@ class AttackDirector extends Component with GameTimeWaits {
       return;
     }
     audio.emberLand();
-    cinematics.emberImpact();
+    cinematics.emberImpact(at: at);
     vagao.jolt(delay: 0, amplitude: 6, direction: 1);
     overlayParent
       ..add(

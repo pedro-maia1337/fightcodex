@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
@@ -229,4 +231,67 @@ void main() {
       reason: 'camera must return exactly to its resting position',
     );
   });
+
+  // Como na Árvore Binária: nos ataques do boss a câmera abre para mostrar
+  // a ameaça, mas nunca tira o player do quadro — antes, o apito do
+  // InserirNo inclinava a câmera para a cabeça e o player dos slots 5-7
+  // sumia da tela.
+  test(
+    'the whistle never frames the player out, wherever they stand',
+    () async {
+      for (var index = 0; index < 8; index++) {
+        final game = await bootGame();
+        for (var i = 0; i < 8; i++) {
+          if (game.track.slotAt(i).vagao == null) game.boss.occupySlot(i);
+        }
+        for (var i = 0; i < 60; i++) {
+          game.update(1 / 60);
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        final slot = game.track.slotAt(index);
+        game.player.position.setValues(slot.x, slot.y - 60);
+        for (var i = 0; i < 120; i++) {
+          game.update(1 / 60);
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        double screenX() {
+          final view = game.camera.visibleWorldRect;
+          return (game.player.position.x - view.left) / view.width;
+        }
+
+        // Na cauda a borda da arena já segura a câmera fora do centro; o que
+        // se mede é o quanto o apito piora isso.
+        final before = screenX();
+        var done = false;
+        game.attackDirector.inserirNo().whenComplete(() => done = true);
+        var worst = 0.5;
+        for (var i = 0; i < 600 && !done; i++) {
+          game.update(1 / 60);
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+          final f = screenX();
+          if ((f - 0.5).abs() > (worst - 0.5).abs()) worst = f;
+        }
+        expect(done, isTrue);
+        expect(
+          worst,
+          inInclusiveRange(
+            math.min(0.2, before - 0.02),
+            math.max(0.8, before + 0.02),
+          ),
+          reason: 'slot $index: player a ${(worst * 100).round()}% da tela',
+        );
+      }
+    },
+  );
+
+  test(
+    'a wagon breaking far from the player barely shakes the screen',
+    () async {
+      final game = await bootGame();
+      final near = game.player.position.clone();
+      final far = near + Vector2(1200, 0);
+      expect(game.cinematics.nearness(near), 1);
+      expect(game.cinematics.nearness(far), lessThan(0.5));
+    },
+  );
 }
