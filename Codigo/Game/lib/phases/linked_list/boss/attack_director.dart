@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
-import 'dart:ui' show Color, Rect;
+import 'dart:ui' show Color;
 
 import 'package:flame/components.dart';
 
@@ -492,21 +492,14 @@ class AttackDirector extends Component with GameTimeWaits {
   /// sells the push — the shove is felt, not simulated — and Mudança 2 is
   /// entirely about making that tween read as a shove instead of a cut.
   Future<void> inserirNo() async {
-    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass and
-    // the banner. A câmera abre para mostrar o boss e a cabeça da lista
-    // junto do player, sem nunca tirá-lo do quadro.
+    // Módulo 16: the whistle (soco.png row 1) instead of the spyglass. O
+    // aviso vai para o HUD, como o do RemoverNo — a câmera fica com o
+    // player e a vida continua à vista.
     boss.playState(BossState.whistle);
     hud.showOperation('apito - empurrao vindo do slot[0]');
+    hud.announce('INSERIR NA CABECA');
     _whistle();
-    final headSlot = track.slotAt(0);
-    cinematics.pushTelegraph(
-      threat: Rect.fromLTRB(
-        math.min(headSlot.x, boss.position.x - boss.size.x * 0.3),
-        boss.visibleFootY - boss.size.y * 0.8,
-        math.max(headSlot.x, boss.position.x + boss.size.x * 0.3),
-        math.max(headSlot.y, boss.visibleFootY),
-      ),
-    );
+    cinematics.pushTelegraph();
 
     // See removerNo: the duration is held rather than read back off the
     // component, which starts counting down as soon as it mounts.
@@ -518,6 +511,7 @@ class AttackDirector extends Component with GameTimeWaits {
     final beatEpoch = _epoch;
     bool beatCancelled() => beatEpoch != _epoch || isRemoved;
     _spitEmbers(telegraph, beatCancelled);
+    final headSlot = track.slotAt(0);
     overlayParent
       ..add(
         ChargeGather(
@@ -610,7 +604,6 @@ class AttackDirector extends Component with GameTimeWaits {
       );
     }
 
-    var flight = 0.4;
     if (playerWasOnEnd) {
       // Their node is the one that fell off the end of the line.
       hud.showCaption('Fim da linha.');
@@ -622,10 +615,10 @@ class AttackDirector extends Component with GameTimeWaits {
         hud.showOperation(
           'conteudo de slot[$playerIndexBefore] agora em slot[$destination]',
         );
-        flight = player.launchTo(Vector2(slot.x, _standingYFor(slot)));
+        player.launchTo(Vector2(slot.x, _standingYFor(slot)));
       }
     }
-    cinematics.pushImpact(flightTime: flight);
+    cinematics.pushImpact();
 
     // The punish window is opened by the combo once all its steps are
     // done (Módulo 16), so a double push does not open the guard between

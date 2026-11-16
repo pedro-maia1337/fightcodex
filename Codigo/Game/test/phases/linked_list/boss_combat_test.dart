@@ -1155,11 +1155,12 @@ void main() {
       final push = game.attackDirector.inserirNo().whenComplete(() {
         done = true;
       });
-      // Through the telegraph: the whistle pose and the banner are up.
+      // Through the telegraph: the whistle pose, and no letterbox — the
+      // camera stays with the player and the HUD (HP) stays on screen.
       await settle(game, frames: 20);
       expect(game.boss.state, BossState.whistle);
-      expect(game.cinematicOverlay.isActive, isTrue);
-      expect(game.cinematicOverlay.title, 'INSERIR NA CABECA');
+      expect(game.cinematicOverlay.isActive, isFalse);
+      expect(game.combatHud.hidden(), isFalse);
       while (!done) {
         await settle(game, frames: 1);
       }

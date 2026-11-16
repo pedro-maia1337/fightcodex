@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -57,23 +56,10 @@ const double emberImpactShake = 5;
 
 // --- Câmera durante a luta (como a Árvore Binária) ----------------------------
 //
-// Nos ataques do boss a câmera **abre** para mostrar a ameaça junto do
-// player, nunca se afasta dele: o player fica sempre a pelo menos
-// [combatFramePlayerMargin] da largura da tela longe da borda. O foco só vai para o boss nos
-// momentos sem jogo (abertura, troca de fase, derrota).
-
-/// Folga em volta do que precisa caber no quadro do apito.
-const double combatFrameMarginSide = 110;
-const double combatFrameMarginTop = 40;
-const double combatFrameMarginBottom = 60;
-
-/// Distância mínima do player à borda horizontal da tela durante o apito,
-/// em fração da largura visível: a câmera se inclina para a ameaça só até
-/// aí — o player continua sendo o centro da cena.
-const double combatFramePlayerMargin = 0.25;
-
-/// Fração da altura coberta por cada barra do letterbox (a do overlay).
-const double combatLetterboxFraction = 0.05;
+// Nos ataques do boss a câmera fica com o player: sem letterbox, sem
+// escurecer e sem enquadrar a ameaça — o HUD (a vida) fica sempre à vista.
+// O foco só vai para o boss nos momentos sem jogo (abertura, troca de fase,
+// derrota).
 
 /// Tremor dos impactos do boss: cheio até [shakeNearDistance] px do
 /// player, caindo até [shakeFarFloor] a [shakeFarDistance] px — como a
@@ -111,12 +97,8 @@ class ArenaCinematics extends Component with GameTimeWaits {
   final CinematicTime time;
   final CameraDirector camera;
 
-  /// Onde está o player (o pé), para o enquadramento do apito e para
-  /// escalar os tremores pela distância. Nulo = trata tudo como perto.
+  /// Onde está o player (o pé), para escalar os tremores pela distância. Nulo = trata tudo como perto.
   final Vector2 Function()? playerPosition;
-
-  /// A ameaça que o quadro do apito precisa mostrar junto do player.
-  Rect? _threat;
 
   /// 1 perto do player, caindo até [shakeFarFloor] longe dele.
   double nearness(Vector2 at) {
@@ -200,10 +182,6 @@ class ArenaCinematics extends Component with GameTimeWaits {
   @override
   void update(double dt) {
     super.update(dt);
-    final threat = _threat;
-    if (threat != null) {
-      _frameThreat(threat);
-    }
     final focus = _pushFocus;
     if (focus == null) return;
     _pushElapsed += dt;
@@ -277,71 +255,21 @@ class ArenaCinematics extends Component with GameTimeWaits {
     }
   }
 
-  /// The whistle before a head insertion: banner, dim and a **wide** shot.
-  ///
-  /// Como o `StrikeCameraFraming` da Árvore: a câmera abre (zoom <= 1) para
-  /// mostrar [threat] — o boss e a cabeça da lista — junto do player, e
-  /// recalcula a cada frame enquanto ele se mexe. Quando os dois não cabem
-  /// juntos (player lá na cauda), ela mostra o quanto der da ameaça sem
-  /// nunca empurrar o player para fora da tela.
-  void pushTelegraph({required Rect threat}) {
-    ++_beat;
-    overlay
-      ..letterbox = true
-      ..mode = CinematicTextMode.banner
-      ..title = 'INSERIR NA CABECA'
-      ..caption = 'insertAtHead(novoVagao)';
-    dim.target = 0.5;
-    _threat = threat;
-    _frameThreat(threat);
+  /// The whistle before a head insertion: só o trilho tremendo de leve
+  /// enquanto a locomotiva junta pressão. O aviso fica no HUD e no próprio
+  /// trilho (vagão fantasma, alerta das brasas, destaque do slot 0).
+  void pushTelegraph() {
     camera.shake(amplitude: 1.5, duration: 0.6);
   }
 
-  /// O quadro amplo do apito: tudo de [threat] + o player, o mais aberto
-  /// que a arena deixa, com o player sempre longe da borda.
-  void _frameThreat(Rect threat) {
-    final base = camera.baseVisibleWorldSize;
-    final player = playerPosition?.call();
-    if (base == null || player == null) {
-      return;
-    }
-    final box = threat.expandToInclude(
-      Rect.fromLTRB(player.x, player.y - 110, player.x, player.y),
-    );
-    final left = box.left - combatFrameMarginSide;
-    final right = box.right + combatFrameMarginSide;
-    final top = box.top - combatFrameMarginTop;
-    final bottom = box.bottom + combatFrameMarginBottom;
-
-    // Abrir além da altura da arena mostraria o vazio fora dela.
-    final widest = math.min(1.0, base.y / camera.worldHeight);
-    final usableHeight = base.y * (1 - 2 * combatLetterboxFraction);
-    final zoom = math
-        .min(usableHeight / (bottom - top), base.x / (right - left))
-        .clamp(widest, 1.0);
-
-    // Centro do quadro, puxado de volta até o player caber com folga.
-    final halfW = base.x / zoom / 2;
-    final reach = math.max(0.0, halfW * (1 - 2 * combatFramePlayerMargin));
-    final cx = ((left + right) / 2).clamp(player.x - reach, player.x + reach);
-    camera.frame(focus: Vector2(cx, (top + bottom) / 2), zoom: zoom);
-  }
-
-  /// The shove lands: freeze, hard shake, zoom punch, warm flash; the
-  /// letterbox lets go once the player has been thrown.
-  Future<void> pushImpact({required double flightTime}) async {
-    final beat = _beat;
+  /// The shove lands: freeze, shake, zoom kick and a warm flash — como o
+  /// impacto do Golpe da Raiz, sem empurrar nem girar o quadro.
+  void pushImpact() {
     time.hitStop(pushImpactHitStop);
-    // Como o impacto do Golpe da Raiz: tremor e zoom, sem empurrar nem
-    // girar o quadro.
     camera
       ..shake(amplitude: pushImpactShake, duration: pushImpactShakeDuration)
       ..kickZoom(amount: pushImpactZoomKick, duration: 0.35);
     overlay.flash(cinematicAccentHot, alpha: 0.32, duration: 0.3);
-    await waitGameTime(flightTime + 0.35);
-    if (beat == _beat) {
-      _clear();
-    }
   }
 
   /// The player's sword connected with the exposed boss; [direction] is
@@ -408,7 +336,6 @@ class ArenaCinematics extends Component with GameTimeWaits {
   }
 
   void _clear() {
-    _threat = null;
     overlay
       ..letterbox = false
       ..title = ''
