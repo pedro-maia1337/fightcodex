@@ -122,6 +122,10 @@ flutter:
     - assets/phases/grafos/boss/
     - assets/phases/grafos/islands/
     - assets/phases/grafos/level/
+    - assets/phases/grafos/vignette/
+    - assets/phases/grafos/effects/
+    - assets/phases/grafos/audio/music/
+    - assets/phases/grafos/audio/sfx/
     - assets/ui/audio/
     - assets/hub/map_data.json
     - assets/hub/npcs/max/

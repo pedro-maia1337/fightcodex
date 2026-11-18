@@ -81,6 +81,9 @@ class CartographerBoss extends PositionComponent {
 
   bool get canBeHit => pose == CartographerPose.exposed;
 
+  /// Rota perfeita: o próximo golpe é crítico (brilho dourado).
+  bool critical = false;
+
   double _clock = 0;
   double _hitFlash = 0;
   double _deflectFlash = 0;
@@ -119,6 +122,8 @@ class CartographerBoss extends PositionComponent {
     ..blendMode = BlendMode.srcATop;
   final Paint _shieldPaint = Paint()..style = PaintingStyle.stroke;
   final Paint _fxPaint = Paint();
+  final Paint _glowPaint = Paint()
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
 
   Vector2 get bodyCenter => position - Vector2(0, size.y / 2);
 
@@ -207,6 +212,9 @@ class CartographerBoss extends PositionComponent {
     if (pose == CartographerPose.defeated) return;
     if ((x - position.x).abs() > 8) _facing = x < position.x ? -1 : 1;
   }
+
+  /// Quanto ele está visível (0 sumido, 1 inteiro): some no teleporte.
+  double get visibility => _opacity.clamp(0.0, 1.0);
 
   /// -1 virado para a esquerda, 1 para a direita.
   double get facing => _facing;
@@ -323,6 +331,11 @@ class CartographerBoss extends PositionComponent {
     final radius = size.y * 0.62;
     final hit = _deflectFlash > 0;
     final color = hit ? const Color(0xFFFFFFFF) : grafosEdgeBfs;
+    // Brilho suave atrás do anel.
+    _glowPaint.color = color.withValues(
+      alpha: (hit ? 0.35 : 0.12 + 0.05 * math.sin(_clock * 3)) * _opacity,
+    );
+    canvas.drawCircle(center, radius + 6, _glowPaint);
     _shieldPaint
       ..strokeWidth = 2
       ..color = color.withValues(alpha: (hit ? 0.9 : 0.35) * _opacity);
@@ -345,8 +358,15 @@ class CartographerBoss extends PositionComponent {
     }
   }
 
-  /// Pontos de interrogação girando: ele se perdeu.
+  /// Pontos de interrogação girando: ele se perdeu. Com golpe crítico
+  /// pronto, um brilho dourado em volta dele.
   void _renderDizzy(Canvas canvas) {
+    if (critical) {
+      _glowPaint.color = grafosEdgePath.withValues(
+        alpha: (0.25 + 0.15 * math.sin(_clock * 8)) * _opacity,
+      );
+      canvas.drawCircle(Offset(size.x / 2, size.y / 2), size.y * 0.55, _glowPaint);
+    }
     for (var i = 0; i < 3; i++) {
       final a = _clock * 3 + i * 2 * math.pi / 3;
       final at = Offset(size.x / 2 + math.cos(a) * 22, -6 + math.sin(a) * 6);

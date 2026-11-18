@@ -25,3 +25,7 @@ const String grafosBossAttackAssetPath = '${grafosAssetRoot}boss/ataque.png';
 
 /// Derrota (cai e vira uma pilha de capa): 4 frames de 113×87.
 const String grafosBossDefeatAssetPath = '${grafosAssetRoot}boss/derrotado.png';
+
+/// Vinheta da tela (cantos azul-escuros), gerada por
+/// `tools/grafos/gen_vignette.py`.
+const String grafosVignetteAssetPath = '${grafosAssetRoot}vignette/vignette.png';

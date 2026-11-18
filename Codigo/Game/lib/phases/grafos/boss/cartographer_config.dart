@@ -6,7 +6,7 @@ import '../../../shared/player/attack_controller.dart';
 
 const String cartographerName = 'O CARTOGRAFO PERDIDO';
 
-const int cartographerMaxHp = 24;
+const int cartographerMaxHp = 30;
 
 /// Dano da espada: golpe normal e o segundo golpe do combo.
 const int cartographerSwingDamage = 1;
