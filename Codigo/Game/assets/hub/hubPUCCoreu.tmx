@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="129">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="216">
  <tileset firstgid="1" name="teste2" tilewidth="32" tileheight="32" tilecount="90" columns="15">
   <image source="assetsPuc/tiles/Free/Tiles/BasicTiles.png" width="480" height="192"/>
  </tileset>
@@ -7257,6 +7257,93 @@
   <object id="126" name="47" type="building" x="-2188" y="3234" width="48" height="120"/>
   <object id="127" name="47" type="building" x="-2248" y="3220" width="60" height="108"/>
   <object id="128" name="10" type="building" x="-2558" y="2658" width="114" height="160"/>
+  <object id="129" name="wall" type="building" x="-3390.91" y="4281.82" width="2069.7" height="36.3636"/>
+  <object id="130" name="wall" type="building" x="-3430.3" y="-830.303" width="33.3333" height="5109.09"/>
+  <object id="131" name="wall" type="building" x="-3393.94" y="2527.27" width="30.303" height="1748.48"/>
+  <object id="132" name="wall" type="building" x="-3433.33" y="-2175.76" width="42.4242" height="1342.42"/>
+  <object id="133" x="-2718.18" y="-2575.76"/>
+  <object id="134" name="wall" type="building" x="-3390.91" y="-2181.82" width="4427.27" height="39.3939"/>
+  <object id="135" name="wall" type="building" x="1039.39" y="-2181.82" width="618.182" height="33.3333"/>
+  <object id="136" name="wall" type="building" x="1630.3" y="-3200" width="33.3333" height="1018.18"/>
+  <object id="137" name="wall" type="building" x="1654.55" y="-3209.09" width="2342.42" height="39.3939"/>
+  <object id="138" type="building" x="2066.67" y="-3487.88"/>
+  <object id="139" type="building" x="1633.33" y="-2145.45" width="27.2727" height="542.424"/>
+  <object id="140" type="building" x="1663.64" y="-1633.33" width="63.6364" height="30.303"/>
+  <object id="141" type="building" x="1693.94" y="-1600" width="60.6061" height="30.303"/>
+  <object id="142" type="building" x="1724.24" y="-1575.76" width="1218.18" height="45.4545"/>
+  <object id="143" type="building" x="2912.12" y="-1693.94" width="30.303" height="115.152"/>
+  <object id="144" type="building" x="3103.03" y="-1700" width="33.3333" height="166.667"/>
+  <object id="145" type="building" x="3142.42" y="-1563.64" width="1939.39" height="27.2727"/>
+  <object id="146" type="building" x="5051.52" y="-1539.39" width="39.3939" height="181.818"/>
+  <object id="147" type="building" x="5087.88" y="-1372.73" width="551.515" height="24.2424"/>
+  <object id="148" type="building" x="5560.61" y="-2848.48" width="30.303" height="1472.73"/>
+  <object id="149" type="building" x="4230.3" y="-2878.79" width="1333.33" height="27.2727"/>
+  <object id="150" type="building" x="5536.36" y="-2851.52" width="27.2727" height="36.3636"/>
+  <object id="151" type="building" x="4160.61" y="-2912.12" width="96.9697" height="27.2727"/>
+  <object id="152" type="building" x="3966.67" y="-3160.61" width="60.6061" height="51.5152"/>
+  <object id="153" type="building" x="4006.06" y="-3130.3" width="106.061" height="48.4848"/>
+  <object id="154" type="building" x="4066.67" y="-3112.12" width="75.7576" height="63.6364"/>
+  <object id="155" type="building" x="4093.94" y="-3042.42" width="106.061" height="100"/>
+  <object id="156" name="wall" type="building" x="4133.33" y="-3009.09" width="75.7576" height="96.9697"/>
+  <object id="157" x="754.545" y="-3009.09" height="3.0303"/>
+  <object id="158" type="building" x="1006.06" y="3581.82" width="215.152" height="96.9697"/>
+  <object id="159" type="building" x="575.758" y="3551.52" width="245.455" height="127.273"/>
+  <object id="160" type="building" x="339.394" y="3478.79" width="100" height="136.364"/>
+  <object id="161" type="building" x="384.848" y="3381.82" width="60.6061" height="300"/>
+  <object id="162" type="building" x="1354.55" y="3557.58" width="81.8182" height="115.152"/>
+  <object id="163" type="building" x="1439.39" y="3287.88" width="33.3333" height="363.636"/>
+  <object id="164" type="building" x="1472.73" y="3333.33" width="33.3333" height="275.758"/>
+  <object id="165" type="building" x="1493.94" y="3196.97" width="45.4545" height="400"/>
+  <object id="166" type="building" x="1533.33" y="3233.33" width="27.2727" height="542.424"/>
+  <object id="167" type="building" x="1563.64" y="2969.7" width="39.3939" height="293.939"/>
+  <object id="168" type="building" x="1593.94" y="2751.52" width="42.4242" height="269.697"/>
+  <object id="169" type="building" x="1633.33" y="2715.15" width="36.3636" height="72.7273"/>
+  <object id="170" type="building" x="1666.67" y="2712.12" width="887.879" height="45.4545"/>
+  <object id="171" type="building" x="127.273" y="2721.21" width="315.152" height="506.061"/>
+  <object id="172" type="building" x="3039.39" y="2296.97" width="2230.3" height="39.3939"/>
+  <object id="173" type="building" x="5054.55" y="1845.45" width="33.3333" height="445.455"/>
+  <object id="174" type="building" x="5027.27" y="854.545" width="30.303" height="1033.33"/>
+  <object id="175" type="building" x="5054.55" y="860.606" width="1021.21" height="39.3939"/>
+  <object id="176" type="building" x="5596.97" y="-1354.55" width="30.303" height="2215.15"/>
+  <object id="177" type="building" x="5209.09" y="2587.88" width="39.3939" height="1475.76"/>
+  <object id="178" type="building" x="3006.06" y="4033.33" width="36.3636" height="96.9697"/>
+  <object id="179" type="building" x="3042.42" y="4024.24" width="2169.7" height="33.3333"/>
+  <object id="180" type="building" x="-3390.91" y="760.606" width="1309.09" height="36.3636"/>
+  <object id="181" type="building" x="-1981.82" y="766.667" width="830.303" height="42.4242"/>
+  <object id="182" type="building" x="-1981.82" y="809.091" width="42.4242" height="754.545"/>
+  <object id="183" type="building" x="-2118.18" y="790.909" width="36.3636" height="769.697"/>
+  <object id="184" type="building" x="-715.152" y="1051.52" width="42.4242" height="512.121"/>
+  <object id="185" type="building" x="-1045.45" y="1048.48" width="339.394" height="45.4545"/>
+  <object id="186" type="building" x="-1127.27" y="990.909" width="69.697" height="48.4848"/>
+  <object id="187" type="building" x="-1124.24" y="833.333" width="27.2727" height="157.576"/>
+  <object id="188" type="building" x="-1196.97" y="803.03" width="75.7576" height="63.6364"/>
+  <object id="189" type="building" x="-1100" y="1024.24" width="75.7576" height="90.9091"/>
+  <object id="190" type="building" x="-2300" y="287.879" width="27.2727" height="384.848"/>
+  <object id="191" type="building" x="-2306.06" y="-354.545" width="33.3333" height="381.818"/>
+  <object id="192" type="building" x="-2272.73" y="-351.515" width="154.545" height="30.303"/>
+  <object id="193" type="building" x="-2142.42" y="-515.152" width="27.2727" height="178.788"/>
+  <object id="194" type="building" x="-2124.24" y="-518.182" width="839.394" height="39.3939"/>
+  <object id="195" type="building" x="-1315.15" y="-839.394" width="33.3333" height="321.212"/>
+  <object id="196" type="building" x="257.576" y="4090.91" width="445.455" height="27.2727"/>
+  <object id="197" type="building" x="1187.88" y="4090.91" width="409.091" height="33.3333"/>
+  <object id="198" type="building" x="1563.64" y="4057.58" width="900" height="30.303"/>
+  <object id="199" type="building" x="2230.3" y="3900" width="233.333" height="30.303"/>
+  <object id="200" type="building" x="1657.58" y="3903.03" width="103.03" height="33.3333"/>
+  <object id="201" type="building" x="1630.3" y="3866.67" width="78.7879" height="30.303"/>
+  <object id="202" type="building" x="1563.64" y="3839.39" width="96.9697" height="27.2727"/>
+  <object id="203" type="building" x="1557.58" y="3739.39" width="39.3939" height="109.091"/>
+  <object id="204" type="building" x="2657.58" y="4060.61" width="187.879" height="36.3636"/>
+  <object id="205" type="building" x="2812.12" y="4063.64" width="30.303" height="63.6364"/>
+  <object id="206" type="building" x="2657.58" y="3900" width="60.6061" height="42.4242"/>
+  <object id="207" type="building" x="2690.91" y="3869.7" width="63.6364" height="39.3939"/>
+  <object id="208" type="building" x="2718.18" y="3836.36" width="96.9697" height="39.3939"/>
+  <object id="209" type="building" x="2790.91" y="3387.88" width="27.2727" height="448.485"/>
+  <object id="210" type="building" x="2787.88" y="2718.18" width="30.303" height="296.97"/>
+  <object id="211" type="building" x="-1245.45" y="4287.88" width="160.606" height="33.3333"/>
+  <object id="212" type="building" x="700" y="4087.88" width="500" height="36.3636"/>
+  <object id="213" type="building" x="2466.67" y="4054.55" width="181.818" height="36.3636"/>
+  <object id="214" type="building" x="2845.45" y="4096.97" width="163.636" height="30.303"/>
+  <object id="215" type="building" x="5251.52" y="2339.39" width="33.3333" height="251.515"/>
  </objectgroup>
  <layer id="5" name="Camada de Blocos 3" width="30" height="20" locked="1" offsetx="11" offsety="45">
   <data encoding="csv">
