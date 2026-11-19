@@ -27,10 +27,15 @@ const double cartographerSearchStep = 0.42;
 /// Pausa com o caminho encontrado na tela antes da perseguição.
 const double cartographerPathHold = 1.4;
 
-/// Tempo da perseguição: base, menos um pouco por rodada, com piso.
-const double cartographerChaseTime = 14;
-const double cartographerChaseTimeStep = 1;
-const double cartographerChaseTimeMin = 9;
+/// Tempo da perseguição: uma folga fixa mais um tempo por salto da rota.
+/// O tempo por salto cai a cada rodada, com piso.
+const double cartographerChaseLead = 4;
+const double cartographerChasePerHop = 2.6;
+const double cartographerChasePerHopStep = 0.12;
+const double cartographerChasePerHopMin = 1.7;
+
+/// Sair da rota: ela é refeita a partir da ilha nova, e isso custa tempo.
+const double cartographerDetourPenalty = 1.5;
 
 /// Distância (em saltos) que o Cartógrafo procura deixar entre ele e o
 /// player: começa em 2 e cresce a cada duas rodadas até o máximo.

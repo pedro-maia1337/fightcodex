@@ -48,13 +48,13 @@ class GraphPresentation {
 
   // --- Guia da perseguição ---------------------------------------------
 
-  /// Rótulo em cima de cada vizinho do player ("faltam 2", "+3 > 1") e se
-  /// aquele salto mantém o caminho mínimo.
-  Map<int, (String, bool)> hints = {};
-
-  /// Próximo salto do caminho mínimo (Ato I): ganha um arco tracejado.
+  /// Próximo salto da rota: ganha um arco tracejado.
   int? nextHop;
   int? hopFrom;
+
+  /// Segundos desde que a rota foi refeita (a rota nova pisca); null fora
+  /// disso.
+  double? rerouted;
 
   /// Caminho certo mostrado depois de um erro (pisca em dourado).
   List<int> lesson = const [];
@@ -75,26 +75,26 @@ class GraphPresentation {
   /// Ilhas por onde o golpe já passou (seguras de novo).
   final Set<int> strikeDone = {};
 
-  /// Arestas acesas pelo golpe (a árvore do Mergulho).
+  /// Tinta (ou raio) escorrendo de uma ilha para a próxima: mostra a
+  /// onda se espalhando pelas arestas, na ordem da busca.
+  final List<InkFlow> flows = [];
+  Color flowColor = grafosInk;
+
+  /// Arestas acesas pelo golpe (a árvore do leque ou do mergulho).
   Set<Edge> strikeEdges = {};
   Color strikeColor = grafosEdgeDfs;
-
-  /// Arestas cortadas (desenhadas quebradas, em vermelho).
-  Set<Edge> cutEdges = {};
-
-  /// Aresta prestes a ser cortada (pisca).
-  Edge? cutWarning;
 
   void clearStrike() {
     strikeTags = {};
     strikeDone.clear();
     strikeEdges = {};
+    flows.clear();
   }
 
   void clearGuide() {
-    hints = {};
     nextHop = null;
     hopFrom = null;
+    rerouted = null;
   }
 
   /// Vértices esperando na fila/pilha.
@@ -104,6 +104,9 @@ class GraphPresentation {
   int? current;
 
   final Set<Edge> treeEdges = {};
+
+  /// Rota da perseguição, da ilha do player até o alvo: o que falta andar.
+  /// Cada ilha mostra o número do salto (1 é o próximo).
   List<int> path = const [];
 
   /// Saltos do player na perseguição atual.
@@ -179,6 +182,11 @@ class GraphEdgeLayer extends Component {
     for (final p in presentation.pulses) {
       p.age += dt;
     }
+    for (final f in presentation.flows) {
+      f.age += dt;
+    }
+    final rerouted = presentation.rerouted;
+    if (rerouted != null) presentation.rerouted = rerouted + dt;
     presentation.pulses.removeWhere((p) => p.age > EdgePulse.duration);
     final live = archipelago.graph.edges.toSet();
     for (final edge in live) {
@@ -203,14 +211,14 @@ class GraphEdgeLayer extends Component {
     final lesson = presentation.lessonEdges;
     final strike = presentation.strikeEdges;
     final blink = 0.5 + 0.5 * math.sin(_clock * 10);
+    // A rota refeita acende forte e vai assentando.
+    final rerouted = presentation.rerouted;
+    final flash = rerouted == null ? 0.0 : (1 - rerouted / 0.8).clamp(0.0, 1.0);
     for (final MapEntry(key: edge, value: alpha) in _alpha.entries) {
       final a = islands[edge.$1].bodyCenter.toOffset();
       final b = islands[edge.$2].bodyCenter.toOffset();
       final storm = presentation.storms[edge];
       if (storm != null) _renderStorm(canvas, a, b, alpha);
-      if (presentation.cutWarning == edge) {
-        _stroke(canvas, a, b, grafosHudDanger, 0.9 * blink * alpha, 8);
-      }
       if (lesson.contains(edge)) {
         _stroke(canvas, a, b, grafosEdgePath, 0.4 * alpha, 14);
         _stroke(canvas, a, b, grafosEdgePath, blink * alpha, 5);
@@ -218,7 +226,7 @@ class GraphEdgeLayer extends Component {
         _stroke(canvas, a, b, presentation.strikeColor, 0.35 * alpha, 12);
         _stroke(canvas, a, b, presentation.strikeColor, 0.95 * alpha, 4);
       } else if (path.contains(edge)) {
-        _stroke(canvas, a, b, grafosEdgePath, 0.35 * alpha, 12);
+        _stroke(canvas, a, b, grafosEdgePath, (0.35 + 0.5 * flash) * alpha, 12 + 10 * flash);
         _stroke(canvas, a, b, grafosEdgePath, alpha * pulse, 5);
       } else if (trail.contains(edge)) {
         _stroke(canvas, a, b, grafosEdgeTrail, 0.9 * alpha, 4);
@@ -241,28 +249,73 @@ class GraphEdgeLayer extends Component {
         _weightBadge(canvas, a, b, storm ?? 1, alpha);
       }
     }
-    for (final edge in presentation.cutEdges) {
-      _renderCut(
-        canvas,
-        islands[edge.$1].bodyCenter.toOffset(),
-        islands[edge.$2].bodyCenter.toOffset(),
-      );
-    }
+    _renderFlows(canvas);
     _renderPulses(canvas);
+    _renderRouteChevrons(canvas);
     _renderHopArc(canvas);
   }
 
-  /// Aresta cortada: dois tocos vermelhos com um vão no meio.
-  void _renderCut(Canvas canvas, Offset a, Offset b) {
-    final m1 = Offset.lerp(a, b, 0.4)!;
-    final m2 = Offset.lerp(a, b, 0.6)!;
-    _stroke(canvas, a, m1, grafosHudDanger, 0.8, 3);
-    _stroke(canvas, m2, b, grafosHudDanger, 0.8, 3);
-    final mid = Offset.lerp(a, b, 0.5)!;
-    _stroke(canvas, mid + const Offset(-7, -7), mid + const Offset(7, 7),
-        grafosHudDanger, 1, 3);
-    _stroke(canvas, mid + const Offset(-7, 7), mid + const Offset(7, -7),
-        grafosHudDanger, 1, 3);
+  /// Setas douradas andando pela rota, do player até o alvo: mostram o
+  /// sentido de cada salto que falta.
+  void _renderRouteChevrons(Canvas canvas) {
+    final path = presentation.path;
+    if (path.length < 2) return;
+    for (var i = 0; i + 1 < path.length; i++) {
+      final a = islands[path[i]].bodyCenter.toOffset();
+      final b = islands[path[i + 1]].bodyCenter.toOffset();
+      final d = b - a;
+      final length = d.distance;
+      if (length < 1) continue;
+      final u = d / length;
+      final n = Offset(-u.dy, u.dx);
+      final next = i == 0;
+      const spacing = 34.0;
+      final shift = (_clock * (next ? 70 : 40)) % spacing;
+      for (var s = 18 + shift; s < length - 18; s += spacing) {
+        final tip = a + u * s;
+        final size = next ? 9.0 : 6.0;
+        final chevron = Path()
+          ..moveTo(tip.dx - u.dx * size + n.dx * size, tip.dy - u.dy * size + n.dy * size)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(tip.dx - u.dx * size - n.dx * size, tip.dy - u.dy * size - n.dy * size);
+        _paint
+          ..color = (next ? const Color(0xFFFFFFFF) : grafosEdgePath).withValues(
+            alpha: next ? 0.95 : 0.7,
+          )
+          ..strokeWidth = next ? 3 : 2;
+        canvas.drawPath(chevron, _paint);
+      }
+    }
+  }
+
+  /// A onda avançando pela aresta: um rio de tinta que cresce da ilha de
+  /// origem até a próxima, com bolhas correndo na frente.
+  void _renderFlows(Canvas canvas) {
+    final color = presentation.flowColor;
+    final light = Color.lerp(color, const Color(0xFFFFFFFF), 0.55)!;
+    for (final f in presentation.flows) {
+      final k = f.duration <= 0 ? 1.0 : (f.age / f.duration).clamp(0.0, 1.0);
+      if (k <= 0) continue;
+      final a = islands[f.from].bodyCenter.toOffset();
+      final b = islands[f.to].bodyCenter.toOffset();
+      final head = Offset.lerp(a, b, k)!;
+      _stroke(canvas, a, head, color, 0.35, 16);
+      _stroke(canvas, a, head, color, 0.95, 7);
+      _stroke(canvas, a, head, light, 0.5, 2);
+      if (k < 1) {
+        final wobble = math.sin(_clock * 20) * 2;
+        _fill.color = color;
+        canvas.drawCircle(head, 9 + wobble, _fill);
+        _fill.color = light;
+        canvas.drawCircle(head + const Offset(-2, -2), 3, _fill);
+      }
+      // Bolhas descendo o rio.
+      for (var i = 0; i < 3; i++) {
+        final t = ((_clock * 1.6 + i / 3) % 1) * k;
+        _fill.color = light.withValues(alpha: 0.8);
+        canvas.drawCircle(Offset.lerp(a, b, t)!, 2.2, _fill);
+      }
+    }
   }
 
   /// Bolinhas de luz correndo do pai para o filho na árvore da busca.
@@ -492,14 +545,18 @@ class GraphVertexLayer extends Component {
           big: !done,
         );
       }
-      final hint = p.hints[i];
-      if (hint != null) {
+      // Rota da perseguição: o número de cada salto que falta acima da
+      // ilha; o próximo é grande e pula.
+      final step = p.path.indexOf(i);
+      if (step > 0 && i != p.target) {
+        final next = step == 1;
+        final bob = next ? math.sin(_clock * 6).abs() * 6 : 0.0;
         _pill(
           canvas,
-          Offset(at.dx, island.position.y - 46),
-          hint.$1,
-          hint.$2 ? grafosEdgeTrail : grafosHudDim,
-          big: hint.$2,
+          Offset(at.dx, island.position.y - 46 - bob),
+          next ? 'PULE $step' : '$step',
+          next ? grafosEdgePath : grafosHudDim,
+          big: next,
         );
       }
 
@@ -587,5 +644,16 @@ class EdgePulse {
 
   final int from;
   final int to;
+  double age = 0;
+}
+
+/// Tinta escorrendo de [from] para [to] em [duration] segundos (o tempo
+/// que a onda leva de uma ilha à outra).
+class InkFlow {
+  InkFlow(this.from, this.to, this.duration);
+
+  final int from;
+  final int to;
+  final double duration;
   double age = 0;
 }

@@ -60,6 +60,10 @@ const String grSfxDiveDash = 'sfx/dive_dash.wav';
 const String grSfxShock = 'sfx/shock.wav';
 const String grSfxEdgeCut = 'sfx/edge_cut.wav';
 const String grSfxGo = 'sfx/go.wav';
+const String grSfxShardFire = 'sfx/shard_fire.wav';
+const String grSfxBombWhistle = 'sfx/bomb_whistle.wav';
+const String grSfxRouteStep = 'sfx/route_step.wav';
+const String grSfxRecalc = 'sfx/recalc.wav';
 
 final Map<String, int> grSfxVoices = {
   grSfxJump: 2,
@@ -96,6 +100,10 @@ final Map<String, int> grSfxVoices = {
   grSfxShock: 1,
   grSfxEdgeCut: 1,
   grSfxGo: 1,
+  grSfxShardFire: 4,
+  grSfxBombWhistle: 4,
+  grSfxRouteStep: 2,
+  grSfxRecalc: 1,
 };
 
 const List<String> grAudioStreams = [
@@ -147,3 +155,7 @@ const double grVolDiveDash = 0.6;
 const double grVolShock = 0.9;
 const double grVolEdgeCut = 0.75;
 const double grVolGo = 0.7;
+const double grVolShardFire = 0.45;
+const double grVolBombWhistle = 0.5;
+const double grVolRouteStep = 0.55;
+const double grVolRecalc = 0.55;

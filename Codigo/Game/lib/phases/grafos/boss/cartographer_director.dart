@@ -20,6 +20,7 @@ import '../grafos_fx_config.dart';
 import '../graph/archipelago_graph.dart';
 import '../graph/graph_search.dart';
 import '../hazards/degree_stain.dart';
+import '../hazards/ink_shard.dart';
 import '../hazards/storm_bolt.dart';
 import '../hazards/wind_streaks.dart';
 import '../hud/grafos_hud.dart';
@@ -58,23 +59,21 @@ enum _AfterExposed { escape, search }
 ///
 /// 1. **Deriva** — as ilhas orbitam (o grafo muda a cada instante) e o
 ///    Cartógrafo atira tinta. No Ato I ele também marca a ilha de maior
-///    grau com uma chuva de tinta (Mancha de Grau).
+///    grau, que dispara um estilhaço por aresta (Mancha de Grau).
 /// 2. **Golpe** — ele fixa o mapa e lança o golpe do ato
-///    ([CartographerStrikes]): a Onda em Largura (BFS), o Mergulho em
-///    Profundidade (DFS) ou a Onda de Custo (Dijkstra). Quem escapa ganha
-///    uma janela curta com ele exposto.
+///    ([CartographerStrikes]): o Leque em Largura (BFS), o Mergulho em
+///    Profundidade (DFS) ou o Bombardeio de Custo (Dijkstra). Depois ele
+///    mergulha e fica exposto um pouco; aparar o mergulho dá o crítico.
 /// 3. **Mapeamento** — ele vai para uma ilha longe do player e roda a busca
 ///    do ato a partir da ilha do player, passo a passo na tela. No Ato II,
 ///    às vezes para e pergunta quem sai da pilha.
-/// 4. **Perseguição** — o player só o alcança chegando à ilha dele dentro
-///    do orçamento: o menor número de saltos (Atos I e II) ou o menor custo
-///    (Ato III), contados a partir de onde ele está quando a perseguição
-///    começa. O farol marca o alvo, cada vizinho mostra quanto falta e um
-///    salto que não aproxima é explicado na hora, com o caminho certo. Nos
-///    Atos I e II ele corta uma aresta do caminho no meio da perseguição.
+/// 4. **Perseguição** — a busca vira uma **rota** numerada da ilha do
+///    player até a dele (1 é o próximo salto). Seguir a rota leva até ele;
+///    sair dela faz a busca refazer a rota a partir da ilha nova, e isso
+///    custa tempo. Nos Atos I e II cometas de tinta vêm pela rota.
 /// 5. **Exposto** — encontrado, ele perde o escudo e apanha da espada.
 ///
-/// No Ato III, com a vida baixa, ele ainda lança a Tempestade Final.
+/// No Ato III, com a vida baixa, ele ainda lança o Mergulho Final.
 class CartographerDirector extends Component {
   CartographerDirector({
     required this.world,
@@ -184,7 +183,7 @@ class CartographerDirector extends Component {
       _stage == CartographerStage.cinematic ||
       _stage == CartographerStage.defeated ||
       (_stage == CartographerStage.victory && overlay.isActive) ||
-      (strikes.kind == StrikeKind.finalStorm && overlay.isActive);
+      (strikes.kind == StrikeKind.finalDive && overlay.isActive);
 
   double _exposedTotal = cartographerExposedDuration;
   double get exposedFraction => _stage == CartographerStage.exposed
@@ -207,25 +206,25 @@ class CartographerDirector extends Component {
   int? get target => _target;
 
   /// Ilha sobre a qual ele está (para a sombra).
-  int get bossIsland => _bossIsland;
+  int get bossIsland => _stage == CartographerStage.strike
+      ? strikes.bossIsland ?? _bossIsland
+      : _bossIsland;
   int _bossIsland = 0;
 
   /// Alvo da perseguição, para a seta fora da tela (null fora dela).
   int? get chaseTarget =>
       _stage == CartographerStage.chase ? _target : strikes.finalTarget;
 
-  /// Orçamento da perseguição (saltos, ou custo no Ato III) e o gasto.
-  int _hopBudget = 0;
-  int get hopBudget => _hopBudget;
+  /// Saltos dados na perseguição, quantas vezes o player saiu da rota e o
+  /// tempo total dela.
   int _hops = 0;
   int get hops => _hops;
+  int _detours = 0;
+  int get detours => _detours;
   double _chaseTotal = 1;
 
-  /// Quanto falta de cada ilha até o alvo (saltos ou custo), recalculado
-  /// no começo da perseguição e a cada corte de aresta.
-  Map<int, int> _remaining = {};
-  Map<int, int> get remaining => _remaining;
-  int? _hintedFrom;
+  /// Rota da perseguição: o que falta, da ilha do player até a dele.
+  List<int> get chaseRoute => presentation.path;
 
   /// Bônus de janela exposta ganho nesta rodada (antecipação).
   double _bonus = 0;
@@ -248,19 +247,17 @@ class CartographerDirector extends Component {
   /// Primeira cinemática: o nome do boss antes do cartão do Ato I.
   bool _bossCard = false;
 
-  // Corte de Aresta.
-  bool _edgeCutDone = true;
-  double _cutTimer = 0;
-  Edge? _pendingCut;
-  int get cuts => presentation.cutEdges.length;
-
-  bool _finalStormDone = false;
-  bool get finalStormDone => _finalStormDone;
+  bool _finalDiveDone = false;
+  bool get finalDiveDone => _finalDiveDone;
 
   // Perigos.
   final List<InkOrb> _orbs = [];
   final List<DegreeStain> _stains = [];
   final List<StormBolt> _bolts = [];
+
+  /// Estilhaços da Mancha de Grau no ar.
+  final List<InkShard> _stainShards = [];
+  Iterable<InkShard> get stainShards => _stainShards;
   double _stainTimer = 0;
   bool _stainDone = false;
   double _boltTimer = 0;
@@ -390,18 +387,13 @@ class CartographerDirector extends Component {
       ..clearStorms()
       ..clearStrike()
       ..target = null
-      ..stained = null
-      ..cutEdges = {}
-      ..cutWarning = null;
-    _pendingCut = null;
+      ..stained = null;
     if (archipelago.blocked.isNotEmpty) {
       archipelago.blocked.clear();
       archipelago.rebuildGraph();
     }
     beacon.island = null;
-    chaseTag
-      ..spent = null
-      ..budget = null;
+    chaseTag.next = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -447,25 +439,26 @@ class CartographerDirector extends Component {
   /// Desligado nos testes que olham só a busca e a perseguição.
   bool strikesEnabled = true;
 
-  /// Mapa parado: o golpe do ato (ou a Tempestade Final) e depois a busca.
+  /// Mapa parado: o golpe do ato (ou a Mergulho Final) e depois a busca.
   void _afterFreeze() {
     if (!strikesEnabled) {
       _enterSearch();
       return;
     }
-    if (act.weighted && hp <= finalStormHp && !_finalStormDone) {
-      _finalStormDone = true;
-      if (_beginStrike(StrikeKind.finalStorm)) return;
+    if (act.weighted && hp <= finalDiveHp && !_finalDiveDone) {
+      _finalDiveDone = true;
+      if (_beginStrike(StrikeKind.finalDive)) return;
     }
+    // Golpe nas rodadas pares do ato; nas ímpares, direto para a busca.
     final strike = act.strike;
-    if (strike != null && _beginStrike(strike)) return;
+    if (strike != null && _roundInAct.isEven && _beginStrike(strike)) return;
     _enterSearch();
   }
 
   StrikeKind? _activeStrike;
 
   bool _beginStrike(StrikeKind kind) {
-    if (!strikes.begin(kind)) return false;
+    if (!strikes.begin(kind, bossIsland: _bossIsland)) return false;
     _activeStrike = kind;
     _stage = CartographerStage.strike;
     hud.strip
@@ -476,7 +469,7 @@ class CartographerDirector extends Component {
 
   void _onStrikeFinished(StrikeResult? result) {
     if (_stage != CartographerStage.strike) return;
-    final finalStorm = _activeStrike == StrikeKind.finalStorm;
+    final finalDive = _activeStrike == StrikeKind.finalDive;
     _activeStrike = null;
     if (result == null) {
       _enterEscape(fire: true);
@@ -486,8 +479,12 @@ class CartographerDirector extends Component {
       island: result.island,
       seconds: result.exposed,
       critical: result.critical,
-      then: finalStorm ? _AfterExposed.escape : _AfterExposed.search,
-      message: finalStorm ? 'TE ENCONTREI! GOLPE CRITICO' : 'NUCLEO EXPOSTO · ATAQUE!',
+      then: finalDive ? _AfterExposed.escape : _AfterExposed.search,
+      message: result.parried
+          ? 'APARADO! GOLPE CRITICO'
+          : result.critical
+          ? 'SEM DANO! GOLPE CRITICO'
+          : 'ELE CAIU EXAUSTO · ATAQUE!',
     );
   }
 
@@ -528,9 +525,6 @@ class CartographerDirector extends Component {
     _trace = trace;
     _route = trace.pathTo(target);
     _stepIndex = 0;
-    _hopBudget = act.weighted
-        ? _cheapestCost(source, target)
-        : distances[target]!;
 
     presentation
       ..clearSearch()
@@ -540,7 +534,6 @@ class CartographerDirector extends Component {
     hud.strip
       ..clear()
       ..kind = kind
-      ..counterLabel = act.weighted ? 'CUSTO' : 'SALTOS'
       ..hint = switch (kind) {
         SearchKind.bfs => 'BFS: visita por camadas, usando uma FILA',
         SearchKind.dfs => 'DFS: mergulha fundo, usando uma PILHA',
@@ -664,15 +657,6 @@ class CartographerDirector extends Component {
     return cheapest < (hopsPath.length - 1) * stormWeight;
   }
 
-  /// Menor custo de [source] até [target] com as tempestades atuais, pelo
-  /// Dijkstra compartilhado (o mesmo do hub).
-  int _cheapestCost(int source, int target) {
-    final graph = archipelago.graph.weighted(
-      (e) => presentation.weightOf(e.$1, e.$2),
-    );
-    return dijkstra(graph, source, target: target).distanceTo(target).round();
-  }
-
   /// Caminho mais barato (Ato III) ou com menos saltos de [from] até [to].
   List<int> _bestPath(int from, int to) {
     if (!act.weighted) return archipelago.graph.shortestPath(from, to);
@@ -791,73 +775,57 @@ class CartographerDirector extends Component {
     _timer = cartographerPathHold;
   }
 
+  /// Perseguição: a rota da busca, da ilha do player até a dele. Cada ilha
+  /// da rota mostra o número do salto; seguir a rota leva até ele, e sair
+  /// dela faz a busca refazer a rota de onde o player está.
   void _enterChase() {
     final target = _target!;
     _stage = CartographerStage.chase;
-    _timer = math.max(
-      cartographerChaseTimeMin,
-      cartographerChaseTime - _round * cartographerChaseTimeStep,
-    );
-    _chaseTotal = _timer;
     _inkTimer = inkOrbInterval * 2;
     _cometTimer = inkCometInterval * 0.5;
     _boltTimer = lightningInterval * 0.5;
-    _edgeCutDone = !act.edgeCut;
-    _pendingCut = null;
+    _hops = 0;
+    _detours = 0;
 
-    // Os saltos contam daqui: o orçamento sai de onde o player está agora.
     final from = playerVertex;
     presentation
       ..trail.clear()
       ..trail.add(from)
       ..playerVertex = from
       ..pulses.clear();
-    _hops = 0;
-    _computeRemaining();
-    final budget = _remaining[from];
-    if (budget == null) {
+    final route = _routeFrom(from);
+    final perHop = math.max(
+      cartographerChasePerHopMin,
+      cartographerChasePerHop - _round * cartographerChasePerHopStep,
+    );
+    _timer = cartographerChaseLead + perHop * math.max(1, route.length - 1);
+    _chaseTotal = _timer;
+    if (route.isEmpty) {
       hud.announce(
         act.directed ? 'o vento nao leva ate ele' : 'nenhum caminho ate ele',
       );
       _enterEscape(fire: false);
       return;
     }
-    _hopBudget = budget;
-    if (budget == 0) {
+    if (route.length == 1) {
       _found();
       return;
     }
-    // Só a BFS deixa o caminho na tela, e refeito de onde o player está.
-    presentation.path = kind == SearchKind.bfs
-        ? archipelago.graph.shortestPath(from, target)
-        : const [];
+    _setRoute(route);
 
     hud.strip
       ..kind = null
-      ..hops = _hops
-      ..hopBudget = _hopBudget
-      ..timeLeft = _timer
       ..hint = switch (kind) {
-        SearchKind.bfs => 'siga o caminho dourado ate ${_label(target)}',
+        SearchKind.bfs => 'BFS: a rota com menos saltos · siga os numeros',
         SearchKind.dfs =>
-          'ache um caminho de $_hopBudget saltos ate ${_label(target)}',
+          'DFS: a rota que a pilha achou · so a favor do vento',
         SearchKind.dijkstra =>
-          'chegue a ${_label(target)} com custo $_hopBudget (tempestade = $stormWeight)',
+          'DIJKSTRA: a rota mais barata · tempestade custa $stormWeight',
       };
     beacon
       ..island = target
       ..color = grafosEdgePath;
-    chaseTag
-      ..spent = 0
-      ..budget = _hopBudget
-      ..numeric = act.weighted;
-    _hintedFrom = null;
-    _updateHints();
-    hud.announce(
-      act.weighted
-          ? 'VA! CUSTO $_hopBudget ATE ${_label(target)}'
-          : 'VA! $_hopBudget SALTOS ATE ${_label(target)}',
-    );
+    hud.announce('VA! SIGA A ROTA ATE ${_label(target)}');
     audio.go();
     overlay.flash(grafosEdgePath, alpha: 0.15, duration: 0.3);
     cameraDirector
@@ -865,153 +833,70 @@ class CartographerDirector extends Component {
       ..frame(focus: player.position, weight: 0, zoom: grafosChaseZoom);
   }
 
-  /// Quanto falta de cada ilha até o alvo: saltos (BFS no grafo, com as
-  /// mãos únicas) ou custo (Dijkstra, a partir do alvo — os pesos são
-  /// iguais nos dois sentidos).
-  void _computeRemaining() {
+  /// A rota do ato a partir de [from]: BFS (menos saltos), DFS (o caminho
+  /// que a pilha acha, a favor do vento) ou Dijkstra (menor custo).
+  List<int> _routeFrom(int from) {
     final target = _target!;
     final graph = archipelago.graph;
-    if (act.weighted) {
-      final paths = dijkstra(
-        graph.weighted((e) => presentation.weightOf(e.$1, e.$2)),
-        target,
-      );
-      _remaining = {
-        for (var v = 0; v < graph.vertexCount; v++)
-          if (paths.reaches(v)) v: paths.distanceTo(v).round(),
-      };
-    } else if (!graph.isDirected) {
-      _remaining = graph.distancesFrom(target);
-    } else {
-      _remaining = {
-        for (var v = 0; v < graph.vertexCount; v++)
-          v: ?graph.distance(v, target),
-      };
-    }
+    return switch (kind) {
+      SearchKind.bfs => graph.shortestPath(from, target),
+      SearchKind.dfs =>
+        runSearch(graph, SearchKind.dfs, from, goal: target).pathTo(target),
+      SearchKind.dijkstra => _bestPath(from, target),
+    };
   }
 
-  /// Rótulos nos vizinhos do player: quanto falta indo por ali.
-  void _updateHints() {
-    final from = archipelago.standingIsland;
-    if (from == null || from == _hintedFrom) return;
-    _hintedFrom = from;
-    final here = _remaining[from];
-    final graph = archipelago.graph;
-    final hints = <int, (String, bool)>{};
-    int? best;
-    for (final n in graph.neighbors(from)) {
-      final rest = _remaining[n];
-      if (n == _target) {
-        hints[n] = ('ALVO', true);
-        best ??= n;
-        continue;
-      }
-      if (rest == null) {
-        hints[n] = ('sem saida', false);
-        continue;
-      }
-      if (act.weighted) {
-        final w = presentation.weightOf(from, n);
-        final good = here != null && w + rest == here;
-        hints[n] = ('custo ${w + rest}', good);
-        if (good) best ??= n;
-      } else {
-        final good = here != null && rest == here - 1;
-        hints[n] = ('faltam $rest', good);
-        if (good) best ??= n;
-      }
-    }
-    presentation.hints = hints;
-    // No Ato I, o arco mostra o próximo pulo do caminho dourado.
-    if (kind == SearchKind.bfs) {
-      final path = presentation.path;
-      final i = path.indexOf(from);
-      presentation
-        ..hopFrom = from
-        ..nextHop = i >= 0 && i + 1 < path.length ? path[i + 1] : best;
-    } else {
-      presentation
-        ..hopFrom = null
-        ..nextHop = null;
-    }
-  }
-
-  /// Corte de Aresta: no meio da perseguição ele corta uma aresta do
-  /// caminho mínimo do player; o caminho é refeito e o orçamento também.
-  void _tickEdgeCut(double dt) {
-    if (_edgeCutDone) return;
-    final pending = _pendingCut;
-    if (pending != null) {
-      _cutTimer -= dt;
-      if (_cutTimer <= 0) _cutEdge(pending);
-      return;
-    }
-    if (_chaseTotal - _timer < edgeCutAt * _chaseTotal) return;
-    _edgeCutDone = true;
-    final from = playerVertex;
-    final path = _bestPath(from, _target!);
-    if (path.length < 3) return;
-    // Corta a primeira aresta do caminho (a partir da segunda, para não
-    // tirar o chão de um pulo já em curso) que ainda deixe outro caminho.
-    final order = [for (var i = 1; i + 1 < path.length; i++) i, 0];
-    Edge? edge;
-    for (final i in order) {
-      final candidate = edgeOf(path[i], path[i + 1]);
-      archipelago.blocked.add(candidate);
-      archipelago.rebuildGraph();
-      final still = archipelago.graph.distance(from, _target!) != null;
-      archipelago.blocked.remove(candidate);
-      archipelago.rebuildGraph();
-      if (still) {
-        edge = candidate;
-        break;
-      }
-    }
-    if (edge == null) return;
-    _edgeCutDone = false;
-    _pendingCut = edge;
-    _cutTimer = edgeCutWarning;
-    presentation.cutWarning = edge;
-    boss.attack(onRelease: () {});
-    hud.announce('ELE VAI CORTAR ${_label(edge.$1)}-${_label(edge.$2)}!');
-    audio.strikeCharge();
-  }
-
-  void _cutEdge(Edge edge) {
-    _pendingCut = null;
-    _edgeCutDone = true;
-    archipelago.blocked.add(edge);
-    archipelago.rebuildGraph();
+  /// Mostra [route] (o que falta andar) no mapa, no HUD e na seta acima do
+  /// player.
+  void _setRoute(List<int> route, {bool rerouted = false}) {
     presentation
-      ..cutWarning = null
-      ..cutEdges = {...presentation.cutEdges, edge};
-    final mid = (islands[edge.$1].bodyCenter + islands[edge.$2].bodyCenter)
-      ..scale(0.5);
-    world.add(clips.make(GrafosClip.splash, mid, scale: 2.4, priority: grafosPriorityHazards));
-    audio.edgeCut();
-    cameraDirector.shake(amplitude: 5, duration: 0.3);
+      ..path = route
+      ..hopFrom = route.first
+      ..nextHop = route.length > 1 ? route[1] : null;
+    if (rerouted) presentation.rerouted = 0;
+    hud.strip
+      ..route = route
+      ..walked = List.of(presentation.trail)
+      ..routeNote = act.weighted
+          ? 'custo ${pathCost(route, presentation.weightOf)}'
+          : '';
+    chaseTag.next = route.length > 1 ? route[1] : null;
+  }
 
-    final from = playerVertex;
-    _computeRemaining();
-    final rest = _remaining[from];
-    if (rest == null) {
-      _fail('SEM CAMINHO');
+  /// O player saiu da rota (ou uma ponte dela caiu): a busca roda de novo
+  /// a partir de [from], com uma luz correndo pela rota nova.
+  void _reroute(int from, {required String reason, bool penalty = true}) {
+    final route = _routeFrom(from);
+    if (route.isEmpty) {
+      presentation.lesson = const [];
+      _fail(act.directed ? 'O VENTO NAO LEVA DAQUI ATE ELE' : 'SEM CAMINHO');
       return;
     }
-    _hopBudget = _hops + rest;
-    _timer += edgeCutTimeBonus;
-    if (kind == SearchKind.bfs) {
-      presentation.path = archipelago.graph.shortestPath(from, _target!);
+    if (penalty) {
+      _detours++;
+      _timer -= cartographerDetourPenalty;
+      chaseTag.alarm();
     }
-    hud.strip.hopBudget = _hopBudget;
-    chaseTag.budget = _hopBudget;
-    _hintedFrom = null;
-    _updateHints();
-    hud.announce('ARESTA CORTADA! AGORA SAO $rest SALTOS');
+    _setRoute(route, rerouted: true);
+    for (var i = 0; i + 1 < route.length; i++) {
+      presentation.pulses.add(EdgePulse(route[i], route[i + 1]));
+    }
+    audio.recalc();
+    hud.announce(
+      penalty
+          ? '$reason · ${kind.label} REFEZ A ROTA  -${cartographerDetourPenalty.toStringAsFixed(1)}s'
+          : '$reason · ${kind.label} REFEZ A ROTA',
+    );
+  }
+
+  void _updateChaseGuides() {
+    hud.strip.timeLeft = math.max(0, _timer);
+    chaseTag.timeFraction = (_timer / _chaseTotal).clamp(0.0, 1.0);
   }
 
   void _found() {
-    final perfect = _timer / _chaseTotal >= perfectRouteTimeFraction;
+    final perfect =
+        _detours == 0 && _timer / _chaseTotal >= perfectRouteTimeFraction;
     _expose(
       island: _target!,
       seconds: cartographerExposedDuration +
@@ -1021,7 +906,7 @@ class CartographerDirector extends Component {
       then: _AfterExposed.escape,
       message: perfect
           ? 'ROTA PERFEITA! GOLPE CRITICO'
-          : 'ENCONTRADO EM $_hops ${act.weighted ? 'DE CUSTO' : 'SALTOS'}!',
+          : 'ENCONTRADO EM $_hops SALTOS!',
     );
     _clearOrbs();
     _clearBolts();
@@ -1048,15 +933,13 @@ class CartographerDirector extends Component {
       ..show(CartographerPose.exposed);
     hud.announce(message);
     hud.strip
-      ..hopBudget = null
-      ..hops = null
-      ..timeLeft = null
+      ..clearRoute()
       ..hint = 'ataque! ele perdeu o escudo';
-    presentation.clearGuide();
+    presentation
+      ..clearGuide()
+      ..path = const [];
     beacon.island = null;
-    chaseTag
-      ..spent = null
-      ..budget = null;
+    chaseTag.next = null;
     audio.found();
     overlay.flash(grafosEdgePath, alpha: critical ? 0.35 : 0.18, duration: 0.4);
     world.add(
@@ -1076,15 +959,16 @@ class CartographerDirector extends Component {
     _enterEscape(fire: false);
   }
 
-  /// Errou o caminho: mostra o certo antes de ele fugir.
+  /// O tempo acabou: a rota que faltava pisca antes de ele fugir.
   void _failWithLesson(int from, String reason) {
-    final path = _bestPath(from, _target!);
+    final path = _routeFrom(from);
     presentation
       ..lesson = path
+      ..path = const []
       ..clearGuide();
     if (path.length > 1) {
       final names = path.map(_label).join(' > ');
-      hud.strip.hint = 'de ${_label(from)} o melhor era: $names';
+      hud.strip.hint = 'de ${_label(from)} faltava: $names';
     }
     _fail(reason);
   }
@@ -1099,21 +983,16 @@ class CartographerDirector extends Component {
     _timer = cartographerRecoverDuration +
         (presentation.lesson.isEmpty ? 0 : cartographerLessonHold);
     _promptAnswer = null;
-    _pendingCut = null;
     presentation
       ..prompt = {}
-      ..cutWarning = null
+      ..path = const []
       ..clearGuide();
     _critical = false;
     boss.critical = false;
     beacon.island = null;
-    chaseTag
-      ..spent = null
-      ..budget = null;
+    chaseTag.next = null;
     hud.strip
-      ..hopBudget = null
-      ..hops = null
-      ..timeLeft = null
+      ..clearRoute()
       ..hideNext = false;
     cameraDirector.releaseFrame();
     _clearBolts();
@@ -1179,7 +1058,7 @@ class CartographerDirector extends Component {
   void _restart() {
     hp = cartographerMaxHp;
     _round = 0;
-    _finalStormDone = false;
+    _finalDiveDone = false;
     player.resetCombat();
     onRestart();
     for (final island in islands) {
@@ -1269,8 +1148,10 @@ class CartographerDirector extends Component {
     _orbs.removeWhere((o) => o.isRemoved);
     _stains.removeWhere((s) => s.isRemoved);
     _bolts.removeWhere((b) => b.isRemoved);
+    _stainShards.removeWhere((w) => w.isDone);
     _checkOrbHits();
     _checkStains();
+    _checkStainShards();
     _checkBolts();
     if (act.directed) _checkGust();
     if (act.crumble) _checkCrumble(dt);
@@ -1335,15 +1216,13 @@ class CartographerDirector extends Component {
         if (_timer <= 0) _enterChase();
       case CartographerStage.chase:
         _timer -= dt;
-        hud.strip.timeLeft = math.max(0, _timer);
         if (act.inkComets) {
           _tickComets(dt);
         } else {
           _tickInk(dt, inkOrbInterval * 2);
         }
         if (act.lightning) _tickLightning(dt);
-        _tickEdgeCut(dt);
-        _updateHints();
+        _updateChaseGuides();
         _leanCamera();
         if (_stage == CartographerStage.chase && _timer <= 0) {
           _failWithLesson(playerVertex, 'TEMPO ESGOTADO');
@@ -1385,10 +1264,7 @@ class CartographerDirector extends Component {
   /// O player pousou na ilha [index] (chamado pelo jogo).
   void onPlayerLanded(int index) {
     _gustArmed = true;
-    if (_stage == CartographerStage.strike) {
-      strikes.onPlayerLanded(index);
-      return;
-    }
+    if (_stage == CartographerStage.strike) return;
     if (_stage == CartographerStage.search && isPrompting) {
       if (presentation.prompt.contains(index)) _resolvePrompt(index);
       presentation.playerVertex = index;
@@ -1397,26 +1273,32 @@ class CartographerDirector extends Component {
     if (!_countingHops) return;
     final trail = presentation.trail;
     if (trail.isNotEmpty && trail.last == index) return;
-    final from = trail.isEmpty ? null : trail.last;
-    _hops += act.weighted && from != null
-        ? presentation.weightOf(from, index)
-        : 1;
+    _hops++;
     presentation
       ..trail.add(index)
       ..playerVertex = index;
-    hud.strip.hops = _hops;
-    chaseTag.spent = _hops;
     if (index == _target) {
       _found();
       return;
     }
-    final rest = _remaining[index];
-    if (rest == null || _hops + rest > _hopBudget) {
-      _failWithLesson(
-        from ?? index,
-        act.weighted ? 'ESSE SALTO CUSTA DEMAIS' : 'ESSE SALTO NAO APROXIMA',
+    final route = presentation.path;
+    final at = route.indexOf(index);
+    if (at > 0) {
+      // Seguiu a rota (ou pulou direto para uma ilha mais à frente nela).
+      _setRoute(route.sublist(at));
+      audio.routeStep();
+      world.add(
+        clips.make(
+          GrafosClip.ring,
+          islands[index].position,
+          scale: 1.2,
+          priority: grafosPriorityHazards,
+          opacity: 0.7,
+        ),
       );
+      return;
     }
+    _reroute(index, reason: 'FORA DA ROTA');
   }
 
   /// A espada encostou em algo.
@@ -1428,6 +1310,14 @@ class CartographerDirector extends Component {
       target.pop();
       return;
     }
+    if (target is InkShard) {
+      if (target.isDone) return;
+      world.add(CombatFlash.hit(target.position.clone()));
+      audio.inkPop();
+      target.pop();
+      return;
+    }
+    if (_stage == CartographerStage.strike && strikes.trySword(target)) return;
     if (target is! CartographerBoss || isDefeated) return;
     if (!boss.canBeHit || actBroken) {
       boss.flashDeflect();
@@ -1490,7 +1380,6 @@ class CartographerDirector extends Component {
     // Sem tempo para a mão chegar à frente antes de a etapa acabar: não
     // começa um ataque que não vai lançar nada.
     if (_timer < cartographerAttackReleaseDelay) return;
-    if (_pendingCut != null) return;
     _inkTimer = interval;
     final stage = _stage;
     boss.attack(
@@ -1500,13 +1389,13 @@ class CartographerDirector extends Component {
     );
   }
 
-  /// Ato II: um cometa sai da ilha dele e corre pela árvore da busca, de
-  /// ilha em ilha, rumo à ilha de onde o player partiu.
+  /// Na perseguição, um cometa sai da ilha dele e corre pela rota, de ilha
+  /// em ilha, de encontro ao player.
   void _tickComets(double dt) {
     _cometTimer -= dt;
     if (_cometTimer > 0) return;
     _cometTimer = inkCometInterval;
-    final route = _route.reversed.toList();
+    final route = presentation.path.reversed.toList();
     if (route.length < 2) return;
     final points = [for (final v in route) _standBody(v)];
     final orb = InkOrb(
@@ -1590,17 +1479,63 @@ class CartographerDirector extends Component {
       }
     }
     if (best < 0 || bestDegree <= 0) return;
-    final stain = DegreeStain(island: islands[best], degree: bestDegree)
+    final hub = best;
+    final stain = DegreeStain(island: islands[hub], degree: bestDegree)
       ..onRain = () {
         audio.stainRain();
         cameraDirector.shake(amplitude: 3, duration: 0.4);
+        _stainBurst(hub);
       };
     _stains.add(stain);
     world.add(stain);
-    presentation.stained = best;
-    hud.strip.hint = 'grau(${_label(best)}) = $bestDegree: a ilha mais ligada';
-    hud.announce('MANCHA DE GRAU · ${_label(best)}');
+    presentation.stained = hub;
+    hud.strip.hint =
+        'grau(${_label(hub)}) = $bestDegree: um estilhaco por aresta';
+    hud.announce('MANCHA DE GRAU · ${_label(hub)}');
     audio.stainWarning();
+  }
+
+  /// A ilha marcada explode e dispara um estilhaço por aresta (são
+  /// [ArchipelagoGraph.degree] deles), cada um até a ilha vizinha.
+  void _stainBurst(int hub) {
+    final island = islands[hub];
+    world.add(
+      clips.make(GrafosClip.geyser, island.position, scale: 1.4, priority: grafosPriorityHazards),
+    );
+    final graph = archipelago.graph;
+    var count = 0;
+    for (var n = 0; n < graph.vertexCount; n++) {
+      if (n == hub || !graph.linked(hub, n)) continue;
+      final to = islands[n].position - Vector2(0, 26);
+      final shard = InkShard.flight(
+        clips: clips,
+        from: island.position - Vector2(0, 40),
+        to: to,
+        duration: degreeStainFlow,
+        arc: 70,
+        onArrive: () => world.add(
+          clips.make(GrafosClip.splash, to, scale: 1.2, priority: grafosPriorityHazards),
+        ),
+      );
+      _stainShards.add(shard);
+      world.add(shard);
+      count++;
+    }
+    hud.announce('GRAU ${graph.degree(hub)}: $count ESTILHACOS!');
+    audio
+      ..geyser()
+      ..shardFire();
+  }
+
+  void _checkStainShards() {
+    final body = _playerBody();
+    for (final shard in _stainShards.toList()) {
+      if (!shard.hits(body)) continue;
+      shard.pop();
+      final away = shard.position.x < player.position.x ? 1.0 : -1.0;
+      _hurtPlayer(degreeStainDamage, 'mancha de grau', away);
+      if (_stage == CartographerStage.defeated) return;
+    }
   }
 
   void _checkStains() {
@@ -1615,6 +1550,13 @@ class CartographerDirector extends Component {
     if (_stains.every((s) => s.isRemoved || s.phase == StainPhase.done)) {
       presentation.stained = null;
     }
+  }
+
+  void _clearStainShards() {
+    for (final shard in _stainShards) {
+      shard.pop(splash: false);
+    }
+    _stainShards.clear();
   }
 
   /// Ato II: pular contra a mão de uma aresta faz o vento empurrar de volta.
@@ -1727,6 +1669,7 @@ class CartographerDirector extends Component {
   void _clearHazards() {
     _clearOrbs();
     _clearBolts();
+    _clearStainShards();
     for (final stain in _stains) {
       stain.dismiss();
     }
@@ -1797,11 +1740,11 @@ class CartographerDirector extends Component {
     if (_stage == CartographerStage.drift) _enterFreezing();
   }
 
-  /// Ato III: a próxima fixação do mapa lança a Tempestade Final.
-  void debugFinalStorm() {
+  /// Ato III: a próxima fixação do mapa lança a Mergulho Final.
+  void debugFinalDive() {
     if (!act.weighted) return;
-    hp = math.min(hp, finalStormHp);
-    _finalStormDone = false;
+    hp = math.min(hp, finalDiveHp);
+    _finalDiveDone = false;
     forceSearch();
   }
 

@@ -15,6 +15,9 @@ Lista). Determinístico (seed fixa). Gera em ``assets/phases/grafos/audio/``:
 * ``music/stinger_{act,victory,defeat}.mp3``.
 
 Loop sem emenda: o que passa do fim (caudas e reverb) volta para o começo.
+
+Só os efeitos dos golpes novos (sem precisar do ``ffmpeg``):
+    python -I tools/grafos/gen_audio.py shard_fire bomb_whistle route_step recalc
 """
 import subprocess
 import tempfile
@@ -496,6 +499,54 @@ def sfx_go():
     return out
 
 
+# --- Golpes novos -----------------------------------------------------------
+# O gerador global é refeito antes de cada um (``write_new_sfx``), então
+# gerar só eles (``python gen_audio.py shard_fire ...``) dá o mesmo arquivo
+# que a geração completa.
+
+
+def sfx_shard_fire():
+    """Estilhaço de tinta disparado: um assobio curto e um estalo molhado."""
+    out = np.zeros(int(SR * 0.35))
+    place(out, whoosh(0.25, 900, 4200) * 0.7, 0, SR)
+    place(out, sfx_ink_pop() * 0.45, 0.0, SR)
+    return out
+
+
+def sfx_bomb_whistle():
+    """Bomba de tempestade caindo: assobio descendo e um zumbido elétrico."""
+    dur = 0.9
+    n = int(SR * dur)
+    t = t_axis(n, SR)
+    whistle = chirp(1800, 700, dur, SR, 1.3) * env(n, SR, 0.05, 0.1, 0.8, 0.15) * 0.35
+    buzz = lowpass(signal.sawtooth(2 * np.pi * 95 * t), 1200, SR) * (t / dur) * 0.25
+    return whistle + buzz + whoosh(dur, 400, 1600, rise=False) * 0.3
+
+def sfx_route_step():
+    """Pisou na próxima ilha da rota: um sino curto e claro."""
+    out = np.zeros(int(SR * 0.45))
+    place(out, bell(hz("B5"), 0.4, tau=0.12) * 0.55, 0, SR)
+    place(out, bell(hz("E6"), 0.35, tau=0.1) * 0.35, 0.05, SR)
+    return out
+
+
+def sfx_recalc():
+    """Rota refeita: arpejo rápido descendo e subindo (a busca rodando
+    de novo)."""
+    out = np.zeros(int(SR * 0.6))
+    for k, name in enumerate(["E6", "B5", "G5", "B5", "E6"]):
+        place(out, bell(hz(name), 0.25, tau=0.07) * 0.35, k * 0.055, SR)
+    return out
+
+
+NEW_SFX = {
+    "shard_fire": sfx_shard_fire,
+    "bomb_whistle": sfx_bomb_whistle,
+    "route_step": sfx_route_step,
+    "recalc": sfx_recalc,
+}
+
+
 def wind_ambience():
     dur = 8.0
     n = int(SR * dur)
@@ -744,7 +795,28 @@ def whoosh_m(dur):
     return out * np.sin(np.pi * t_axis(n, MSR) / dur) ** 2
 
 
+def write_new_sfx(names):
+    """Os efeitos dos golpes novos. O gerador global é refeito antes de
+    cada um (``whoosh`` e ``metal`` usam ``noise``), então o arquivo não
+    depende do que foi gerado antes."""
+    global rng
+    for seed, (name, make) in enumerate(NEW_SFX.items()):
+        if name not in names:
+            continue
+        rng = np.random.default_rng(9000 + seed)
+        write_wav(SFX / f"{name}.wav", make(), SR)
+        print("sfx:", name)
+
+
 def main():
+    import sys
+    only = sys.argv[1:]
+    if only:
+        unknown = [n for n in only if n not in NEW_SFX]
+        if unknown:
+            raise SystemExit(f"so os efeitos novos podem ser gerados sozinhos: {unknown}")
+        write_new_sfx(only)
+        return
     for name, make in SFX_TABLE.items():
         write_wav(SFX / f"{name}.wav", make(), SR)
         print("sfx:", name)
@@ -758,6 +830,8 @@ def main():
     for kind in ("act", "victory", "defeat"):
         write_mp3(MUSIC / f"stinger_{kind}.mp3", stinger(kind), MSR, peak_db=-1.5)
         print("stinger:", kind)
+    # Por último: refazem o gerador global, e o resto não pode mudar.
+    write_new_sfx(NEW_SFX.keys())
 
 
 if __name__ == "__main__":

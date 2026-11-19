@@ -1,5 +1,6 @@
 // Mancha de Grau: o Cartógrafo marca a ilha com mais arestas e, depois do
-// aviso, despeja uma chuva de tinta nela.
+// aviso, despeja uma chuva de tinta nela. Quando a chuva cai, o diretor
+// manda uma onda de tinta por cada aresta da ilha (`GroundWave`).
 
 import 'dart:math' as math;
 import 'dart:ui';

@@ -1,5 +1,5 @@
-// Guias da perseguição: o farol na ilha do Cartógrafo e o contador de
-// saltos em cima da cabeça do player.
+// Guias da perseguição: o farol na ilha do Cartógrafo e a seta para a
+// próxima ilha da rota em cima da cabeça do player.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -96,65 +96,103 @@ class TargetBeacon extends Component {
   }
 }
 
-/// "2 / 3" em cima da cabeça do player na perseguição: bolinhas cheias
-/// para os saltos dados, vazias para os que restam (ou o custo, no Ato III).
+/// Na perseguição, acima da cabeça do player: uma seta que aponta para a
+/// próxima ilha da rota, com a letra dela, e um anel com o tempo que
+/// resta. É a única coisa que o player precisa olhar para seguir a rota.
 class ChaseTag extends Component {
-  ChaseTag({required this.follow}) : super(priority: grafosPriorityBeacon + 1);
+  ChaseTag({required this.follow, required this.islands})
+    : super(priority: grafosPriorityBeacon + 1);
 
   /// Posição dos pés do player.
   final Vector2 Function() follow;
+  final List<GraphIsland> islands;
 
-  int? spent;
-  int? budget;
+  /// Próxima ilha da rota (null: escondido).
+  int? next;
 
-  /// Mostra números em vez de bolinhas (custo).
-  bool numeric = false;
+  /// Fração do tempo da perseguição que ainda resta (0..1).
+  double timeFraction = 1;
+
+  /// Pisca vermelho por um instante (saiu da rota).
+  double _alarm = 0;
+  double _clock = 0;
+
+  void alarm() => _alarm = 0.8;
 
   final Paint _paint = Paint();
   final Paint _ring = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 2;
+    ..strokeCap = StrokeCap.round;
   final TextPaint _text = TextPaint(
     style: const TextStyle(
       fontFamily: 'PressStart2P',
-      fontSize: 10,
-      color: grafosHudText,
+      fontSize: 11,
+      color: grafosVertexFill,
     ),
   );
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    _clock += dt;
+    _alarm = math.max(0, _alarm - dt);
+  }
+
+  @override
   void render(Canvas canvas) {
-    final s = spent;
-    final b = budget;
-    if (s == null || b == null) return;
-    final head = follow() - Vector2(0, 92);
-    final over = s >= b;
-    final color = over ? grafosHudDanger : grafosEdgeTrail;
-    if (numeric || b > 6) {
-      final text = '$s / $b';
-      final width = _text.getLineMetrics(text).width;
-      _paint.color = const Color(0xFF07020D).withValues(alpha: 0.7);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: head.toOffset(), width: width + 14, height: 18),
-          const Radius.circular(5),
-        ),
-        _paint,
-      );
-      _text.render(canvas, text, head + Vector2(1, 1), anchor: Anchor.center);
-      return;
-    }
-    const gap = 14.0;
-    final left = head.x - (b - 1) * gap / 2;
-    for (var i = 0; i < b; i++) {
-      final at = Offset(left + i * gap, head.y);
-      if (i < s) {
-        _paint.color = color;
-        canvas.drawCircle(at, 5, _paint);
-      } else {
-        _ring.color = color.withValues(alpha: 0.8);
-        canvas.drawCircle(at, 5, _ring);
-      }
-    }
+    final n = next;
+    if (n == null) return;
+    final head = follow() - Vector2(0, 96);
+    final center = head.toOffset();
+    final goal = islands[n].position - Vector2(0, 20);
+    final d = goal - head;
+    final angle = math.atan2(d.y, d.x);
+    final alarm = _alarm > 0 && (_clock * 16).floor().isEven;
+    final color = alarm
+        ? grafosHudDanger
+        : timeFraction < 0.25
+        ? Color.lerp(grafosEdgePath, grafosHudDanger, 0.5 + 0.5 * math.sin(_clock * 12))!
+        : grafosEdgePath;
+
+    // Disco escuro e o anel do tempo.
+    _paint.color = const Color(0xFF07020D).withValues(alpha: 0.7);
+    canvas.drawCircle(center, 15, _paint);
+    _ring
+      ..strokeWidth = 3
+      ..color = color.withValues(alpha: 0.9);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: 15),
+      -math.pi / 2,
+      2 * math.pi * timeFraction.clamp(0.0, 1.0),
+      false,
+      _ring,
+    );
+    _paint.color = color;
+    canvas.drawCircle(center, 10, _paint);
+    _text.render(
+      canvas,
+      GrafosLayoutConfig.vertexLabel(n),
+      head + Vector2(1, 1),
+      anchor: Anchor.center,
+    );
+
+    // A seta, fora do disco, apontando para a ilha.
+    final push = 4 * math.sin(_clock * 8).abs();
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    final arrow = Path()
+      ..moveTo(32 + push, 0)
+      ..lineTo(20 + push, -9)
+      ..lineTo(20 + push, 9)
+      ..close();
+    _paint.color = const Color(0xFF07020D).withValues(alpha: 0.6);
+    canvas.save();
+    canvas.translate(1.5, 1.5);
+    canvas.drawPath(arrow, _paint);
+    canvas.restore();
+    _paint.color = color;
+    canvas.drawPath(arrow, _paint);
+    canvas.restore();
   }
 }

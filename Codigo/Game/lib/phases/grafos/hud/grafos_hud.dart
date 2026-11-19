@@ -37,13 +37,14 @@ class GrafosHudStrip {
   /// Ordem em que os vértices saíram da fronteira.
   List<int> visited = const [];
 
-  /// Perseguição: saltos dados, limite (menor caminho) e tempo restante.
-  int? hops;
-  int? hopBudget;
+  /// Perseguição: ilhas já pisadas, a rota que falta (a primeira é onde o
+  /// player está) e o tempo restante.
+  List<int> walked = const [];
+  List<int> route = const [];
   double? timeLeft;
 
-  /// No Ato III o orçamento é de custo, não de saltos.
-  String counterLabel = 'SALTOS';
+  /// Nota ao lado da rota ("custo 5" no Ato III).
+  String routeNote = '';
 
   /// Lista de adjacência da ilha do player ("F -> B E G").
   String adjacency = '';
@@ -58,10 +59,15 @@ class GrafosHudStrip {
     hideNext = false;
     visited = const [];
     adjacency = '';
-    hops = null;
-    hopBudget = null;
-    timeLeft = null;
+    clearRoute();
     hint = '';
+  }
+
+  void clearRoute() {
+    walked = const [];
+    route = const [];
+    timeLeft = null;
+    routeNote = '';
   }
 }
 
@@ -287,37 +293,72 @@ class GrafosHud extends BossHud {
     );
   }
 
-  /// Dica da etapa e, na perseguição, o contador de saltos e o tempo,
-  /// numa placa logo acima da faixa da fila/pilha.
-  void _renderChase(Canvas canvas, double unit) {
-    final budget = strip.hopBudget;
-    final hops = strip.hops;
+  /// A rota como texto: as ilhas já pisadas em verde, a próxima em
+  /// dourado (entre colchetes) e o resto em branco, com o tempo no fim.
+  List<(String, TextPaint)> _routePieces(double unit) {
+    final route = strip.route;
+    if (route.isEmpty) return const [];
+    final font = 12 * unit;
+    final walked = _style(grafosEdgeTrail, font);
+    final next = _style(grafosEdgePath, font);
+    final rest = _style(grafosHudText, font);
+    final dim = _style(grafosHudDim, font);
+    final pieces = <(String, TextPaint)>[('ROTA ', _style(grafosHudText, 9 * unit))];
+    final done = strip.walked.length > 1
+        ? strip.walked.sublist(0, strip.walked.length - 1)
+        : const <int>[];
+    for (final v in done) {
+      pieces
+        ..add((GrafosLayoutConfig.vertexLabel(v), walked))
+        ..add((' > ', dim));
+    }
+    for (var i = 0; i < route.length; i++) {
+      final label = GrafosLayoutConfig.vertexLabel(route[i]);
+      if (i == 0) {
+        pieces.add((label, walked));
+      } else if (i == 1) {
+        pieces.add(('[$label]', next));
+      } else {
+        pieces.add((label, rest));
+      }
+      if (i + 1 < route.length) pieces.add((' > ', dim));
+    }
     final time = strip.timeLeft;
-    final hasCounter = budget != null && hops != null;
+    if (strip.routeNote.isNotEmpty) {
+      pieces.add(('  ${strip.routeNote}', _style(grafosEdgeDijkstra, 9 * unit)));
+    }
+    if (time != null) {
+      pieces.add((
+        '   ${time.ceil()}s',
+        _style(time < 3 ? grafosHudDanger : grafosEdgePath, font),
+      ));
+    }
+    return pieces;
+  }
+
+  /// Dica da etapa e, na perseguição, a rota e o tempo, numa placa logo
+  /// acima da faixa da fila/pilha.
+  void _renderChase(Canvas canvas, double unit) {
+    final pieces = _routePieces(unit);
+    final hasRoute = pieces.isNotEmpty;
     final adjacency = strip.adjacency;
-    if (strip.hint.isEmpty && !hasCounter && adjacency.isEmpty) return;
+    if (strip.hint.isEmpty && !hasRoute && adjacency.isEmpty) return;
     final adjacencyStyle = _style(grafosEdgeBfs, 8 * unit);
 
     final hintStyle = _style(grafosHudText, 9 * unit);
-    final counter = !hasCounter
-        ? ''
-        : time == null
-        ? '${strip.counterLabel} $hops / $budget'
-        : '${strip.counterLabel} $hops / $budget   ${time.ceil()}s';
-    final danger = hasCounter && (hops >= budget || (time ?? 99) < 3);
-    final counterStyle = _style(
-      danger ? grafosHudDanger : grafosEdgePath,
-      13 * unit,
+    final routeWidth = pieces.fold(
+      0.0,
+      (sum, p) => sum + p.$2.getLineMetrics(p.$1).width,
     );
     final width = [
       hintStyle.getLineMetrics(strip.hint).width,
-      hasCounter ? counterStyle.getLineMetrics(counter).width : 0.0,
+      routeWidth,
       adjacency.isEmpty ? 0.0 : adjacencyStyle.getLineMetrics(adjacency).width,
     ].reduce(math.max);
     final height =
         (adjacency.isEmpty ? 0 : 18 * unit) +
         (strip.hint.isEmpty ? 0 : 20 * unit) +
-        (hasCounter ? 26 * unit : 0);
+        (hasRoute ? 26 * unit : 0);
     final bottom = _screen.y - (strip.kind == null ? 40 : 112) * unit;
     final top = bottom - height;
 
@@ -353,13 +394,17 @@ class GrafosHud extends BossHud {
       );
       y += 20 * unit;
     }
-    if (hasCounter) {
-      counterStyle.render(
-        canvas,
-        counter,
-        Vector2(_screen.x / 2, y + 11 * unit),
-        anchor: Anchor.center,
-      );
+    if (hasRoute) {
+      var x = (_screen.x - routeWidth) / 2;
+      for (final (text, style) in pieces) {
+        style.render(
+          canvas,
+          text,
+          Vector2(x, y + 11 * unit),
+          anchor: Anchor.centerLeft,
+        );
+        x += style.getLineMetrics(text).width;
+      }
     }
   }
 }

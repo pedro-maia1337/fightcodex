@@ -122,6 +122,32 @@ class GrafosAudio {
 
   void go() => _audio.play(grSfxGo, volume: grVolGo);
 
+  /// Espada aparando o mergulho: o choque do crítico com o eco da
+  /// deflexão.
+  void parry() {
+    _audio
+      ..play(grSfxCritical, volume: grVolCritical)
+      ..play(grSfxDeflect, volume: grVolDeflect);
+  }
+
+  /// Estilhaço de tinta disparado.
+  void shardFire() =>
+      _audio.play(grSfxShardFire, volume: grVolShardFire, minGap: _sameFrame);
+
+  /// Bomba de tempestade lançada (o assobio dura a queda).
+  void bombWhistle() => _audio.play(
+    grSfxBombWhistle,
+    volume: grVolBombWhistle,
+    minGap: _sameFrame,
+  );
+
+  /// Perseguição: pisou na próxima ilha da rota, ou saiu dela e a rota
+  /// foi refeita.
+  void routeStep() =>
+      _audio.play(grSfxRouteStep, volume: grVolRouteStep, minGap: _sameFrame);
+
+  void recalc() => _audio.play(grSfxRecalc, volume: grVolRecalc);
+
   // Trilha ------------------------------------------------------------------
 
   void act(int index) {

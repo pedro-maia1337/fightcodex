@@ -20,7 +20,19 @@ enum GrafosClip {
   ring('effects/shock_ring.png', 6, 128, 48, 0.055, Anchor.center),
 
   /// Pilar de raio (base no chão).
-  bolt('effects/lightning_pillar.png', 6, 40, 160, 0.06, Anchor.bottomCenter);
+  bolt('effects/lightning_pillar.png', 6, 40, 160, 0.06, Anchor.bottomCenter),
+
+  /// Espada aparando o mergulho ou estourando um projétil (centro).
+  parry('effects/parry_spark.png', 6, 72, 72, 0.05, Anchor.center),
+
+  /// Estilhaço de tinta girando (loop, centro).
+  shard('effects/ink_shard.png', 4, 32, 32, 0.06, Anchor.center),
+
+  /// Bomba de tempestade (loop, centro).
+  bomb('effects/storm_bomb.png', 4, 40, 40, 0.08, Anchor.center),
+
+  /// Pouso do mergulho: meias-luas de tinta e poeira (base no chão).
+  impact('effects/dive_impact.png', 6, 160, 64, 0.055, Anchor.bottomCenter);
 
   const GrafosClip(
     this.path,
@@ -55,7 +67,7 @@ class GrafosClips {
       animations[clip] = SpriteSheet(
         image: image,
         srcSize: Vector2(clip.width, clip.height),
-      ).createAnimation(row: 0, stepTime: clip.step, to: clip.frames, loop: false);
+      ).createAnimation(row: 0, stepTime: clip.step, to: clip.frames);
     }
     return GrafosClips._(animations);
   }
@@ -69,7 +81,7 @@ class GrafosClips {
     double opacity = 1,
   }) {
     return SpriteAnimationComponent(
-      animation: _animations[clip]!.clone(),
+      animation: _animations[clip]!.clone()..loop = false,
       position: at.clone(),
       size: Vector2(clip.width, clip.height) * scale,
       anchor: clip.anchor,
@@ -79,6 +91,25 @@ class GrafosClips {
         ..filterQuality = FilterQuality.none
         ..isAntiAlias = false
         ..color = Color.fromRGBO(255, 255, 255, opacity),
+    );
+  }
+
+  /// Como [make], mas em loop até alguém tirar o componente.
+  SpriteAnimationComponent loop(
+    GrafosClip clip,
+    Vector2 at, {
+    double scale = 2,
+    int priority = 0,
+  }) {
+    return SpriteAnimationComponent(
+      animation: _animations[clip]!.clone()..loop = true,
+      position: at.clone(),
+      size: Vector2(clip.width, clip.height) * scale,
+      anchor: clip.anchor,
+      priority: priority,
+      paint: Paint()
+        ..filterQuality = FilterQuality.none
+        ..isAntiAlias = false,
     );
   }
 }

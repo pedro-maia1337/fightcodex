@@ -389,7 +389,7 @@ class GrafosGame extends PhaseGame
     await world.add(bossShadow);
 
     beacon = TargetBeacon(islands: islands);
-    chaseTag = ChaseTag(follow: () => player.position);
+    chaseTag = ChaseTag(follow: () => player.position, islands: islands);
     await world.add(beacon);
     await world.add(chaseTag);
 
@@ -506,7 +506,7 @@ class GrafosGame extends PhaseGame
       case LogicalKeyboardKey.keyB:
         director.forceSearch();
       case LogicalKeyboardKey.keyG:
-        director.debugFinalStorm();
+        director.debugFinalDive();
       case LogicalKeyboardKey.keyK:
         director.spawnStain();
       case LogicalKeyboardKey.keyP:

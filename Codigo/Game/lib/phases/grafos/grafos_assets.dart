@@ -23,6 +23,11 @@ const String grafosBossIdleAssetPath = '${grafosAssetRoot}boss/idle.png';
 /// Ataque (lançar a tinta): 4 frames no mesmo quadro do idle.
 const String grafosBossAttackAssetPath = '${grafosAssetRoot}boss/ataque.png';
 
+/// Mergulho (agacha, salta, investe e pousa): 4 frames de 268×102,
+/// gerados de `source/boss_mergulho.png` por `tools/grafos/process_dive.py`.
+/// São os saltos dele na Caçada Final.
+const String grafosBossDiveAssetPath = '${grafosAssetRoot}boss/mergulho.png';
+
 /// Derrota (cai e vira uma pilha de capa): 4 frames de 113×87.
 const String grafosBossDefeatAssetPath = '${grafosAssetRoot}boss/derrotado.png';
 
