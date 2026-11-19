@@ -18,3 +18,7 @@ const List<PhaseDefinition> phaseRegistry = [
 /// Looks a phase up by [PhaseDefinition.id].
 PhaseDefinition phaseById(String id) =>
     phaseRegistry.firstWhere((phase) => phase.id == id);
+
+List<({String id, String nome})> get campanhaPadrao => [
+      for (final phase in phaseRegistry) (id: phase.faseId, nome: phase.title),
+    ];

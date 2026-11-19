@@ -132,6 +132,7 @@ flutter:
     - assets/hub/npcs/theldo/
     - assets/hub/npcs/silvio/
     - assets/hub/npcs/ilo/
+    - assets/hub/audio/
     - assets/database/migrations/
     - assets/achievements/
     - assets/hub/assetsPuc/

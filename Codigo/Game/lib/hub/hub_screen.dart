@@ -4,8 +4,12 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../phases/binary_tree/binary_tree_game.dart';
+import '../phases/binary_tree/binary_tree_phase.dart';
 import '../phases/grafos/grafos_game.dart';
+import '../phases/grafos/grafos_phase.dart';
+import '../phases/linked_list/linked_list_phase.dart';
 import '../phases/linked_list/vagoneiro_arena_game.dart';
+import '../phases/logica/logica_phase.dart';
 import '../phases/logica/logica_game.dart';
 import '../settings/settings_overlay.dart';
 import '../shared/achievements/achievement_unlock_overlay.dart';
@@ -13,8 +17,11 @@ import '../shared/input/touch_controls.dart';
 import '../shared/input/touch_input.dart';
 import '../shared/phases/phase_complete_overlay.dart';
 import '../shared/phases/phase_game.dart';
+import '../shared/progression/progression_service.dart';
 import '../shared/sync/sync_service.dart';
+import '../shared/phases/phase_definition.dart';
 import 'achievements/achievement_wall.dart';
+import 'dev/dev_phase_picker.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_coins.dart';
@@ -23,6 +30,7 @@ import 'lesson/lesson_controller.dart';
 import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
+import 'progression/zone_unlock_overlay.dart';
 import 'quiz/quiz_controller.dart';
 import 'quiz/quiz_overlay.dart';
 
@@ -47,18 +55,34 @@ class _HubScreenState extends State<HubScreen> {
   HubGame _newHub() => HubGame(onDialogAction: _onDialogAction);
 
   void _onDialogAction(DialogAction action) {
+    final campanha = ProgressionService.instance;
     switch (action) {
       case DialogAction.fightBinaryTreeBoss:
-        _openPhase(() => BinaryTreeGame(onExit: _backToHub));
+        if (campanha.desbloqueada(binaryTreePhase.faseId)) _openPhase(() => BinaryTreeGame(onExit: _backToHub));
       case DialogAction.fightLinkedListBoss:
-        _openPhase(() => VagoneiroArenaGame(onExit: _backToHub));
+        if (campanha.desbloqueada(linkedListPhase.faseId)) _openPhase(() => VagoneiroArenaGame(onExit: _backToHub));
       case DialogAction.fightGraphsBoss:
-        _openPhase(() => GrafosGame(onExit: _backToHub));
+        if (campanha.desbloqueada(grafosPhase.faseId)) _openPhase(() => GrafosGame(onExit: _backToHub));
       case DialogAction.fightLogicBoss:
         _openPhase(() => _newLogic());
       case DialogAction.learn:
       case DialogAction.quiz:
         break;
+    }
+  }
+
+  void _openPhaseForDev(PhaseDefinition phase) {
+    final id = phase.faseId;
+    if (id == logicaPhase.faseId) {
+      _openPhase(() => _newLogic());
+    } else if (id == linkedListPhase.faseId) {
+      _openPhase(() => VagoneiroArenaGame(onExit: _backToHub));
+    } else if (id == binaryTreePhase.faseId) {
+      _openPhase(() => BinaryTreeGame(onExit: _backToHub));
+    } else if (id == grafosPhase.faseId) {
+      _openPhase(() => GrafosGame(onExit: _backToHub));
+    } else if (_game case final HubGame hub) {
+      hub.resumeEngine();
     }
   }
 
@@ -112,7 +136,7 @@ class _HubScreenState extends State<HubScreen> {
             Positioned(
               top: 12,
               left: 12,
-              child: SafeArea(child: HubMinimap(game: hub)),
+              child: SafeArea(child: _hideDuringCinematic(hub, HubMinimap(game: hub))),
             ),
           if (_game case final HubGame hub)
             Positioned(
@@ -120,9 +144,11 @@ class _HubScreenState extends State<HubScreen> {
               right: 68,
               child: SafeArea(
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([hub.mapView, hub.achievementsOpen]),
+                  listenable: Listenable.merge([hub.mapView, hub.achievementsOpen, hub.cinematic]),
                   builder: (context, child) =>
-                      hub.mapView.value != null || hub.achievementsOpen.value ? const SizedBox.shrink() : child!,
+                      hub.mapView.value != null || hub.achievementsOpen.value || hub.cinematic.value != null
+                          ? const SizedBox.shrink()
+                          : child!,
                   child: const HubCoins(),
                 ),
               ),
@@ -145,7 +171,20 @@ class _HubScreenState extends State<HubScreen> {
             Positioned(
               top: 68,
               right: 12,
-              child: SafeArea(child: HubAchievementButton(game: hub)),
+              child: SafeArea(child: _hideDuringCinematic(hub, HubAchievementButton(game: hub))),
+            ),
+          if (_game case final HubGame hub)
+            Positioned(
+              top: 124,
+              right: 12,
+              child: SafeArea(child: DevPhaseButton(game: hub, onPick: _openPhaseForDev)),
+            ),
+          if (_game case final HubGame hub)
+            Positioned(
+              top: 16,
+              left: 0,
+              right: 0,
+              child: SafeArea(child: Center(child: SealNoticeToast(game: hub))),
             ),
           if (_game case final HubGame hub) Positioned.fill(child: HubAchievementWall(game: hub)),
           if (_game case final HubGame hub)
@@ -165,10 +204,17 @@ class _HubScreenState extends State<HubScreen> {
                     quiz == null ? const SizedBox.shrink() : QuizOverlay(key: ObjectKey(quiz), controller: quiz),
               ),
             ),
+          if (_game case final HubGame hub) Positioned.fill(child: ZoneUnlockOverlay(game: hub)),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
         ],
       ),
     );
   }
+
+  Widget _hideDuringCinematic(HubGame hub, Widget child) => ValueListenableBuilder(
+        valueListenable: hub.cinematic,
+        builder: (context, cine, child) => cine == null ? child! : const SizedBox.shrink(),
+        child: child,
+      );
 }

@@ -21,4 +21,7 @@ public class FaseEntity {
     @Column(length = 100, nullable = false)
     private String nome;
 
+    @Column(unique = true)
+    private Integer ordem;
+
 }

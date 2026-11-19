@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import '../../settings/settings_widgets.dart';
 import '../hub_game.dart';
 import '../npc_component.dart' show kNpcFootH;
+import '../progression/pixel_sprites.dart';
+import '../progression/sealed_fog.dart' show kFogColor;
 import 'hub_map.dart';
 import 'hub_navigator.dart';
 import 'hub_places.dart';
@@ -81,6 +83,8 @@ class HubMapPainter extends CustomPainter {
       Paint()..filterQuality = FilterQuality.medium,
     );
 
+    _sealedZones(canvas, t, time);
+
     final c = controller;
     if (c != null && c.preview.length >= 2) {
       _route(canvas, t, c.preview, time, kPreviewColor, width: 3, opacity: 0.85);
@@ -90,7 +94,7 @@ class HubMapPainter extends CustomPainter {
 
     final markerScale = _full ? 1.0 : 0.62;
     for (final d in map.destinations) {
-      if (d.kind == DestinationKind.place) _place(canvas, t, d, frame, markerScale);
+      if (d.kind == DestinationKind.place && !map.isSealed(d.position)) _place(canvas, t, d, frame, markerScale);
     }
 
     final goal = nav.goal;
@@ -111,6 +115,7 @@ class HubMapPainter extends CustomPainter {
       final image = map.faces[npc.npc.nome];
       if (face == null || image == null || !npc.isMounted) continue;
       final feet = Offset(npc.position.x, npc.position.y - kNpcFootH / 2);
+      if (map.isSealed(feet)) continue;
       final targeted = dest?.npc == npc;
       final selected = c != null && c.hover == null && c.entries.isNotEmpty && c.entries[c.selected].npc == npc;
       _professor(canvas, t, feet, face, image, frame, time, markerScale, highlight: targeted || selected);
@@ -118,6 +123,27 @@ class HubMapPainter extends CustomPainter {
 
     _player(canvas, t, time);
     canvas.restore();
+  }
+
+  void _sealedZones(Canvas canvas, MapTransform t, double time) {
+    final seals = game.seals;
+    if (seals == null) return;
+    final revealing = game.cinematic.value?.zone;
+    final fog = Paint()
+      ..color = kFogColor
+      ..isAntiAlias = false;
+    for (final zone in seals.sealedZones) {
+      final path = Path()
+        ..addPolygon([for (final p in zone.points) t.toCanvas(seals.toWorld(p))], true);
+      canvas.drawPath(path, fog);
+      if (zone == revealing) continue;
+      final center = t.toCanvas(seals.toWorld(zone.focus));
+      drawLock(canvas, center, _full ? 2 : 1.2);
+      if (_full) {
+        _label(canvas, center + const Offset(0, 16), zone.area, kPlaceColor, 9);
+        _label(canvas, center + const Offset(0, 34), 'VENÇA: ${game.requirementFor(zone).toUpperCase()}', kSealGold, 8);
+      }
+    }
   }
 
   void _route(

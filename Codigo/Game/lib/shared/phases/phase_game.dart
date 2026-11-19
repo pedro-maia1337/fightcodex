@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../database/conquista_repository.dart';
 import '../database/progresso_repository.dart';
+import '../progression/progression_service.dart';
 import 'phase_definition.dart';
 
 /// The game a phase runs. Every phase's game extends this, so the app (and,
@@ -54,6 +55,7 @@ abstract class PhaseGame extends FlameGame {
     } catch (e, st) {
       developer.log('Falha ao salvar o progresso', name: 'PhaseGame', error: e, stackTrace: st);
     }
+    resultado = resultado.comAreaLiberada(_registrarNaCampanha());
     final id = definition.achievementId;
     if (id != null) {
       try {
@@ -64,6 +66,14 @@ abstract class PhaseGame extends FlameGame {
       }
     }
     this.resultado.value = resultado;
+  }
+
+  String? _registrarNaCampanha() {
+    final campanha = ProgressionService.instance;
+    final proxima = campanha.proxima(definition.faseId);
+    final estavaFechada = proxima != null && !campanha.desbloqueada(proxima);
+    campanha.registrarConclusao(definition.faseId);
+    return estavaFechada && campanha.desbloqueada(proxima) ? campanha.nome(proxima) : null;
   }
 
   bool handleInteract() {

@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
+
 import 'local_database.dart';
 import 'progresso_repository.dart';
 import 'sync_pendente_repository.dart';
 
 typedef ProgressoRemoto = ({String idFase, String nomeFase, String? data, int quantidadeMortes});
 typedef InventarioRemoto = ({String idItem, String nome, String tipo, int valor, String? dataCompra});
+typedef FaseRemota = ({String id, String nome, int ordem});
 
 class SaveRemoto {
   const SaveRemoto({
@@ -30,6 +33,27 @@ class SaveRepository {
   const SaveRepository([this._db]);
 
   final LocalDatabase? _db;
+
+  static final ValueNotifier<int> aplicado = ValueNotifier(0);
+
+  Future<void> aplicarCampanha(List<FaseRemota> fases) async {
+    if (fases.isEmpty) return;
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return;
+    await db.transaction((txn) async {
+      for (final fase in fases) {
+        await txn.rawInsert('INSERT OR IGNORE INTO fase (id, nome) VALUES (?, ?)', [fase.id, fase.nome]);
+        await txn.update('fase', {'nome': fase.nome, 'ordem': fase.ordem}, where: 'id = ?', whereArgs: [fase.id]);
+      }
+    });
+  }
+
+  Future<Map<String, int>> ordemDasFases() async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return const {};
+    final rows = await db.query('fase', columns: ['id', 'ordem'], where: 'ordem IS NOT NULL');
+    return {for (final row in rows) row['id']! as String: (row['ordem']! as num).toInt()};
+  }
 
   Future<bool> conquistaDesbloqueada(String idConquista) async {
     final db = await (_db ?? LocalDatabase.instance).database;
@@ -72,6 +96,7 @@ class SaveRepository {
       }
       await txn.update('perfil', {'nome': 'Jogador', 'saldo': 0});
     });
+    aplicado.value++;
   }
 
   Future<void> aplicar(SaveRemoto remoto) async {
@@ -149,6 +174,7 @@ class SaveRepository {
         await txn.insert('inventario', {'id_item': i.idItem, 'data_compra': _utc(i.dataCompra)});
       }
     });
+    aplicado.value++;
   }
 
   static String _utc(String? iso) =>

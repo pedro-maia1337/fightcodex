@@ -2,8 +2,10 @@ package com.fightcodex.fightcodex.modules.progresso.service;
 
 import com.fightcodex.fightcodex.common.exception.ConflitoException;
 import com.fightcodex.fightcodex.common.exception.NaoEncontradoException;
+import com.fightcodex.fightcodex.common.exception.RegraNegocioException;
 import com.fightcodex.fightcodex.modules.fase.entity.FaseEntity;
 import com.fightcodex.fightcodex.modules.fase.repository.IFaseRepository;
+import com.fightcodex.fightcodex.modules.fase.service.FaseService;
 import com.fightcodex.fightcodex.modules.player.entity.PlayerEntity;
 import com.fightcodex.fightcodex.modules.player.repository.IPlayerRepository;
 import com.fightcodex.fightcodex.modules.progresso.dto.ProgressoCreateDTO;
@@ -34,6 +36,7 @@ public class ProgressoService {
     private final IProgressoRepository progressoRepository;
     private final IFaseRepository faseRepository;
     private final IPlayerRepository playerRepository;
+    private final FaseService faseService;
 
     public Page<ProgressoResponseDTO> listAll(UUID idPlayer, Pageable pageable) {
         return progressoRepository.findAllByIdIdPlayer(idPlayer, pageable).map(this::toResponseDTO);
@@ -45,7 +48,8 @@ public class ProgressoService {
     }
 
     @Transactional
-    public ProgressoResponseDTO create(UUID idPlayer, ProgressoCreateDTO progresso) throws NaoEncontradoException, ConflitoException {
+    public ProgressoResponseDTO create(UUID idPlayer, ProgressoCreateDTO progresso)
+            throws NaoEncontradoException, ConflitoException, RegraNegocioException {
         FaseEntity fase = faseRepository.findById(progresso.getIdFase())
                 .orElseThrow(() -> new NaoEncontradoException(FASE_NAO_ENCONTRADA));
 
@@ -54,6 +58,8 @@ public class ProgressoService {
         if (progressoRepository.existsById(id)) {
             throw new ConflitoException(PROGRESSO_EXISTENTE);
         }
+
+        faseService.exigirDesbloqueio(idPlayer, fase);
 
         PlayerEntity player = playerRepository.findById(idPlayer)
                 .orElseThrow(() -> new NaoEncontradoException(PLAYER_NAO_ENCONTRADO));

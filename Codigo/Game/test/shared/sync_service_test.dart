@@ -20,6 +20,8 @@ const _certa = '15effc82-4672-409b-a286-a164ee9483bb';
 const _errada = 'fb5309f6-d25f-450b-b86c-ca5b77b37406';
 const _faseLista = '3b0f5c1e-7a2d-4e8b-9f61-2c4d8a7e1b05';
 const _faseArvore = 'a7c2e9d4-1f6b-4c3a-8e57-9d0b2f4a6c18';
+const _faseLogica = '42b4d01c-266f-4b78-b29e-8ea05e5dd9b8';
+const _faseGrafos = '5e8d1a3f-9c4b-4b2e-a716-0f3c6d9e2a47';
 
 class _FakeApi {
   bool online = true;
@@ -29,6 +31,8 @@ class _FakeApi {
   final progressos = <String, int>{_faseArvore: 3};
   int saldo = 30;
   bool aceitaProgresso = true;
+  List<Map<String, Object>>? fases;
+  bool exigeOrdem = false;
   final pedidos = <String>[];
 
   late final client = MockClient(_handle);
@@ -82,10 +86,19 @@ class _FakeApi {
           for (final e in progressos.entries)
             {'idFase': e.key, 'nomeFase': 'Fase', 'data': '2026-10-20T12:00:00Z', 'quantidadeMortes': e.value},
         ]);
+      case 'GET /v1/fase':
+        final lista = fases;
+        if (lista == null) return http.Response('', 404);
+        return json(lista);
       case 'POST /v1/progresso':
         if (!aceitaProgresso) return texto('Fase não encontrada', 404);
         final id = body!['idFase'] as String;
         if (progressos.containsKey(id)) return texto('Já existe progresso registrado para esta fase.', 409);
+        if (exigeOrdem) {
+          const campanha = [_faseLogica, _faseLista, _faseArvore, _faseGrafos];
+          final i = campanha.indexOf(id);
+          if (i > 0 && !progressos.containsKey(campanha[i - 1])) return texto('Fase bloqueada', 422);
+        }
         progressos[id] = body['quantidadeMortes'] as int;
         saldo += 50;
         return json(body, 201);
@@ -326,5 +339,45 @@ void main() {
     expect(await saldoLocal(), 80);
     expect(await ProgressoRepository(local).mortes(_faseLista), 0);
     expect(await SyncPendenteRepository(local).count(), 1);
+  });
+
+  test('a ordem da campanha vem do servidor e fica no banco local', () async {
+    api.fases = [
+      {'id': _faseLogica, 'nome': 'Lógica de Programação', 'ordem': 1, 'concluida': false, 'desbloqueada': true},
+      {'id': _faseArvore, 'nome': 'Árvore Binária', 'ordem': 2, 'concluida': true, 'desbloqueada': false},
+      {'id': _faseLista, 'nome': 'Lista Encadeada', 'ordem': 3, 'concluida': false, 'desbloqueada': false},
+    ];
+
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+
+    expect(api.pedidos, contains('GET /v1/fase'));
+    final campanha = await ProgressoRepository(local).campanha();
+    expect(campanha!.map((f) => f.id), [_faseLogica, _faseArvore, _faseLista, _faseGrafos]);
+    expect(campanha.firstWhere((f) => f.id == _faseArvore).concluida, isTrue);
+  });
+
+  test('servidor sem a rota de fases não atrapalha a sincronização', () async {
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+
+    expect(sync.estado, SyncEstado.sincronizado);
+    final campanha = await ProgressoRepository(local).campanha();
+    expect(campanha!.map((f) => f.id), [_faseLogica, _faseLista, _faseArvore, _faseGrafos]);
+  });
+
+  test('fases vencidas offline sobem na ordem da campanha que o servidor exige', () async {
+    api
+      ..exigeOrdem = true
+      ..progressos.clear();
+    await ProgressoRepository(local).concluir(_faseLista, 1);
+    await ProgressoRepository(local).concluir(_faseLogica, 0);
+
+    await sync.entrar('ana@puc.br', 'senha123');
+    await sync.sincronizar();
+
+    expect(sync.estado, SyncEstado.sincronizado);
+    expect(api.progressos.keys, [_faseLogica, _faseLista]);
+    expect(await SyncPendenteRepository(local).count(), 0);
   });
 }

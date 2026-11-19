@@ -5,15 +5,19 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flame/sprite.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+import '../shared/audio/game_audio.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/database/npc_repository.dart';
 import '../shared/database/quiz_repository.dart';
 import '../shared/input/touch_input.dart';
+import '../shared/progression/progression_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
@@ -27,6 +31,10 @@ import 'map/route_trail.dart';
 import 'map_data.dart';
 import 'npc_component.dart';
 import 'playable_fog.dart';
+import 'progression/hub_seals.dart';
+import 'progression/hub_zones.dart';
+import 'progression/sealed_fog.dart';
+import 'progression/zone_unlock_cinematic.dart';
 import 'quiz/quiz_controller.dart';
 
 const double kZoom = 2.5;
@@ -46,6 +54,9 @@ const int kMapMaxTileX = 238;
 const int kMapMinTileY = -101;
 const int kMapMaxTileY = 142;
 
+const double kRevealDelay = 0.9;
+const double kSealNoticeSeconds = 2.8;
+
 class HubGame extends FlameGame
     with KeyboardEvents
     implements HeldKeysOwner, TouchActionTarget {
@@ -53,11 +64,13 @@ class HubGame extends FlameGame
     this.onDialogAction,
     this.quizRepository = const QuizRepository(),
     this.perfilRepository = const PerfilRepository(),
-  });
+    ProgressionService? progression,
+  }) : progression = progression ?? ProgressionService.instance;
 
   final void Function(DialogAction action)? onDialogAction;
   final QuizRepository quizRepository;
   final PerfilRepository perfilRepository;
+  final ProgressionService progression;
   late final PlayerComponent player;
   final Set<LogicalKeyboardKey> keysPressed = {};
   final List<NpcComponent> npcs = [];
@@ -84,6 +97,18 @@ class HubGame extends FlameGame
 
   final ValueNotifier<bool> touchLocked = ValueNotifier(false);
 
+  final ValueNotifier<ZoneUnlockCinematic?> cinematic = ValueNotifier(null);
+
+  final ValueNotifier<HubZone?> sealNotice = ValueNotifier(null);
+
+  HubSeals? seals;
+
+  final List<HubZone> _revealQueue = [];
+  double _sinceLoad = 0;
+  double _noticeTimer = 0;
+  double _bumpCooldown = 0;
+  GameAudio? _audio;
+
   NpcComponent? _touching;
 
   MapData? mapData;
@@ -96,7 +121,8 @@ class HubGame extends FlameGame
       quiz.value != null ||
       _quizLoading ||
       mapView.value != null ||
-      achievementsOpen.value;
+      achievementsOpen.value ||
+      cinematic.value != null;
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -145,18 +171,135 @@ class HubGame extends FlameGame
       PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000,
     );
 
+    seals = HubSeals(tileWorld: data.tileWidth * kMapScale);
+    await _loadSeals();
+    world.add(SealedFogComponent());
+    progression.addListener(_onProgression);
+    _audio = GameAudio(prefix: 'assets/hub/audio/');
+    unawaited(_audio!.load(sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1}));
+
     camera.viewfinder.zoom = kZoom;
     camera.follow(player);
 
-    final map = await HubMap.build(this, onArrive: (_) => UiSounds.instance.play(UiSound.confirm));
-    world.add(RouteTrailComponent(map.navigator)..priority = 1);
+    final map = await HubMap.build(this, onArrive: _onArrive);
+    world.add(RouteTrailComponent()..priority = 1);
     hubMap.value = map;
+  }
+
+  @override
+  void onRemove() {
+    progression.removeListener(_onProgression);
+    _audio?.dispose();
+    super.onRemove();
+  }
+
+  void _onArrive(NavDestination _) => UiSounds.instance.play(UiSound.confirm);
+
+  Future<void> _loadSeals() async {
+    final seals = this.seals!;
+    await progression.recarregar();
+    final revealed = ProgressionService.desbloquearTudo
+        ? {for (final z in seals.zones) z.faseId}
+        : await progression.reveladas();
+    for (final zone in seals.zones) {
+      final open = progression.desbloqueada(zone.faseId);
+      if (!open || !revealed.contains(zone.faseId)) seals.seal(zone.faseId);
+      if (open && seals.isSealed(zone.faseId)) _revealQueue.add(zone);
+    }
+    if (_revealQueue.isEmpty) unawaited(_rememberRevealed());
+  }
+
+  Future<void> _rememberRevealed() {
+    final seals = this.seals;
+    if (seals == null) return Future.value();
+    return progression.marcarReveladas({
+      for (final zone in seals.zones)
+        if (!seals.isSealed(zone.faseId)) zone.faseId,
+    });
+  }
+
+  void _onProgression() {
+    final seals = this.seals;
+    if (seals == null) return;
+    var relocked = false;
+    for (final zone in seals.zones) {
+      final open = progression.desbloqueada(zone.faseId);
+      if (!open && !seals.isSealed(zone.faseId)) {
+        seals.seal(zone.faseId);
+        relocked = true;
+      } else if (open &&
+          seals.isSealed(zone.faseId) &&
+          !_revealQueue.contains(zone) &&
+          cinematic.value?.zone != zone) {
+        _revealQueue.add(zone);
+      }
+      if (!open) _revealQueue.remove(zone);
+    }
+    if (relocked) {
+      _refreshNav();
+      unawaited(_rememberRevealed());
+    }
+  }
+
+  String requirementFor(HubZone zone) {
+    final before = progression.anterior(zone.faseId);
+    return before == null ? 'a fase anterior' : progression.nome(before);
+  }
+
+  bool isNpcSealed(Npc npc) {
+    final zone = hubZoneForNpc(npc.nome);
+    return zone != null && (seals?.isSealed(zone.faseId) ?? false);
+  }
+
+  void _startReveal() {
+    final zone = _revealQueue.removeAt(0);
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    hubMap.value?.navigator.clear();
+    sealNotice.value = null;
+    final cine = ZoneUnlockCinematic(zone: zone, audio: _audio, onDone: _endReveal);
+    cinematic.value = cine;
+    world.add(cine);
+  }
+
+  void _endReveal(ZoneUnlockCinematic cine) {
+    seals?.unseal(cine.zone.faseId);
+    cinematic.value = null;
+    _sinceLoad = kRevealDelay - 0.6;
+    _refreshNav();
+    unawaited(_rememberRevealed());
+  }
+
+  void _refreshNav() {
+    final map = hubMap.value;
+    if (map == null) return;
+    hubMap.value = map.withFreshNav(this, onArrive: _onArrive);
+  }
+
+  void bumpedInto(Rect feet) {
+    final zone = seals?.sealedAtWorld(Offset(feet.center.dx, feet.bottom));
+    if (zone == null || inputLocked) return;
+    _noticeTimer = kSealNoticeSeconds;
+    if (sealNotice.value != zone) sealNotice.value = zone;
+    if (_bumpCooldown <= 0) {
+      _bumpCooldown = 1.6;
+      UiSounds.instance.play(UiSound.error);
+    }
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     clock.value += dt;
+    _sinceLoad += dt;
+    if (_bumpCooldown > 0) _bumpCooldown -= dt;
+    if (_noticeTimer > 0) {
+      _noticeTimer -= dt;
+      if (_noticeTimer <= 0) sealNotice.value = null;
+    }
+    if (cinematic.value == null && _revealQueue.isNotEmpty && _sinceLoad >= kRevealDelay && !inputLocked) {
+      _startReveal();
+    }
     dialog.value?.tick(dt);
     lesson.value?.tick(dt);
     quiz.value?.tick(dt);
@@ -207,6 +350,8 @@ class HubGame extends FlameGame
 
   bool npcBlocks(Rect feet) => npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
 
+  bool walkableForPlayer(Rect feet) => groundFree(feet) && !(seals?.blocks(feet) ?? false);
+
   bool groundFree(Rect feet) {
     final data = mapData;
     if (data != null && data.playable.isDefined) {
@@ -244,7 +389,7 @@ class HubGame extends FlameGame
 
   void _openDialog(NpcComponent npc) {
     final script = kNpcDialogs[npc.npc.nome];
-    if (script == null) return;
+    if (script == null || isNpcSealed(npc.npc)) return;
     UiSounds.instance.play(UiSound.open);
     dialog.value = NpcDialogController(
       script,
@@ -444,10 +589,20 @@ class HubGame extends FlameGame
   void releaseHeldKeys() => keysPressed.clear();
 
   @override
-  void onTouchAction(GameAction action) {}
+  void onTouchAction(GameAction action) {
+    if (action == GameAction.interact) cinematic.value?.skip();
+  }
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    final cine = cinematic.value;
+    if (cine != null) {
+      this.keysPressed.clear();
+      if (event is KeyDownEvent && (_isConfirm(event.logicalKey) || event.logicalKey == LogicalKeyboardKey.escape)) {
+        cine.skip();
+      }
+      return KeyEventResult.handled;
+    }
     final openQuiz = quiz.value;
     if (openQuiz != null) {
       this.keysPressed.clear();
@@ -623,6 +778,9 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         return;
       }
     }
+    if (step.length2 > 0.0001) {
+      game.bumpedInto(footRectAt(position + step.normalized() * 6));
+    }
   }
 
   bool get _hasArea => game.mapData?.playable.isDefined ?? false;
@@ -646,7 +804,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
   bool isFree(Vector2 p) {
     final feet = footRectAt(p);
-    return !game.npcBlocks(feet) && game.groundFree(feet);
+    return !game.npcBlocks(feet) && game.walkableForPlayer(feet);
   }
 
   void snapToFree() {

@@ -154,3 +154,24 @@ continua sendo a fonte central das fases e pode ser consultado com
 - **A tonalidade fria (`applyAmbientCoolTint`) é da fase `linked_list`:** a cor foi amostrada da caverna gótica. Uma fase nova define a própria paleta.
 - **Assets sem uso no código continuam na pasta da fase** e não foram apagados: `boss/soco.png`, `boss/transicao.png`, `effects/ciclo-corrompido.png`, `effects/corrente-restritiva.png`, `wagons/decorative/no-orfao.png`, `tilesets/*`. O `double-jump-west.png` compartilhado também não é usado.
 - **Referências antigas no documento de design da fase:** caminhos como `lib/game/...` em `docs/phases/linked_list/boss-vagoneiro-design.md` descrevem o estado de cada módulo quando foi entregue. O mapa para os caminhos novos está no fim daquele documento.
+
+---
+
+## 5. Progressão da campanha (névoa do hub)
+
+A ordem da campanha é **Lógica de Programação (fundamentos) → Lista Encadeada → Árvore Binária → Grafos**. Uma fase só abre quando a anterior foi vencida pelo menos uma vez.
+
+| Peça | Onde | O que faz |
+|---|---|---|
+| Ordem padrão | `phaseRegistry` / `campanhaPadrao` | Ordem usada quando não há banco nem servidor |
+| Ordem local | coluna `fase.ordem` (migration `V29__alter_fase_ordem.sql`) | Funciona offline; o servidor pode sobrescrever |
+| Estado | `lib/shared/progression/progression_service.dart` | Lê `fase` + `progresso`, guarda vitórias da sessão quando não há banco e lembra quais áreas já tiveram a animação |
+| Áreas do mapa | `lib/hub/progression/hub_zones.dart` | Polígono (em tiles), selo na fronteira e professor de cada área |
+| Névoa e selo | `lib/hub/progression/sealed_fog.dart` + `pixel_sprites.dart` | Névoa preta translúcida com borda de fumaça em degradê e cadeado em pixel art; bloqueia só o jogador |
+| Animação | `lib/hub/progression/zone_unlock_cinematic.dart` + `zone_unlock_overlay.dart` | Câmera vai ao cadeado, ele treme, abre e se desfaz em pixels, a névoa some em blocos de tile e uma seta aponta o professor. Pula com interagir |
+
+Sincronização (o jogo nunca depende do backend):
+
+- `GET /v1/fase` devolve as fases na ordem com `concluida` e `desbloqueada`; o `SyncService` grava a `ordem` no banco local. Se a rota não existir, segue com a ordem local.
+- `POST /v1/progresso` recusa (422) uma fase cuja anterior não foi concluída; a fila envia os progressos na ordem da campanha.
+- Rodar com `--dart-define=UNLOCK_ALL=true` libera tudo sem animação (útil para testar uma fase direto).

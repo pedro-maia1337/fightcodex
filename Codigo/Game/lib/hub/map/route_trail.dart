@@ -16,9 +16,6 @@ const double kTrailSpeed = 14;
 const double kTrailFadeIn = 14;
 
 class RouteTrailComponent extends Component with HasGameReference<HubGame> {
-  RouteTrailComponent(this.navigator);
-
-  final HubNavigator navigator;
   double _time = 0;
 
   final Paint _outline = Paint()..color = kRouteOutline;
@@ -32,6 +29,8 @@ class RouteTrailComponent extends Component with HasGameReference<HubGame> {
 
   @override
   void render(Canvas canvas) {
+    final navigator = game.hubMap.value?.navigator;
+    if (navigator == null) return;
     final route = navigator.route;
     if (route.length < 2) return;
     final view = game.camera.visibleWorldRect.inflate(8);

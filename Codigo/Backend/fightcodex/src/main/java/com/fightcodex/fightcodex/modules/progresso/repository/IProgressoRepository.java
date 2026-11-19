@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +17,8 @@ public interface IProgressoRepository extends JpaRepository<ProgressoEntity, Pro
 
     @EntityGraph(attributePaths = "fase")
     Page<ProgressoEntity> findAllByIdIdPlayer(UUID idPlayer, Pageable pageable);
+
+    List<ProgressoEntity> findAllByIdIdPlayer(UUID idPlayer);
 
     @EntityGraph(attributePaths = "fase")
     Optional<ProgressoEntity> findWithFaseById(ProgressoId id);

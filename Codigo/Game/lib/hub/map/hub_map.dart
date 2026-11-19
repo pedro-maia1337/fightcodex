@@ -25,6 +25,7 @@ class HubMap {
     required this.faces,
     required this.destinations,
     required this.bounds,
+    required this.isSealed,
   });
 
   final HubMapSnapshot snapshot;
@@ -37,10 +38,12 @@ class HubMap {
 
   final ui.Rect bounds;
 
+  final bool Function(ui.Offset world) isSealed;
+
   static Future<HubMap> build(HubGame game, {void Function(NavDestination)? onArrive}) async {
     final data = game.mapData!;
     final tileWorld = data.tileWidth * kMapScale;
-    final nav = buildHubNavGraph(data, game.groundFree);
+    final nav = buildHubNavGraph(data, game.walkableForPlayer);
     final bounds = hubPlayableWorldRect(data).inflate(kMapMarginTiles * tileWorld);
     final snapshot = await HubMapSnapshot.render(data, bounds);
 
@@ -67,6 +70,21 @@ class HubMap {
       faces: faces,
       destinations: destinations,
       bounds: bounds,
+      isSealed: (p) => game.seals?.sealedAtWorld(p) != null,
+    );
+  }
+
+  HubMap withFreshNav(HubGame game, {void Function(NavDestination)? onArrive}) {
+    final data = game.mapData!;
+    final fresh = buildHubNavGraph(data, game.walkableForPlayer);
+    return HubMap._(
+      snapshot: snapshot,
+      nav: fresh,
+      navigator: HubNavigator(fresh, unitsPerMeter: unitsPerMeter, onArrive: onArrive),
+      faces: faces,
+      destinations: destinations,
+      bounds: bounds,
+      isSealed: isSealed,
     );
   }
 
@@ -125,7 +143,7 @@ class HubMapController extends ChangeNotifier {
 
   late final List<NavDestination> entries = [
     for (final d in map.destinations)
-      if (d.available) d,
+      if (d.available && !map.isSealed(d.position)) d,
   ];
 
   late int selected;
@@ -193,6 +211,10 @@ class HubMapController extends ChangeNotifier {
   }
 
   void pickAt(ui.Offset world, {required double radius}) {
+    if (map.isSealed(world)) {
+      UiSounds.instance.play(UiSound.error);
+      return;
+    }
     NavDestination? hit;
     var best = radius;
     for (final d in entries) {

@@ -83,6 +83,8 @@ class FightCodexApi {
 
   Future<List<Json>> inventario() => _listarTudo('/v1/inventario');
 
+  Future<List<Json>> fases() async => ((await _send('GET', '/v1/fase') as List?) ?? const []).cast<Json>();
+
   Future<List<Json>> _listarTudo(String path) async {
     final itens = <Json>[];
     for (var pagina = 0;; pagina++) {

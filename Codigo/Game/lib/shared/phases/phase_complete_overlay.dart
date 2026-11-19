@@ -170,6 +170,32 @@ class _PhaseCompleteOverlayState extends State<PhaseCompleteOverlay> {
                   key: const Key('phase-complete-deaths'),
                   style: pixelText(f(14, 9), SettingsColors.text),
                 ),
+                if (resultado.areaLiberada case final area?) ...[
+                  SizedBox(height: 20 * s),
+                  Container(
+                    key: const Key('phase-complete-area'),
+                    padding: EdgeInsets.symmetric(horizontal: 16 * s, vertical: 12 * s),
+                    decoration: BoxDecoration(
+                      color: const Color(0x99000000),
+                      border: Border.all(color: const Color(0xFFF2C230), width: 2),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'A NÉVOA SE DISSIPA NO HUB!',
+                          textAlign: TextAlign.center,
+                          style: pixelText(f(11, 8), SettingsColors.text, height: 1.4),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Text(
+                          'NOVA ÁREA: ${area.toUpperCase()}',
+                          textAlign: TextAlign.center,
+                          style: pixelText(f(13, 9), const Color(0xFFFFE27A), height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 SizedBox(height: 28 * s),
                 PixelButton(
                   key: const Key('phase-complete-hub'),

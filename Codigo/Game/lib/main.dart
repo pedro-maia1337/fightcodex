@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'hub/hub_screen.dart';
 import 'menu/menu_screen.dart';
+import 'phases/phase_registry.dart';
 import 'shared/audio/ui_sounds.dart';
+import 'shared/progression/progression_service.dart';
 import 'shared/settings/game_settings.dart';
 import 'shared/sync/sync_badge.dart';
 import 'shared/sync/sync_service.dart';
@@ -13,6 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GameSettings.instance.load();
   unawaited(UiSounds.instance.load());
+  unawaited(ProgressionService.instance.start(campanhaPadrao));
   unawaited(SyncService.instance.start());
   runApp(const FightCodexApp());
 }

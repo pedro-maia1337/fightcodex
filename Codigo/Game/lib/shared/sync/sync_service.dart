@@ -148,8 +148,22 @@ class SyncService extends ChangeNotifier {
     await _contarFila();
   }
 
+  Future<List<Pendente>> _filaEmOrdem() async {
+    final fila = await _pendentes.findAll();
+    if (!fila.any((p) => p.tipo == TipoPendente.progresso)) return fila;
+    final ordem = await _save.ordemDasFases();
+    final progressos = fila.where((p) => p.tipo == TipoPendente.progresso).toList();
+    final ordenados = [...progressos]
+      ..sort((a, b) => (ordem[a.chave] ?? 1 << 20).compareTo(ordem[b.chave] ?? 1 << 20));
+    var i = 0;
+    return [
+      for (final p in fila)
+        if (p.tipo == TipoPendente.progresso) ordenados[i++] else p,
+    ];
+  }
+
   Future<void> _enviarFila() async {
-    for (final pendente in await _pendentes.findAll()) {
+    for (final pendente in await _filaEmOrdem()) {
       try {
         switch (pendente.tipo) {
           case TipoPendente.conquista:
@@ -209,7 +223,24 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  Future<void> _baixarCampanha() async {
+    final List<Json> fases;
+    try {
+      fases = await _api.fases();
+    } on ApiErro catch (e) {
+      if (e.status == 401 || e.status >= 500) rethrow;
+      developer.log('API sem a ordem das fases: $e', name: 'Sync');
+      return;
+    }
+    await _save.aplicarCampanha([
+      for (final f in fases)
+        if (f['ordem'] case final num ordem)
+          (id: f['id'] as String, nome: f['nome'] as String? ?? '', ordem: ordem.toInt()),
+    ]);
+  }
+
   Future<void> _baixarSave() async {
+    await _baixarCampanha();
     final me = await _api.me();
     final conquistas = await _api.conquistas();
     final respostas = await _api.respostas();
