@@ -8,26 +8,32 @@ abstract: "[Descricao completa do projeto, ate 500 caracteres. Descreva o objeti
 # Para cada integrante, preencha family-names com o sobrenome e given-names com os demais nomes.
 # Mantenha os professores como autores quando essa for a orientacao da disciplina.
 authors:
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names:
+  - family-names: Santos Beloni
+    given-names: Gabriel Egídio
+  - family-names: Evangelista Massara
+    given-names: Gabriel
+  - family-names: Ferreira Pereira
+    given-names: Gabriel
+  - family-names: Cardoso Maia
+    given-names: Pedro Henrique
+  - family-names: Aurélio Nunes Martins
+    given-names: Thiago
   - name-suffix: Professor
     affiliation: PUC Minas
-    family-names: 
-    given-names: 
+    family-names: Neves Rodrigues
+    given-names: Cristiano
   - name-suffix: Professor
     affiliation: PUC Minas
-    family-names: 
-    given-names: 
+    family-names: Amy Saldanha Rivero
+    given-names: Ilo
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Ramos Costa
+    given-names: Pedro Henrique
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Ribeiro da Mota
+    given-names: Rosilane
 keywords:
   - 
   - 
