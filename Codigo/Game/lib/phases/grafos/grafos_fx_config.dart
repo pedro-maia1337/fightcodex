@@ -72,10 +72,6 @@ const double grafosFarIslandsOpacity = 0.4;
 /// Espessura do colisor no topo de cada ilha.
 const double grafosIslandColliderThickness = 12;
 
-/// Distância (px nativos da arte) entre o chão e o centro do corpo de
-/// pedra, onde o vértice é desenhado.
-const double grafosVertexBadgeDrop = 58;
-
 const double grafosVertexRadius = 12;
 
 // Cores do grafo.

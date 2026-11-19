@@ -51,11 +51,20 @@ class IslandSpriteLayout {
   final String assetPath;
   final IslandGroundLayout ground;
 
+  /// Linha (px nativos, a partir do topo da imagem) onde o vértice é
+  /// desenhado. Sem ela, [grafosDefaultVertexBadgeDrop] abaixo do chão.
+  final double? badgeY;
+
   const IslandSpriteLayout({
     required this.id,
     required this.assetPath,
     required this.ground,
+    this.badgeY,
   });
+
+  /// Distância (px nativos) entre o chão e o vértice.
+  double get badgeDrop =>
+      badgeY == null ? grafosDefaultVertexBadgeDrop : badgeY! - ground.y;
 
   factory IslandSpriteLayout.fromJson(Map<String, dynamic> json) {
     return IslandSpriteLayout(
@@ -64,9 +73,14 @@ class IslandSpriteLayout {
       ground: IslandGroundLayout.fromJson(
         json['ground'] as Map<String, dynamic>,
       ),
+      badgeY: (json['badgeY'] as num?)?.toDouble(),
     );
   }
 }
+
+/// Distância padrão (px nativos) entre o chão e o centro do corpo de pedra,
+/// para artes sem `badgeY` (a ilha principal).
+const double grafosDefaultVertexBadgeDrop = 58;
 
 class IslandSpritesLayout {
   final double scale;
