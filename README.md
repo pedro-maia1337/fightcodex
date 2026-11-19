@@ -51,7 +51,7 @@ A solução é organizada em três componentes principais:
 ## Tecnologias utilizadas
 
 * **Linguagens:** Dart, Java e SQL.
-* **Frameworks/Bibliotecas:** Flutter, Flame, Flame Audio, Spring Boot, Spring Web MVC, Spring Data JPA, Spring Security, Flyway, sqflite, sqflite_common_ffi, shared_preferences e http.
+* **Frameworks/Bibliotecas:** Flutter, Flame, Flame Audio, Spring Boot, Spring Web MVC, Spring Data JPA, Spring Security, Flyway, sqflite, sqflite_common_ffi, shared_preferences.
 * **Banco de dados:** SQLite para armazenamento local e PostgreSQL para armazenamento no servidor.
 * **Ferramentas:** Git, Docker, Docker Compose, Maven e Swagger UI.
 
