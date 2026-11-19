@@ -12,7 +12,17 @@ import 'package:flame/sprite.dart';
 import '../grafos_assets.dart';
 import '../grafos_fx_config.dart';
 
-enum CartographerPose { hidden, hovering, blinking, exposed, defeated }
+enum CartographerPose {
+  hidden,
+  hovering,
+  blinking,
+  exposed,
+  defeated,
+
+  /// No mergulho (de ilha em ilha): o frame vem de
+  /// [CartographerBoss.diveFrame].
+  diving,
+}
 
 /// `boss/idle.png` e `boss/ataque.png`: uma linha de 4 frames de 81×92 cada
 /// (virados para a direita). As duas folhas usam o mesmo quadro, com os
@@ -52,6 +62,19 @@ const double cartographerDefeatStep = 0.22;
 /// dela e caem sobre a frente da pedra.
 const double cartographerDefeatGroundRow = 81;
 
+/// `boss/mergulho.png`: 4 frames de 268×102, virados para a direita, olhos
+/// no centro horizontal (como no idle). A linha [cartographerDiveFeetRow]
+/// é a dos pés nos frames de agachar e pousar: ela fica no chão.
+/// 0 agachado, 1 saltando, 2 investida esticada, 3 pouso com respingo.
+const int cartographerDiveFrames = 4;
+const double cartographerDiveWidth = 268;
+const double cartographerDiveHeight = 102;
+const double cartographerDiveFeetRow = 94;
+const int cartographerDiveCrouch = 0;
+const int cartographerDiveLeap = 1;
+const int cartographerDiveStretch = 2;
+const int cartographerDiveLand = 3;
+
 /// Um pixel da arte vira um px de mundo: ~90 px de altura, cerca de 1,6×
 /// o player.
 const double cartographerDisplayScale = 1;
@@ -81,6 +104,15 @@ class CartographerBoss extends PositionComponent {
 
   bool get canBeHit => pose == CartographerPose.exposed;
 
+  /// Rota perfeita: o próximo golpe é crítico (brilho dourado).
+  bool critical = false;
+
+  /// Frame do mergulho mostrado com a pose [CartographerPose.diving].
+  int diveFrame = cartographerDiveCrouch;
+
+  /// Mergulhando de ilha em ilha (a espada o apara no pouso).
+  bool get diving => pose == CartographerPose.diving;
+
   double _clock = 0;
   double _hitFlash = 0;
   double _deflectFlash = 0;
@@ -97,6 +129,11 @@ class CartographerBoss extends PositionComponent {
   late final SpriteAnimationTicker _idle;
   late final SpriteAnimationTicker _attack;
   late final SpriteAnimationTicker _defeat;
+  late final SpriteSheet _dive;
+  final Vector2 _diveSize = Vector2(
+    cartographerDiveWidth * cartographerDisplayScale,
+    cartographerDiveHeight * cartographerDisplayScale,
+  );
   final Vector2 _defeatSize = Vector2(
     cartographerDefeatWidth * cartographerDisplayScale,
     cartographerDefeatHeight * cartographerDisplayScale,
@@ -119,6 +156,8 @@ class CartographerBoss extends PositionComponent {
     ..blendMode = BlendMode.srcATop;
   final Paint _shieldPaint = Paint()..style = PaintingStyle.stroke;
   final Paint _fxPaint = Paint();
+  final Paint _glowPaint = Paint()
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
 
   Vector2 get bodyCenter => position - Vector2(0, size.y / 2);
 
@@ -164,6 +203,10 @@ class CartographerBoss extends PositionComponent {
               loop: false,
             )
             .createTicker();
+    _dive = SpriteSheet(
+      image: await Flame.images.load(grafosBossDiveAssetPath),
+      srcSize: Vector2(cartographerDiveWidth, cartographerDiveHeight),
+    );
     const s = cartographerDisplayScale;
     await add(
       RectangleHitbox(
@@ -207,6 +250,9 @@ class CartographerBoss extends PositionComponent {
     if (pose == CartographerPose.defeated) return;
     if ((x - position.x).abs() > 8) _facing = x < position.x ? -1 : 1;
   }
+
+  /// Quanto ele está visível (0 sumido, 1 inteiro): some no teleporte.
+  double get visibility => _opacity.clamp(0.0, 1.0);
 
   /// -1 virado para a esquerda, 1 para a direita.
   double get facing => _facing;
@@ -271,6 +317,7 @@ class CartographerBoss extends PositionComponent {
     _opacity += (_targetOpacity - _opacity) * (1 - math.exp(-fadeRate * dt));
     final t = 1 - math.exp(-followRate * dt);
     position.add((anchorPoint - position)..scale(t));
+    _trackGhosts();
   }
 
   @override
@@ -278,6 +325,10 @@ class CartographerBoss extends PositionComponent {
     if (_opacity < 0.02) return;
     final exposed = pose == CartographerPose.exposed;
     final defeated = pose == CartographerPose.defeated;
+    if (pose == CartographerPose.diving) {
+      _renderDive(canvas);
+      return;
+    }
 
     // A derrota tem quadro próprio: centrado e com o pé no mesmo chão.
     final frame = defeated ? _defeatSize : size;
@@ -317,12 +368,84 @@ class CartographerBoss extends PositionComponent {
     if (exposed) _renderDizzy(canvas);
   }
 
+  /// Posições recentes no mergulho, para o rastro (mundo).
+  final List<(Vector2, int)> _ghosts = [];
+  final Paint _ghostPaint = Paint();
+
+  void _trackGhosts() {
+    if (pose != CartographerPose.diving ||
+        diveFrame == cartographerDiveCrouch) {
+      if (_ghosts.isNotEmpty) _ghosts.removeLast();
+      return;
+    }
+    _ghosts.insert(0, (position.clone(), diveFrame));
+    if (_ghosts.length > 10) _ghosts.removeLast();
+  }
+
+  /// Mergulho: o frame de [diveFrame] com os pés em [position] (o chão) e
+  /// os olhos sobre o centro dele; espelha para o lado em que ele vai.
+  /// No ar, cópias violetas ficam para trás (o rastro do mergulho).
+  void _renderDive(Canvas canvas) {
+    for (var i = 2; i < _ghosts.length; i += 3) {
+      final (at, frame) = _ghosts[i];
+      final offset = at - position;
+      canvas.save();
+      canvas.translate(size.x / 2 + offset.x, size.y + offset.y);
+      canvas.scale(_facing, 1);
+      canvas.translate(
+        -_diveSize.x / 2,
+        -cartographerDiveFeetRow * cartographerDisplayScale,
+      );
+      _ghostPaint.colorFilter = ColorFilter.mode(
+        grafosInkGlow.withValues(alpha: 0.45 * (1 - i / 10) * _opacity),
+        BlendMode.srcIn,
+      );
+      _dive
+          .getSpriteById(frame.clamp(0, cartographerDiveFrames - 1))
+          .render(canvas, size: _diveSize, overridePaint: _ghostPaint);
+      canvas.restore();
+    }
+    canvas.save();
+    canvas.translate(size.x / 2, size.y);
+    canvas.scale(_facing, 1);
+    canvas.translate(
+      -_diveSize.x / 2,
+      -cartographerDiveFeetRow * cartographerDisplayScale,
+    );
+    _layerPaint.color = Color.fromRGBO(255, 255, 255, _opacity);
+    canvas.saveLayer(
+      Rect.fromLTWH(-4, -4, _diveSize.x + 8, _diveSize.y + 8),
+      _layerPaint,
+    );
+    _dive
+        .getSpriteById(diveFrame.clamp(0, cartographerDiveFrames - 1))
+        .render(canvas, size: _diveSize, overridePaint: _spritePaint);
+    if (_hitFlash > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, _diveSize.x, _diveSize.y),
+        _flashPaint,
+      );
+    }
+    canvas.restore();
+    canvas.restore();
+  }
+
+  /// Vira para o lado de [dx] (mergulho: para onde ele está indo).
+  void faceDirection(double dx) {
+    if (dx.abs() > 1) _facing = dx < 0 ? -1 : 1;
+  }
+
   /// Anel da bússola girando em volta dele: o escudo.
   void _renderShield(Canvas canvas) {
     final center = Offset(size.x / 2, size.y / 2);
     final radius = size.y * 0.62;
     final hit = _deflectFlash > 0;
     final color = hit ? const Color(0xFFFFFFFF) : grafosEdgeBfs;
+    // Brilho suave atrás do anel.
+    _glowPaint.color = color.withValues(
+      alpha: (hit ? 0.35 : 0.12 + 0.05 * math.sin(_clock * 3)) * _opacity,
+    );
+    canvas.drawCircle(center, radius + 6, _glowPaint);
     _shieldPaint
       ..strokeWidth = 2
       ..color = color.withValues(alpha: (hit ? 0.9 : 0.35) * _opacity);
@@ -345,8 +468,15 @@ class CartographerBoss extends PositionComponent {
     }
   }
 
-  /// Pontos de interrogação girando: ele se perdeu.
+  /// Pontos de interrogação girando: ele se perdeu. Com golpe crítico
+  /// pronto, um brilho dourado em volta dele.
   void _renderDizzy(Canvas canvas) {
+    if (critical) {
+      _glowPaint.color = grafosEdgePath.withValues(
+        alpha: (0.25 + 0.15 * math.sin(_clock * 8)) * _opacity,
+      );
+      canvas.drawCircle(Offset(size.x / 2, size.y / 2), size.y * 0.55, _glowPaint);
+    }
     for (var i = 0; i < 3; i++) {
       final a = _clock * 3 + i * 2 * math.pi / 3;
       final at = Offset(size.x / 2 + math.cos(a) * 22, -6 + math.sin(a) * 6);

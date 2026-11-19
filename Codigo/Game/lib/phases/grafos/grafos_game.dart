@@ -4,9 +4,15 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:flutter/widgets.dart' show KeyEventResult, Rect;
 
+import '../../shared/debug/debug_help_overlay.dart';
 import '../../shared/fx/camera_director.dart';
+import '../../shared/fx/cinematic/arena_dim.dart';
+import '../../shared/fx/cinematic/cinematic_overlay.dart';
+import '../../shared/fx/cinematic/cinematic_time.dart';
+import '../../shared/fx/contact_shadow.dart';
+import '../../shared/fx/image_vignette.dart';
 import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
 import '../../shared/phases/phase_definition.dart';
@@ -16,15 +22,20 @@ import '../../shared/player/player.dart';
 import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
+import 'audio/grafos_audio.dart';
 import 'boss/cartographer_boss.dart';
 import 'boss/cartographer_config.dart';
 import 'boss/cartographer_director.dart';
 import 'config/grafos_layout_config.dart';
+import 'fx/grafos_clips.dart';
 import 'grafos_assets.dart';
+import 'grafos_debug_keys.dart';
 import 'grafos_fx_config.dart';
 import 'grafos_phase.dart';
+import 'hazards/wind_streaks.dart';
 import 'hud/grafos_hud.dart';
 import 'world/archipelago.dart';
+import 'world/chase_guides.dart';
 import 'world/graph_island.dart';
 import 'world/graph_overlay.dart';
 
@@ -54,7 +65,19 @@ class GrafosGame extends PhaseGame
   late final CartographerBoss boss;
   late final CartographerDirector director;
   late final GrafosHud hud;
+  late final CinematicOverlay cinematicOverlay;
+  late final ArenaDim arenaDim;
+  late final ArenaDim skyMood;
+  late final WindStreaks windStreaks;
+  late final ContactShadow bossShadow;
+  late final GrafosClips clips;
+  late final TargetBeacon beacon;
+  late final ChaseTag chaseTag;
   final GraphPresentation presentation = GraphPresentation();
+  final GrafosAudio audio = GrafosAudio();
+  final CinematicTime cinematicTime = CinematicTime();
+
+  DebugHelpOverlay? _debugLegend;
 
   /// Uma ilha por vértice, na ordem de `layout.islands` (0 = principal).
   final List<GraphIsland> islands = [];
@@ -93,6 +116,8 @@ class GrafosGame extends PhaseGame
   Future<void> onLoad() async {
     images.prefix = 'assets/';
     layout = await GrafosLayoutConfig.load();
+    await audio.load();
+    clips = await GrafosClips.load();
 
     camera.viewfinder.visibleGameSize = Vector2(
       grafosVisibleWidth,
@@ -116,7 +141,14 @@ class GrafosGame extends PhaseGame
       respawnPointProvider: () => islandStandPoint(_checkpointIsland),
       onDeath: registrarMorte,
       platformIndexOf: _islandIndexOf,
-      onLanded: (footPosition, _) => _spawnLandingDust(footPosition),
+      onLanded: (footPosition, impactSpeed) {
+        _spawnLandingDust(footPosition);
+        audio.land(impactSpeed);
+      },
+      onDamaged: (_, _) => audio.playerHurt(),
+      onJumped: (air) => audio.jump(air: air),
+      onDashStarted: audio.dash,
+      onSwing: audio.swing,
       onSwordContact: (target) => director.onSwordContact(target),
       displayScale: grafosPlayerDisplayScale,
       sword: cartographerSwordTuning,
@@ -138,7 +170,80 @@ class GrafosGame extends PhaseGame
     );
     await add(cameraDirector);
 
+    await _addCinematics();
     await _addBoss();
+
+    camera.viewport.add(
+      await ImageVignette.load(
+        camera: camera,
+        assetPath: grafosVignetteAssetPath,
+        baseDarken: grafosVignetteBaseDarken,
+        opacity: grafosVignetteOpacity,
+        priority: grafosPriorityVignette,
+      ),
+    );
+  }
+
+  /// Faixas e cartão das cinemáticas, o escurecer da arena durante elas e
+  /// o escurecer do céu a cada ato.
+  Future<void> _addCinematics() async {
+    final bounds = Rect.fromLTWH(
+      -layout.canvas.width,
+      -layout.canvas.height,
+      layout.canvas.width * 3,
+      layout.canvas.height * 3,
+    );
+    arenaDim = ArenaDim(bounds: bounds, priority: grafosPriorityDim);
+    skyMood = ArenaDim(
+      bounds: bounds,
+      priority: grafosPriorityMood,
+      stiffness: 0.8,
+    );
+    await world.add(arenaDim);
+    await world.add(skyMood);
+    cinematicOverlay = CinematicOverlay(
+      camera: camera,
+      priority: grafosPriorityCinematic,
+      accent: grafosCinematicAccent,
+      accentHot: grafosCinematicAccentHot,
+      captionColor: grafosCinematicCaption,
+    );
+    await camera.viewport.add(cinematicOverlay);
+  }
+
+  @override
+  void update(double dt) {
+    super.update(cinematicTime.scale(dt));
+    _updateBossShadow();
+  }
+
+  /// A sombra do Cartógrafo fica no chão da ilha sobre a qual ele está.
+  void _updateBossShadow() {
+    if (!bossShadow.isMounted) return;
+    final island = islands[director.bossIsland];
+    bossShadow.position.setValues(boss.position.x, island.position.y);
+    bossShadow.opacity =
+        grafosBossShadowOpacity *
+        boss.visibility *
+        (boss.pose == CartographerPose.defeated ? 0 : 1);
+  }
+
+  @override
+  void pauseEngine() {
+    super.pauseEngine();
+    audio.pause();
+  }
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    audio.resume();
+  }
+
+  @override
+  void onRemove() {
+    audio.dispose();
+    super.onRemove();
   }
 
   Future<void> _addBackgroundLayers() async {
@@ -258,20 +363,44 @@ class GrafosGame extends PhaseGame
       ),
     );
     await world.add(
-      GraphVertexLayer(islands: islands, presentation: presentation),
+      GraphVertexLayer(
+        islands: islands,
+        presentation: presentation,
+        archipelago: archipelago,
+      ),
     );
+    final ring = layout.rings.last;
+    windStreaks = WindStreaks(
+      center: Vector2(layout.orbitCenter.x, layout.orbitCenter.y),
+      radiusX: ring.radiusX * 1.15,
+      radiusY: ring.radiusY * 1.15,
+    );
+    await world.add(windStreaks);
   }
 
   Future<void> _addBoss() async {
     boss = CartographerBoss(position: islandStandPoint(0));
     await world.add(boss);
+    bossShadow = await ContactShadow.load(
+      width: grafosBossShadowWidth,
+      baseOpacity: 0,
+      priority: grafosPriorityBossShadow,
+    );
+    await world.add(bossShadow);
+
+    beacon = TargetBeacon(islands: islands);
+    chaseTag = ChaseTag(follow: () => player.position, islands: islands);
+    await world.add(beacon);
+    await world.add(chaseTag);
 
     hud = GrafosHud(
       playerHp: () => player.hp,
       actLabel: () => director.actLabel,
       bossHp: () => director.hpFraction,
       bossExposed: () => director.exposedFraction,
-      hidden: () => false,
+      bossThresholds: () => director.thresholds,
+      hidden: () => director.hudHidden,
+      target: _targetOnScreen,
     );
     await camera.viewport.add(hud);
 
@@ -279,12 +408,23 @@ class GrafosGame extends PhaseGame
       world: world,
       layout: layout,
       archipelago: archipelago,
+      islands: islands,
       presentation: presentation,
       boss: boss,
       player: player,
       hud: hud,
       cameraDirector: cameraDirector,
+      overlay: cinematicOverlay,
+      dim: arenaDim,
+      mood: skyMood,
+      time: cinematicTime,
+      wind: windStreaks,
+      audio: audio,
+      clips: clips,
+      beacon: beacon,
+      chaseTag: chaseTag,
       onVictory: onPhaseCompleted,
+      onIslandCollapsed: (_) => _checkpointIsland = 0,
       onRestart: () {
         registrarMorte();
         _checkpointIsland = 0;
@@ -294,6 +434,17 @@ class GrafosGame extends PhaseGame
       random: random,
     );
     await add(director);
+  }
+
+  /// Onde o alvo da perseguição aparece na tela (para a seta do HUD).
+  (Vector2, String)? _targetOnScreen() {
+    final target = director.chaseTarget;
+    if (target == null) return null;
+    final at = islands[target].position - Vector2(0, 60);
+    return (
+      camera.localToGlobal(at),
+      GrafosLayoutConfig.vertexLabel(target),
+    );
   }
 
   int? _islandIndexOf(PlayerPlatform platform) {
@@ -347,11 +498,41 @@ class GrafosGame extends PhaseGame
       return KeyEventResult.handled;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.keyR) {
-      player.onPlayerDeath();
-      return KeyEventResult.handled;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.keyR:
+        player.onPlayerDeath();
+      case LogicalKeyboardKey.keyN:
+        director.skipAct();
+      case LogicalKeyboardKey.keyB:
+        director.forceSearch();
+      case LogicalKeyboardKey.keyG:
+        director.debugFinalDive();
+      case LogicalKeyboardKey.keyK:
+        director.spawnStain();
+      case LogicalKeyboardKey.keyP:
+        director.debugDamage(3);
+      case LogicalKeyboardKey.keyM:
+        presentation.showDegrees = !presentation.showDegrees;
+      case LogicalKeyboardKey.keyH:
+        _toggleDebugLegend();
+      default:
+        return KeyEventResult.ignored;
     }
+    return KeyEventResult.handled;
+  }
 
-    return KeyEventResult.ignored;
+  void _toggleDebugLegend() {
+    final legend = _debugLegend;
+    if (legend != null) {
+      legend.removeFromParent();
+      _debugLegend = null;
+      return;
+    }
+    final created = DebugHelpOverlay(
+      position: Vector2(16, 120),
+      lines: grafosDebugLegend,
+    )..priority = grafosPriorityDebug;
+    _debugLegend = created;
+    camera.viewport.add(created);
   }
 }

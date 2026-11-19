@@ -64,4 +64,68 @@ void main() {
       isFalse,
     );
   });
+
+  test('wind makes tangential edges one-way and keeps radial ones', () {
+    const wind = WindRule(centerX: 0, centerY: 0, clockwise: true);
+    // Em cima do centro, o vento horário (y para baixo) sopra para a direita.
+    const left = VertexGeometry(x: -50, groundY: -300, halfWidth: 40);
+    const right = VertexGeometry(x: 50, groundY: -300, halfWidth: 40);
+    expect(wind.flowOf(left, right), EdgeFlow.forward);
+    expect(wind.flowOf(right, left), EdgeFlow.backward);
+    const inner = VertexGeometry(x: 0, groundY: -150, halfWidth: 40);
+    expect(wind.flowOf(inner, left), EdgeFlow.both);
+
+    final graph = ArchipelagoGraph.fromGeometry(
+      [left, right, inner],
+      const ReachRule(maxGap: 300, maxRise: 300),
+      wind: wind,
+    );
+    expect(graph.isDirected, isTrue);
+    expect(graph.hasEdge(0, 1), isTrue);
+    expect(graph.hasEdge(1, 0), isFalse);
+    expect(graph.linked(1, 0), isTrue);
+    expect(graph.degree(0), 2);
+    expect(graph.distance(1, 0), 2);
+  });
+
+  test('BFS follows one-way edges only forwards', () {
+    final g = ArchipelagoGraph.fromEdges(3, [(1, 2)], oneWay: [(0, 1)]);
+    expect(g.distance(0, 2), 2);
+    expect(g.distance(2, 0), isNull);
+    expect(g.flowOf((0, 1)), EdgeFlow.forward);
+  });
+
+  test('Dijkstra avoids the stormy short path and keeps the heap sorted', () {
+    // 0 - 3 é direto mas pesa 5; 0 - 1 - 2 - 3 custa 3.
+    final g = ArchipelagoGraph.fromEdges(4, [(0, 1), (1, 2), (2, 3), (0, 3)]);
+    int weight(int a, int b) => edgeOf(a, b) == (0, 3) ? 5 : 1;
+    final trace = runSearch(
+      g,
+      SearchKind.dijkstra,
+      0,
+      goal: 3,
+      weightOf: weight,
+    );
+    expect(trace.pathTo(3), [0, 1, 2, 3]);
+    expect(trace.steps.last.cost, 3);
+    expect(pathCost(trace.pathTo(3), weight), 3);
+    expect(trace.steps.first.frontier, [1, 3]);
+    expect(trace.steps.first.frontierCosts, [1, 5]);
+    for (final step in trace.steps) {
+      final costs = step.frontierCosts;
+      for (var i = 1; i < costs.length; i++) {
+        expect(costs[i], greaterThanOrEqualTo(costs[i - 1]));
+      }
+    }
+
+    final weighted = g.weighted((e) => weight(e.$1, e.$2));
+    expect(weighted.edgeCount, 4);
+  });
+
+  test('the DFS stack shows each vertex once, nearest the top', () {
+    final trace = runSearch(graph, SearchKind.dfs, 0);
+    for (final step in trace.steps) {
+      expect(step.frontier.toSet().length, step.frontier.length);
+    }
+  });
 }

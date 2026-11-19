@@ -35,10 +35,38 @@ class Archipelago extends Component {
   /// Quanto [speed] anda por segundo rumo a [targetSpeed].
   double speedEase = 1.5;
 
-  late ArchipelagoGraph graph = layout.graphAt(orbitTime);
   late List<VertexGeometry> geometry = layout.geometryAt(orbitTime);
+  late ArchipelagoGraph graph = ArchipelagoGraph.fromGeometry(
+    geometry,
+    layout.reach,
+    wind: _wind,
+    blocked: blocked,
+  );
+
+  /// Arestas cortadas pelo Cartógrafo (Corte de Aresta): somem do grafo
+  /// até a rodada acabar.
+  final Set<Edge> blocked = {};
+
+  /// Vento do Ato II: com ele, o grafo é direcionado.
+  WindRule? _wind;
+  WindRule? get wind => _wind;
+  set wind(WindRule? value) {
+    _wind = value;
+    rebuildGraph();
+  }
 
   bool get isFrozen => speed == 0 && targetSpeed == 0;
+
+  /// Recalcula o grafo a partir das posições atuais (ao trocar o vento com
+  /// o mapa parado).
+  void rebuildGraph() {
+    graph = ArchipelagoGraph.fromGeometry(
+      geometry,
+      layout.reach,
+      wind: _wind,
+      blocked: blocked,
+    );
+  }
 
   @override
   void update(double dt) {
@@ -53,10 +81,19 @@ class Archipelago extends Component {
 
     orbitTime += speed * dt;
     geometry = layout.geometryAt(orbitTime);
-    graph = ArchipelagoGraph.fromGeometry(geometry, layout.reach);
+    rebuildGraph();
 
     final rider = player;
     final riding = rider != null && rider.isOnGround ? standingIsland : null;
+    final ground = riding == null ? null : islands[riding];
+    if (ground != null && !ground.isSolid) {
+      // Ilha que cedeu: não carrega mais ninguém.
+      return _moveIslands(null, null);
+    }
+    _moveIslands(rider, riding);
+  }
+
+  void _moveIslands(Player? rider, int? riding) {
     for (final island in islands) {
       final g = geometry[island.index];
       final dx = g.x - island.position.x;
