@@ -35,9 +35,13 @@ authors:
     family-names: Ribeiro da Mota
     given-names: Rosilane
 keywords:
-  - 
-  - 
-repository-code: 
+  - Fightcodex
+  - Estrutura de dados
+  - Educacional
+  - Grafos
+  - IA
+  - Pixel Art
+repository-code: https://github.com/ICEI-PUC-Minas-CC-TI/plmg-cc-2026-2-ti4-plug-cc-2026-2-ti4-group-14.git
 license: CC-BY-4.0
 version: 1.0.0
 date-released: 2026-02-27
