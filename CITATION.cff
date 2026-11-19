@@ -3,7 +3,7 @@ message: Please cite this software using these metadata.
 # title: Sigla/Nome + descricao curta (ate 80 caracteres)
 title: "FightCodex - Jogo educativo de estruturas de dados e algoritmos"
 # abstract: Descricao completa do projeto (ate 500 caracteres)
-abstract: "[Descricao completa do projeto, ate 500 caracteres. Descreva o objetivo, a solucao proposta, as tecnologias utilizadas e os principais resultados.]"
+abstract: "O FightCodex é um jogo educativo que transforma o aprendizado de estruturas de dados e algoritmos em uma aventura interativa. Em um universo inspirado em jogos de plataforma, o jogador explora cenários, interage com personagens, descobre conteúdos e supera desafios que envolvem conceitos da computação. Desenvolvido com Flutter, Flame e Dart, utiliza Java, Spring Boot, SQLite e PostgreSQL para oferecer autenticação, armazenamento local e sincronização de progresso."
 # Adicione ou remova autores conforme a composicao da equipe.
 # Para cada integrante, preencha family-names com o sobrenome e given-names com os demais nomes.
 # Mantenha os professores como autores quando essa for a orientacao da disciplina.
