@@ -1,9 +1,9 @@
-// Os golpes do Cartógrafo: projéteis que correm pelo grafo na ordem de um
-// algoritmo e o mergulho dele de ilha em ilha. Mesmo molde do Golpe da
-// Raiz da Árvore — telegrafia (o mapa mostra por onde o golpe vai passar),
-// liberação (ele lança), percurso (o golpe anda pelo grafo) e desfecho
-// (ele mergulha e fica exposto; quem passou sem levar dano ganha o
-// crítico, e quem apara um mergulho no pouso também).
+// Os feitiços do Cartógrafo que não são rotas: o Eco de Camadas (runas
+// explodindo camada por camada da BFS) e o Mergulho (mergulhos com alvo e
+// tempo sorteados, para testar a reação). Mesmo molde do Golpe da Raiz da
+// Árvore — telegrafia, liberação (ele conjura), percurso e desfecho (ele
+// fica exposto; quem passou sem levar dano, ou aparou um mergulho, ganha o
+// crítico).
 
 import 'dart:math' as math;
 import 'dart:ui' show Color;
@@ -19,7 +19,6 @@ import '../audio/grafos_audio.dart';
 import '../config/grafos_layout_config.dart';
 import '../fx/grafos_clips.dart';
 import '../grafos_fx_config.dart';
-import '../graph/graph_search.dart';
 import '../hazards/ink_shard.dart';
 import '../world/archipelago.dart';
 import '../world/chase_guides.dart';
@@ -30,21 +29,13 @@ import 'cartographer_boss.dart';
 import 'cartographer_config.dart';
 
 enum StrikeKind {
-  branchVolley(
-    'LEQUE EM LARGURA',
-    'os estilhacos se dividem em cada ilha, camada por camada · desvie ou corte',
+  layerEcho(
+    'ECO DE CAMADAS',
+    'as runas explodem camada por camada da BFS · fuja para uma camada que ja explodiu',
   ),
-  deepDive(
-    'MERGULHO EM PROFUNDIDADE',
-    'ele mergulha pela DFS com o vento · apare com a espada no pouso',
-  ),
-  costBarrage(
-    'BOMBARDEIO DE CUSTO',
-    'as bombas caem na ordem do Dijkstra · tempestades atrasam · estoure no ar',
-  ),
-  finalDive(
-    'MERGULHO FINAL',
-    'ele mergulha na sua ilha · apare um pouso com a espada',
+  dive(
+    'MERGULHO',
+    'ele mergulha sem aviso na sua ilha ou numa vizinha · desvie ou apare no pouso',
   );
 
   const StrikeKind(this.title, this.caption);
@@ -56,7 +47,7 @@ enum StrikeKind {
 enum StrikeStage { idle, gaze, windup, travel, aftermath }
 
 /// Como o golpe terminou: em que ilha ele ficou exposto, por quanto tempo e
-/// se o primeiro golpe da espada é crítico. Null: ele não fica exposto.
+/// se o primeiro golpe da espada é crítico.
 class StrikeResult {
   const StrikeResult({
     required this.island,
@@ -118,7 +109,7 @@ class CartographerStrikes extends Component {
   final math.Random _random;
 
   /// Chamado no fim do golpe.
-  void Function(StrikeResult? result)? onFinished;
+  void Function(StrikeResult result)? onFinished;
 
   StrikeStage _stage = StrikeStage.idle;
   StrikeStage get stage => _stage;
@@ -150,9 +141,6 @@ class CartographerStrikes extends Component {
   final List<InkShard> _shards = [];
   Iterable<InkShard> get shards => _shards;
 
-  /// Projéteis a caminho de cada ilha (a marca dela fica vermelha).
-  final Map<int, int> _incoming = {};
-
   // --- Mergulho ---------------------------------------------------------------
 
   bool _diving = false;
@@ -176,63 +164,58 @@ class CartographerStrikes extends Component {
   int? get diveTarget => _diving ? _diveTo : null;
   bool get isDiving => _diving;
 
-  // --- Leque em Largura -------------------------------------------------
+  /// Mergulhos que ainda faltam, a pausa antes do próximo e o tempo de
+  /// mira sorteado de cada um (para os testes).
+  int _divesLeft = 0;
+  double _pause = 0;
+  final List<double> _aims = [];
+  List<double> get aims => _aims;
 
+  /// Mergulhos deste golpe (3 + o ato) e se é o Ato III (mira mais curta).
+  int _diveCount = 0;
+  bool _late = false;
+  int get diveCount => _diveCount;
+
+  // --- Eco de Camadas ------------------------------------------------------
+
+  /// Camada (distância BFS) de cada ilha a partir da ilha dele.
   Map<int, int> _layers = const {};
   Map<int, int> get layers => _layers;
-  final Map<int, List<int>> _children = {};
-  Map<int, List<int>> get volleyTree => _children;
-  int _volleysFired = 0;
-  int get volleysFired => _volleysFired;
-  bool _ending = false;
 
-  // --- Mergulho em Profundidade --------------------------------------------
+  /// (instante da explosão, ilha), em ordem.
+  final List<(double, int)> _runes = [];
+  List<(double, int)> get runes => _runes;
+  int _nextWarn = 0;
+  int _nextBurst = 0;
+  final Set<int> _warned = {};
 
-  List<int> _tour = const [];
-  final Map<int, int> _order = {};
-  List<int> get tour => _tour;
-  int _move = 0;
-  int get diveMove => _move;
-
-  // --- Bombardeio de Custo -----------------------------------------------
-
-  /// (lançamento, ilha, custo), em ordem de lançamento.
-  final List<(double, int, int)> _bombs = [];
-  List<(double, int, int)> get bombs => _bombs;
-  int _nextBomb = 0;
-  final Set<int> _bombed = {};
-  Set<int> get bombed => _bombed;
-
-  // --- Mergulho Final ------------------------------------------------------
-
-  int _finalLeft = 0;
-
-  /// Ilha que a seta do HUD aponta no Mergulho Final.
-  int? get finalTarget => _kind == StrikeKind.finalDive
-      ? (_diving ? _diveTo : _bossIsland)
-      : null;
+  /// Ilhas cujas runas já explodiram (ficam seguras).
+  final Set<int> _echoed = {};
+  Set<int> get echoed => _echoed;
 
   int get playerVertex =>
       archipelago.standingIsland ?? archipelago.nearestIsland(player.position);
+
+  /// Ilha que a seta do HUD aponta no Mergulho.
+  int? get diveMarker =>
+      _kind == StrikeKind.dive && _diving ? _diveTo : null;
 
   // ---------------------------------------------------------------------------
   // Começo: telegrafia
   // ---------------------------------------------------------------------------
 
-  /// Começa [kind] com o mapa já fixado; [bossIsland] é onde ele está.
-  /// Devolve false se o golpe não faz sentido agora (ex.: o player numa
-  /// ilha isolada).
-  bool begin(StrikeKind kind, {int bossIsland = 0}) {
+  /// Começa [kind] com o mapa já fixado; [bossIsland] é onde ele está e
+  /// [actIndex] deixa o Mergulho mais longo e rápido no Ato III. Devolve
+  /// false se o golpe não faz sentido agora.
+  bool begin(StrikeKind kind, {int bossIsland = 0, int actIndex = 0}) {
     _kind = kind;
     _t = 0;
     _reset();
     _bossIsland = bossIsland;
 
     final ok = switch (kind) {
-      StrikeKind.branchVolley => _planVolley(bossIsland),
-      StrikeKind.deepDive => _planDive(bossIsland),
-      StrikeKind.costBarrage => _planBarrage(bossIsland),
-      StrikeKind.finalDive => _planFinal(),
+      StrikeKind.layerEcho => _planEcho(bossIsland),
+      StrikeKind.dive => _planDives(actIndex),
     };
     if (!ok) {
       _kind = null;
@@ -241,20 +224,14 @@ class CartographerStrikes extends Component {
     }
 
     // O cartão com a regra só na primeira vez; depois, só o nome.
-    final first = _explained.add(kind) || kind == StrikeKind.finalDive;
+    final first = _explained.add(kind);
     _stage = StrikeStage.gaze;
-    _gazeTotal = kind == StrikeKind.finalDive
-        ? strikeFinalGaze
-        : first
-        ? strikeGaze
-        : strikeGazeShort;
+    _gazeTotal = first ? strikeGaze : strikeGazeShort;
     _timer = _gazeTotal;
     if (first) {
       overlay
         ..letterbox = true
-        ..mode = kind == StrikeKind.finalDive
-            ? CinematicTextMode.card
-            : CinematicTextMode.banner
+        ..mode = CinematicTextMode.banner
         ..title = kind.title
         ..caption = kind.caption;
     }
@@ -276,137 +253,54 @@ class CartographerStrikes extends Component {
 
   void _reset() {
     _clearShards();
-    _incoming.clear();
     _diving = false;
     _holding = false;
     _afterDive = null;
     _dives = 0;
+    _divesLeft = 0;
+    _pause = 0;
+    _aims.clear();
     _layers = const {};
-    _children.clear();
-    _volleysFired = 0;
-    _ending = false;
-    _tour = const [];
-    _order.clear();
-    _move = 0;
-    _bombs.clear();
-    _nextBomb = 0;
-    _bombed.clear();
-    _finalLeft = 0;
+    _runes.clear();
+    _nextWarn = 0;
+    _nextBurst = 0;
+    _warned.clear();
+    _echoed.clear();
     _tookHit = false;
     presentation.clearStrike();
   }
 
   Color get _color => switch (_kind) {
-    StrikeKind.branchVolley => grafosEdgeBfs,
-    StrikeKind.deepDive => grafosEdgeDfs,
-    StrikeKind.costBarrage => grafosLightning,
-    StrikeKind.finalDive => grafosHudDanger,
+    StrikeKind.layerEcho => grafosEdgeBfs,
+    StrikeKind.dive => grafosHudDanger,
     null => grafosEdgeBfs,
   };
 
-  /// Leque em Largura: ele salta para uma ilha a 2–3 saltos do player e a
-  /// árvore da BFS a partir dela diz por onde os estilhaços se dividem.
-  bool _planVolley(int bossIsland) {
-    final graph = archipelago.graph;
-    final fromPlayer = graph.distancesFrom(playerVertex);
-    final candidates = [
-      for (final MapEntry(key: v, value: d) in fromPlayer.entries)
-        if (d >= 2 && d <= 3 && graph.degree(v) >= 2) v,
-    ];
-    final source = candidates.isEmpty
-        ? bossIsland
-        : candidates[_random.nextInt(candidates.length)];
-    final layers = graph.distancesFrom(source);
+  /// Eco de Camadas: as camadas da BFS a partir da ilha dele. A camada d
+  /// explode em [strikeEchoLead] + (d - 1) × [strikeEchoLayerGap].
+  bool _planEcho(int bossIsland) {
+    final layers = archipelago.graph.distancesFrom(bossIsland);
     if (layers.values.fold(0, math.max) < 1) return false;
-    _source = source;
+    _source = bossIsland;
     _layers = layers;
     for (final MapEntry(key: v, value: d) in layers.entries) {
       if (d == 0) continue;
-      // Pai na BFS: o vizinho da camada anterior mais perto em x.
-      final parents = [
-        for (final u in graph.neighbors(v))
-          if (layers[u] == d - 1) u,
-      ]..sort(
-          (a, b) => (islands[a].position.x - islands[v].position.x)
-              .abs()
-              .compareTo((islands[b].position.x - islands[v].position.x).abs()),
-        );
-      if (parents.isEmpty) continue;
-      _children.putIfAbsent(parents.first, () => []).add(v);
+      _runes.add((strikeEchoLead + (d - 1) * strikeEchoLayerGap, v));
     }
-    presentation
-      ..strikeEdges = {
-        for (final MapEntry(key: p, value: cs) in _children.entries)
-          for (final c in cs) edgeOf(p, c),
-      }
-      ..strikeColor = grafosEdgeBfs;
-    _blinkBossTo(source);
+    _runes.sort((a, b) => a.$1.compareTo(b.$1));
+    presentation.strikeColor = grafosEdgeBfs;
+    _blinkBossTo(bossIsland);
     return true;
   }
 
-  /// Mergulho em Profundidade: a volta da DFS a partir da ilha dele, pelas
-  /// arestas de saída (a favor do vento). Desce por um vizinho, depois pelo
-  /// vizinho dele... e, sem saída, volta pela pilha.
-  bool _planDive(int bossIsland) {
-    final graph = archipelago.graph;
-    final tour = <int>[];
-    final visited = <int>{};
-    final treeEdges = <Edge>{};
-    void visit(int v) {
-      if (tour.length > strikeDiveMaxMoves) return;
-      visited.add(v);
-      _order[v] = _order.length + 1;
-      tour.add(v);
-      for (final n in graph.neighbors(v)) {
-        if (visited.contains(n) || tour.length > strikeDiveMaxMoves) continue;
-        treeEdges.add(edgeOf(v, n));
-        visit(n);
-        if (tour.length <= strikeDiveMaxMoves) tour.add(v);
-      }
-    }
-
-    visit(bossIsland);
-    if (tour.length < 3) return false;
-    _source = bossIsland;
-    _tour = tour;
-    presentation
-      ..strikeEdges = treeEdges
-      ..strikeColor = grafosEdgeDfs;
-    return true;
-  }
-
-  /// Bombardeio de Custo: tempestades novas e o Dijkstra a partir da ilha
-  /// dele marca quando cada bomba cai.
-  bool _planBarrage(int bossIsland) {
-    final graph = archipelago.graph;
-    if (graph.neighbors(bossIsland).isEmpty) return false;
-    _source = bossIsland;
-    presentation.storms.clear();
-    final edges = graph.edges.toList()..shuffle(_random);
-    for (final e in edges.take(strikeBarrageStorms)) {
-      presentation.storms[e] = stormWeight;
-    }
-    presentation.showWeights = true;
-    final trace = runSearch(
-      graph,
-      SearchKind.dijkstra,
-      bossIsland,
-      weightOf: presentation.weightOf,
-    );
-    for (final step in trace.steps) {
-      if (step.vertex == bossIsland) continue;
-      final land = strikeBarrageLead + step.cost! * strikeBarrageUnit;
-      _bombs.add((land - strikeBombFlight, step.vertex, step.cost!));
-    }
-    _bombs.sort((a, b) => a.$1.compareTo(b.$1));
-    return _bombs.length >= 2;
-  }
-
-  /// Mergulho Final: ele espera na ilha principal e mergulha no player.
-  bool _planFinal() {
+  /// Mergulho: ele espera sobre a ilha principal e mergulha
+  /// [strikeDiveBaseCount] + ato vezes.
+  bool _planDives(int actIndex) {
     if (archipelago.graph.vertexCount < 2) return false;
     _source = _bossIsland ?? 0;
-    _finalLeft = strikeFinalDives;
+    _diveCount = strikeDiveBaseCount + actIndex;
+    _divesLeft = _diveCount;
+    _late = actIndex >= 2;
     return true;
   }
 
@@ -433,17 +327,15 @@ class CartographerStrikes extends Component {
         _t += dt;
         _follow();
         switch (_kind!) {
-          case StrikeKind.branchVolley:
-            _travelVolley();
-          case StrikeKind.costBarrage:
-            _travelBarrage();
-          case StrikeKind.deepDive || StrikeKind.finalDive:
-            break;
+          case StrikeKind.layerEcho:
+            _travelEcho();
+          case StrikeKind.dive:
+            _travelDives(dt);
         }
         _refreshTags();
       case StrikeStage.aftermath:
         _timer -= dt;
-        if (_timer <= 0) _finish(_result);
+        if (_timer <= 0) _finish(_result!);
       case StrikeStage.idle:
         break;
     }
@@ -461,26 +353,18 @@ class CartographerStrikes extends Component {
 
   void _windup() {
     _stage = StrikeStage.windup;
-    // As faixas saem para o player ver o mapa; o Mergulho Final mantém o
-    // cartão até a liberação.
-    if (_kind != StrikeKind.finalDive) {
-      overlay
-        ..letterbox = false
-        ..title = ''
-        ..caption = '';
-    }
+    overlay
+      ..letterbox = false
+      ..title = ''
+      ..caption = '';
     dim.target = 0;
-    boss.attack(onRelease: _release);
+    boss.cast(onRelease: _release);
   }
 
   void _release() {
     if (_stage != StrikeStage.windup) return;
     _stage = StrikeStage.travel;
     _t = 0;
-    overlay
-      ..letterbox = false
-      ..title = ''
-      ..caption = '';
     time.hitStop(0.07);
     world.add(
       clips.make(
@@ -495,22 +379,15 @@ class CartographerStrikes extends Component {
       ..punch(Vector2(0, 1), amount: 10);
     audio.shock();
     switch (_kind!) {
-      case StrikeKind.branchVolley:
-        announce('DESVIE OU CORTE OS ESTILHACOS!');
-      case StrikeKind.deepDive:
-        _move = 0;
-        _diveAlongTour();
-      case StrikeKind.costBarrage:
-        announce('AS BOMBAS VEM NA ORDEM DO CUSTO!');
-      case StrikeKind.finalDive:
-        beacon
-          ..island = _bossIsland
-          ..color = grafosHudDanger;
-        _nextFinalDive();
+      case StrikeKind.layerEcho:
+        announce('AS RUNAS EXPLODEM POR CAMADAS!');
+      case StrikeKind.dive:
+        announce('ELE VAI MERGULHAR · FIQUE ATENTO');
+        _pause = _roll(strikeDivePauseMin, strikeDivePauseMax);
     }
   }
 
-  // --- Mergulho (o motor dos quatro golpes) ---------------------------------
+  // --- Mergulho (o motor) ---------------------------------------------------
 
   /// Ele agacha mirando a ilha [to] (marca vermelha no chão), salta num
   /// arco e pousa: o pouso machuca quem está perto e solta estilhaços
@@ -643,9 +520,7 @@ class CartographerStrikes extends Component {
     _finish(
       StrikeResult(
         island: v,
-        exposed: _kind == StrikeKind.finalDive
-            ? strikeFinalExposed
-            : strikeParryExposed,
+        exposed: strikeParryExposed,
         critical: true,
         parried: true,
       ),
@@ -653,188 +528,114 @@ class CartographerStrikes extends Component {
     return true;
   }
 
-  /// Fim do golpe: ele mergulha em [island] e cai exausto lá.
-  void _endWithDive(int island) {
-    _ending = true;
-    _dive(
-      island,
-      then: () => _aftermath(
-        StrikeResult(
-          island: island,
-          exposed: strikeExposedDuration,
-          critical: !_tookHit,
-        ),
-      ),
-    );
-  }
+  // --- Mergulho: alvo e tempo sorteados -------------------------------------
 
-  // --- Leque em Largura --------------------------------------------------
-
-  void _travelVolley() {
-    while (_volleysFired < strikeVolleyStarts.length &&
-        _t >= strikeVolleyStarts[_volleysFired]) {
-      _volleysFired++;
-      boss.attack(onRelease: () {});
-      world.add(
-        clips.make(GrafosClip.ring, islands[_source].position, scale: 2, priority: grafosPriorityHazards),
-      );
-      _branchFrom(_source);
-    }
-    if (_ending || _diving) return;
-    if (_volleysFired < strikeVolleyStarts.length || _shards.isNotEmpty) {
-      return;
-    }
-    // Sem estilhaços, ele mergulha exausto a um salto do player: o vizinho
-    // dele na camada anterior (mais perto da origem do leque).
-    final here = playerVertex;
-    final d = _layers[here];
-    var rest = here;
-    if (d != null && d > 0) {
-      for (final n in archipelago.graph.neighbors(here)) {
-        if (_layers[n] == d - 1) {
-          rest = n;
-          break;
-        }
+  /// Entre um mergulho e outro, uma pausa sorteada; depois ele agacha
+  /// mirando a ilha do player ou uma vizinha, com o tempo de mira sorteado.
+  /// Sem nenhum aparo, ele cai exausto onde pousou por último.
+  void _travelDives(double dt) {
+    if (_diving) return;
+    if (_divesLeft <= 0) {
+      if (_stage == StrikeStage.travel) {
+        _aftermath(
+          StrikeResult(
+            island: _bossIsland ?? 0,
+            exposed: strikeExposedDuration,
+            critical: !_tookHit,
+          ),
+        );
       }
-    }
-    _endWithDive(rest);
-  }
-
-  /// Um estilhaço sai de [v] para cada filho dela na árvore da BFS; ao
-  /// chegar, ele se divide de novo.
-  void _branchFrom(int v) {
-    final kids = _children[v];
-    if (kids == null || kids.isEmpty) return;
-    for (final child in kids) {
-      _incoming[child] = (_incoming[child] ?? 0) + 1;
-      _addShard(
-        InkShard.flight(
-          clips: clips,
-          from: _standBody(v),
-          to: _standBody(child),
-          duration: strikeVolleyHop,
-          arc: strikeVolleyArc,
-          onArrive: () {
-            _incoming[child] = math.max(0, (_incoming[child] ?? 1) - 1);
-            if (_stage != StrikeStage.travel) return;
-            world.add(
-              clips.make(GrafosClip.splash, _standBody(child), scale: 1.1, priority: grafosPriorityHazards),
-            );
-            _branchFrom(child);
-          },
-          onPopped: () =>
-              _incoming[child] = math.max(0, (_incoming[child] ?? 1) - 1),
-        ),
-      );
-    }
-    audio
-      ..shardFire()
-      ..searchStep(_layers[v] ?? 0);
-  }
-
-  // --- Mergulho em Profundidade -------------------------------------------
-
-  void _diveAlongTour() {
-    if (_move + 1 >= _tour.length) {
-      // Fim da volta: tonto, no chão da última ilha.
-      presentation.strikeDone.addAll(_tour);
-      _aftermath(
-        StrikeResult(
-          island: _tour.last,
-          exposed: strikeExposedDuration,
-          critical: !_tookHit,
-        ),
-      );
       return;
     }
-    _dive(
-      _tour[_move + 1],
-      then: () {
-        final v = _tour[_move + 1];
-        // Passou pela última vez por essa ilha: ela fica segura.
-        if (!_tour.skip(_move + 2).contains(v)) presentation.strikeDone.add(v);
-        _move++;
-        _diveAlongTour();
-      },
-    );
-  }
-
-  // --- Bombardeio de Custo -----------------------------------------------
-
-  void _travelBarrage() {
-    while (_nextBomb < _bombs.length && _bombs[_nextBomb].$1 <= _t) {
-      final (_, v, _) = _bombs[_nextBomb++];
-      _launchBomb(v);
-    }
-    if (_ending || _diving) return;
-    if (_nextBomb < _bombs.length || _shards.any((s) => s.bomb)) return;
-    // Fim das bombas: ele mergulha na ilha do player.
-    announce('ELE MERGULHA! APARE NO POUSO');
-    _endWithDive(playerVertex);
-  }
-
-  void _launchBomb(int v) {
-    final island = islands[v];
-    final mark = LandingMark(
-      ground: () => island.position,
-      halfWidth: island.size.x / 2,
-      duration: strikeBombFlight,
-    );
-    world.add(mark);
-    _incoming[v] = (_incoming[v] ?? 0) + 1;
-    boss.attack(onRelease: () {});
-    _addShard(
-      InkShard.flight(
-        clips: clips,
-        from: boss.handPosition,
-        to: island.position - Vector2(0, 12),
-        duration: strikeBombFlight,
-        arc: strikeBombArc,
-        bomb: true,
-        onArrive: () {
-          _incoming[v] = math.max(0, (_incoming[v] ?? 1) - 1);
-          if (_stage != StrikeStage.travel) return;
-          _bombLands(v);
-        },
-        onPopped: () {
-          _incoming[v] = math.max(0, (_incoming[v] ?? 1) - 1);
-          mark.removeFromParent();
-        },
-      ),
-    );
-    audio.bombWhistle();
-  }
-
-  void _bombLands(int v) {
-    final ground = islands[v].position;
-    _bombed.add(v);
-    presentation.strikeDone.add(v);
-    world.add(clips.make(GrafosClip.bolt, ground, scale: 2.0, priority: grafosPriorityHazards));
-    world.add(clips.make(GrafosClip.ring, ground, scale: 1.8, priority: grafosPriorityHazards));
-    audio.lightningStrike();
-    cameraDirector.shake(amplitude: 4, duration: 0.2);
-    if (_onIsland(v)) {
-      _hurt('bombardeio de custo', player.position.x < ground.x ? -1 : 1);
-    }
-  }
-
-  // --- Mergulho Final -------------------------------------------------------
-
-  void _nextFinalDive() {
-    if (_finalLeft <= 0) {
-      // Cinco mergulhos sem aparo: ele cai exausto onde pousou.
-      final v = _bossIsland ?? 0;
-      _aftermath(StrikeResult(island: v, exposed: strikeExposedDuration));
-      return;
-    }
-    _finalLeft--;
-    final target = playerVertex;
-    beacon.island = target;
+    _pause -= dt;
+    if (_pause > 0) return;
+    _divesLeft--;
+    final target = _pickDiveTarget();
+    final aim = _late
+        ? _roll(strikeDiveAimMinLate, strikeDiveAimMaxLate)
+        : _roll(strikeDiveAimMin, strikeDiveAimMax);
+    _aims.add(aim);
+    beacon
+      ..island = target
+      ..color = grafosHudDanger;
     _dive(
       target,
-      crouch: strikeFinalCrouch,
-      then: _nextFinalDive,
+      crouch: aim,
+      then: () => _pause = _roll(strikeDivePauseMin, strikeDivePauseMax),
     );
+  }
+
+  /// A ilha do player (chance [strikeDiveOnPlayer]) ou uma vizinha dela.
+  int _pickDiveTarget() {
+    final here = playerVertex;
+    final graph = archipelago.graph;
+    final near = [
+      for (var v = 0; v < graph.vertexCount; v++)
+        if (v != here && graph.linked(here, v) && islands[v].isSolid) v,
+    ];
+    if (near.isEmpty || _random.nextDouble() < strikeDiveOnPlayer) return here;
+    return near[_random.nextInt(near.length)];
+  }
+
+  double _roll(double min, double max) =>
+      min + _random.nextDouble() * (max - min);
+
+  // --- Eco de Camadas ----------------------------------------------------
+
+  void _travelEcho() {
+    // Aviso: a marca no chão da ilha antes de a runa explodir.
+    while (_nextWarn < _runes.length &&
+        _runes[_nextWarn].$1 - strikeEchoWarning <= _t) {
+      final (_, v) = _runes[_nextWarn++];
+      _warned.add(v);
+      final island = islands[v];
+      world.add(
+        LandingMark(
+          ground: () => island.position,
+          halfWidth: island.size.x / 2,
+          duration: strikeEchoWarning,
+        ),
+      );
+    }
+    int? layer;
+    while (_nextBurst < _runes.length && _runes[_nextBurst].$1 <= _t) {
+      final (_, v) = _runes[_nextBurst++];
+      _echoBurst(v);
+      layer = _layers[v];
+    }
+    if (layer != null) {
+      // Uma camada inteira de uma vez: ele ergue o mapa a cada uma.
+      if (!boss.isActing) boss.cast(onRelease: () {});
+      audio
+        ..geyser()
+        ..searchStep(layer);
+      cameraDirector.shake(amplitude: 4, duration: 0.25);
+    }
+    if (_nextBurst < _runes.length || _stage != StrikeStage.travel) return;
+    // Fim das runas: ele cai exausto na ilha dele.
+    _aftermath(
+      StrikeResult(
+        island: _source,
+        exposed: strikeExposedDuration,
+        critical: !_tookHit,
+      ),
+    );
+  }
+
+  /// A runa da ilha [v] explode: machuca quem está nela.
+  void _echoBurst(int v) {
+    final ground = islands[v].position;
+    _echoed.add(v);
+    presentation.strikeDone.add(v);
+    world.add(
+      clips.make(GrafosClip.geyser, ground, scale: 1.2, priority: grafosPriorityHazards),
+    );
+    world.add(
+      clips.make(GrafosClip.ring, ground, scale: 1.6, priority: grafosPriorityHazards),
+    );
+    if (_onIsland(v)) {
+      _hurt('eco de camadas', player.position.x < ground.x ? -1 : 1);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -853,7 +654,7 @@ class CartographerStrikes extends Component {
     for (final shard in _shards.toList()) {
       if (!shard.hits(body)) continue;
       shard.pop();
-      _hurt(shard.bomb ? 'bomba' : 'estilhaco', shard.position.x < player.position.x ? 1 : -1);
+      _hurt('estilhaco', shard.position.x < player.position.x ? 1 : -1);
       if (_stage == StrikeStage.idle) return;
     }
   }
@@ -870,35 +671,20 @@ class CartographerStrikes extends Component {
   // ---------------------------------------------------------------------------
 
   void _refreshTags() {
-    final incoming = {
-      for (final MapEntry(key: v, value: n) in _incoming.entries)
-        if (n > 0) v,
-    };
     switch (_kind) {
-      case StrikeKind.branchVolley:
-        // Toda ilha mostra a camada; vermelha quando um estilhaço vem aí.
+      case StrikeKind.layerEcho:
+        // Toda ilha mostra a camada; vermelha quando a runa vai explodir.
         presentation.strikeTags = {
           for (final MapEntry(key: v, value: d) in _layers.entries)
-            v: ('d$d', incoming.contains(v) ? grafosHudDanger : grafosEdgeBfs),
+            if (d > 0)
+              v: (
+                'd$d',
+                _warned.contains(v) && !_echoed.contains(v)
+                    ? grafosHudDanger
+                    : grafosEdgeBfs,
+              ),
         };
-      case StrikeKind.deepDive:
-        // Só a próxima ilha da volta (#n, ou VOLTA pela pilha).
-        final next = _move + 1 < _tour.length ? _tour[_move + 1] : null;
-        if (next == null) {
-          presentation.strikeTags = {};
-        } else {
-          final back = _tour.take(_move + 1).contains(next);
-          presentation.strikeTags = {
-            next: (back ? 'VOLTA' : '#${_order[next]}', grafosEdgeDfs),
-          };
-        }
-      case StrikeKind.costBarrage:
-        presentation.strikeTags = {
-          for (final (_, v, cost) in _bombs)
-            if (!_bombed.contains(v))
-              v: ('c$cost', incoming.contains(v) ? grafosHudDanger : grafosLightning),
-        };
-      case StrikeKind.finalDive:
+      case StrikeKind.dive:
         presentation.strikeTags = {
           if (_diving) _diveTo: ('!', grafosHudDanger),
         };
@@ -931,15 +717,12 @@ class CartographerStrikes extends Component {
     _result = result;
   }
 
-  void _finish(StrikeResult? result) {
-    final kind = _kind;
+  void _finish(StrikeResult result) {
     _stage = StrikeStage.idle;
     _clearShards();
-    _incoming.clear();
     _diving = false;
     _holding = false;
     presentation.clearStrike();
-    if (kind == StrikeKind.costBarrage) presentation.clearStorms();
     _kind = null;
     beacon.island = null;
     overlay
@@ -954,16 +737,13 @@ class CartographerStrikes extends Component {
   /// Interrompe na hora (derrota, vitória, pulo de ato).
   void abort() {
     if (_stage == StrikeStage.idle) return;
-    final kind = _kind;
     _stage = StrikeStage.idle;
     _clearShards();
-    _incoming.clear();
     _diving = false;
     _holding = false;
     _afterDive = null;
     _kind = null;
     presentation.clearStrike();
-    if (kind == StrikeKind.costBarrage) presentation.clearStorms();
     beacon.island = null;
     boss.cancelAttack();
     overlay
@@ -996,19 +776,21 @@ class CartographerStrikes extends Component {
         p.y >= g.y - 120;
   }
 
-  /// Altura do corpo do player de pé na ilha [v].
-  Vector2 _standBody(int v) {
-    final g = islands[v].position;
-    return Vector2(g.x, g.y - 26);
-  }
-
+  /// Vai para cima da ilha [island]: se ele já está à vista nela, só sobe
+  /// para a altura de flutuar; senão, reaparece lá saindo da tinta.
   void _blinkBossTo(int island) {
-    _bossIsland = island;
     final g = islands[island].position;
-    boss
-      ..cancelAttack()
-      ..teleportTo(Vector2(g.x, g.y - cartographerHoverHeight))
-      ..show(CartographerPose.hovering);
+    final at = Vector2(g.x, g.y - cartographerHoverHeight);
+    final here = _bossIsland == island && boss.visibility > 0.5;
+    _bossIsland = island;
+    boss.cancelAttack();
+    if (here) {
+      boss
+        ..anchorPoint.setFrom(at)
+        ..show(CartographerPose.hovering);
+      return;
+    }
+    boss.warpTo(at);
     audio.teleport();
   }
 }

@@ -4,10 +4,12 @@ Bioma: um céu aberto com ilhas de pedra flutuantes. Cada ilha é um **vértice*
 e existe **aresta** entre duas ilhas quando o player consegue pular de uma para
 a outra. As ilhas orbitam a ilha principal, então o grafo muda o tempo todo.
 
-Boss: **O Cartógrafo Perdido** — só é alcançável descobrindo caminhos pelo
-arquipélago dinâmico. A luta tem **três atos**, cada um com um pedaço da aula
-de grafos do Silvio: vértices/arestas/grau e BFS (Ato I), grafo direcionado e
-DFS (Ato II), grafo ponderado e Dijkstra (Ato III).
+Boss: **O Cartógrafo Perdido** — ele se teleporta de ilha em ilha, rápido,
+**na ordem de uma busca**. A fila, a pilha ou o heap no HUD dizem para onde
+ele vai: quem lê a estrutura chega antes e o embosca. A luta tem **três
+atos**, cada um com um pedaço da aula de grafos do Silvio:
+vértices/arestas/grau e BFS (Ato I), grafo direcionado e DFS (Ato II), grafo
+ponderado e Dijkstra (Ato III).
 
 ## Arquipélago
 
@@ -26,9 +28,9 @@ DFS (Ato II), grafo ponderado e Dijkstra (Ato III).
   de mão dupla. `neighbors(v)` passa a ser a lista de saída e a BFS/DFS
   respeita a direção.
 - **Pesos (Ato III)**: no mapa fixado, as arestas de um caminho de menos
-  saltos (e mais duas ao acaso) ganham uma **tempestade** e pesam
-  `stormWeight` (3); as outras pesam 1. Com o mapa fixado os pesos aparecem
-  no meio de cada aresta.
+  saltos entre o Cartógrafo e o player (e mais duas ao acaso) ganham uma
+  **tempestade** e pesam `stormWeight` (3); as outras pesam 1. Com o mapa
+  fixado os pesos aparecem no meio de cada aresta.
 - Quem está de pé numa ilha em órbita é carregado por ela (`Archipelago`).
 
 Tudo isso vem de `assets/phases/grafos/level/grafos_config.json` (`center`,
@@ -38,134 +40,160 @@ Tudo isso vem de `assets/phases/grafos/level/grafos_config.json` (`center`,
 ## A luta (`boss/cartographer_director.dart`)
 
 Os atos ficam em `boss/cartographer_acts.dart` (`CartographerAct`, no mesmo
-molde do `FuryAct` da Árvore). A vida do Cartógrafo (30) tem um **piso por
-ato** (20, 10, 0) — as marcas da barra de vida. Ao chegar no piso a espada
+molde do `FuryAct` da Árvore). A vida do Cartógrafo é **36**, com um
+**piso por ato** (24, 12, 0) — as marcas da barra de vida —, igual aos
+bosses da Lista Encadeada e da Árvore (e o mesmo dano da espada: 1 no
+golpe, 2 no finalizador). Cada atordoamento aceita **no máximo 2 golpes**:
+no segundo ele se recompõe em 0,35 s, por mais tempo que restasse na
+janela. Ao chegar no piso a espada
 para de ferir, o mapa "se redesenha" e, depois da fuga, começa o próximo ato
 com cinemática (faixas, cartão com o nome do ato, flash, anel de choque,
 zoom, stinger e troca de trilha) e 1 de vida devolvida ao player. O céu
 escurece a cada ato. A luta abre com um cartão do nome do boss antes do
 cartão do Ato I.
 
-| Ato | Golpe | Busca | Estrutura | Regras novas |
+| Ato | Golpes (antes da caçada) | Caçada | Se ele escapa da caçada | Regras novas |
 |---|---|---|---|---|
-| I · VÉRTICES E ARESTAS | Leque em Largura | BFS | fila | Mancha de Grau, cometas na rota |
-| II · MÃO ÚNICA | Mergulho em Profundidade | DFS | pilha | vento (grafo direcionado), Antecipe a pilha, cometas na rota |
-| III · O PESO DO CAMINHO | Bombardeio de Custo (+ Mergulho Final) | Dijkstra | heap | tempestades (pesos), raios, ilhas isoladas cedem |
+| I · VÉRTICES E ARESTAS | — | BFS (fila) | Eco de Camadas | — |
+| II · MÃO ÚNICA | Rota em Profundidade, Rota do Menor Custo, Mergulho | DFS (pilha) | rajada de tinta | vento (grafo direcionado), topo da pilha às vezes `?` |
+| III · O PESO DO CAMINHO | todos: as duas Rotas, Mergulho, Eco de Camadas | Dijkstra (heap) | rajada de tinta | tempestades (pesos), ilhas isoladas cedem |
+
+Os golpes de cada ato saem **sorteados sem repetir**: todos aparecem antes de
+algum voltar.
 
 Cada rodada:
 
 1. **Deriva** — as ilhas orbitam e o Cartógrafo, sobre a ilha principal,
    atira gotas de tinta (1 de dano; a espada as destrói).
-2. **Golpe** — ele "fixa o mapa" (as órbitas param) e lança o golpe do ato
-   (`boss/cartographer_strikes.dart`). No fim do golpe ele **mergulha** e
-   fica exposto um pouco (3,2 s); quem passou pelo golpe **sem levar dano**,
-   ou **aparou o mergulho**, ganha o primeiro golpe crítico.
-3. **Mapeamento** — ele teleporta para uma ilha longe do player e roda a
-   busca do ato **a partir da ilha do player** até achar a dele, um
-   vértice por vez. Uma faixa explica a estrutura no começo ("FILA: o
-   primeiro que entra e o primeiro que sai"…), uma luz corre por cada
-   aresta descoberta e o HUD rotula as pontas da estrutura (`SAI`,
-   `<ENTRA`, `TOPO`, `MENOR`). Mover-se durante a busca é livre.
-4. **Perseguição** — "VÁ! SIGA A ROTA ATÉ J". A busca vira uma **rota**
-   da ilha em que o player está até a dele, com o algoritmo do ato: a de
-   menos saltos (BFS), a que a pilha achou, só a favor do vento (DFS) ou a
-   mais barata (Dijkstra). Uma regra só nos três atos — **siga a rota**:
-   - cada ilha da rota mostra o **número do salto** (`PULE 1` grande e
-     pulando na próxima, `2`, `3`… nas outras), as arestas da rota ficam
-     douradas com **setas andando** no sentido do alvo e um **arco
-     tracejado** liga a ilha do player à próxima;
-   - acima da cabeça do player, um **ponteiro** com a letra da próxima
-     ilha, uma seta apontando para ela e um anel com o tempo que resta;
-   - no HUD, a rota como texto (`ROTA A > [C] > F > J  9s`, verde o que
-     já foi, dourado o próximo; no Ato III com `custo 5`);
-   - **farol** na ilha do Cartógrafo e **seta na borda da tela** quando ela
-     está fora de vista; a câmera puxa para o meio do caminho.
+2. **Golpe** (Atos II e III) — ele fixa o mapa (as órbitas param) e lança
+   um golpe do ato (abaixo). Alcançado, aparado ou exausto, ele fica
+   exposto; depois da janela, com o mapa ainda fixado, vem a caçada. Se a
+   rota falha, ele lança a rajada e a caçada começa logo.
+3. **Caçada** (`boss/cartographer_hunt.dart`) — ele fixa o mapa (as
+   órbitas param), some na tinta e começa numa ilha a 2–3 saltos do player
+   (marcada com `!`). Uma faixa explica a estrutura ("FILA: ele salta na
+   ordem em que as ilhas entraram"…). Daí ele **salta de ilha em ilha na
+   ordem da busca do ato a partir dali** — a BFS, a DFS (só a favor do
+   vento) ou o Dijkstra (com as tempestades): 5 saltos, mais um por rodada
+   do ato e por ato (até 9). Em cada ilha:
+   - **reaparece** saindo da tinta (`boss/teleporte.png` ao contrário). A
+     busca anda um passo: a ilha ganha a marca da busca (`d2`, `#3`,
+     `c4`), a aresta da árvore acende e o HUD mostra a fila/pilha/heap
+     depois de expandi-la (`SAI`, `TOPO`, `MENOR`) — **quem sai primeiro
+     é para onde ele vai**;
+   - **emboscada**: nos primeiros 0,6 s depois de reaparecer, a espada o
+     pega. Ele fica tonto (`boss/atordoado.png`) 5 s, com o primeiro golpe
+     **crítico**; sem ter levado dano na caçada, +2 s ("EMBOSCADA
+     PERFEITA");
+   - passada a janela, se o player está na ilha dele, ele **corta com o
+     compasso** (`boss/golpe.png`: o 1º frame segura 0,34 s como aviso; o
+     corte pega quem está na frente dele, na altura do chão — pule por
+     cima). Senão, numa ilha sim, noutra não, ele **conjura**
+     (`boss/conjurar.png`) uma gota de tinta mirando o player;
+   - **some** na tinta e a próxima ilha fica marcada (`!`, a marca no chão,
+     o farol, a seta na borda da tela e a seta acima do player com o tempo
+     que falta). O tempo sumido cai a cada rodada (0,5 s → 0,22 s); no
+     Ato III cresce com o custo a mais (0,4 s por ponto): **as tempestades
+     o atrasam**.
 
-   Pular para uma ilha **fora da rota** não falha: a busca **refaz a rota**
-   a partir dali na hora (luz correndo pela rota nova, "FORA DA ROTA · BFS
-   REFEZ A ROTA -1.5s") e custa 1,5 s. Pular direto para uma ilha mais à
-   frente na rota conta como atalho. Só **acabar o tempo** faz ele fugir
-   (a rota que faltava pisca: "de C faltava: C > E > J"). No Ato II, se do
-   lugar novo o vento não leva até ele, ele foge. O tempo é 4 s + 2,6 s
-   por salto da rota (o tempo por salto cai a cada rodada, até 1,7 s).
-   Nos Atos I e II, **cometas de tinta** saem da ilha dele e correm pela
-   rota, de encontro ao player (a espada os estoura).
-5. **Exposto** — encontrado, ele perde o escudo de bússola e fica tonto.
-   **Rota perfeita**: sem sair da rota e com pelo menos 30% do tempo
-   sobrando, +2 s de janela e o primeiro golpe **crítico** (dano ×2,
-   hit-stop, respingo).
+   A marca só aparece ~0,8 s antes de ele chegar — pouco para reagir de
+   longe. Para emboscá-lo é preciso **ler a estrutura e estar 1–2 saltos à
+   frente**. No Ato II, a cada 3 saltos o topo da pilha aparece como `?`:
+   quem acompanha a DFS sabe quem é.
+   Se ele termina os saltos sem ser pego: no Ato I lança o **Eco de
+   Camadas** da última ilha; nos outros, a rajada de tinta e some.
+4. **Exposto** — sem o escudo de bússola, ele apanha da espada (até 2
+   golpes). Depois ele some e a próxima rodada começa.
 
-A cada rodada as órbitas ficam mais rápidas e a perseguição mais curta; a
-distância até o alvo cresce com o ato e as rodadas (de 2 até 4 saltos).
+A cada rodada as órbitas ficam mais rápidas, a caçada mais longa e os saltos
+mais rápidos; nas rotas, o alvo fica mais longe e o tempo por salto cai.
 
-### Golpes (`boss/cartographer_strikes.dart`)
+### Golpes de rota (`boss/cartographer_route.dart`) — o centro da fase
 
-Cada golpe é **projétil correndo pelo grafo** na ordem de um algoritmo, e
-todos terminam com o **mergulho** dele. Mesmo molde do Golpe da Raiz da
-Árvore: **telegrafia**, **liberação** (anel de choque, hit-stop, tremor),
-**percurso** e **desfecho** (ele mergulha e fica exposto; sem dano no golpe,
-crítico).
+Feitos a partir da perseguição antiga, em que o caminho aparece. Os dois
+seguem o mesmo roteiro:
 
-- **Ritmo:** golpe nas rodadas pares de cada ato; nas ímpares, o mapa fixa
-  e vai direto para a busca. O Mergulho Final não segue o ritmo.
-- **Telegrafia:** na primeira vez de cada golpe, faixa com o nome e a regra
-  (2,2 s); depois só o nome no HUD (1,3 s). O mapa inteiro aparece só no
-  primeiro segundo; depois a câmera **segue o player** (zoom 0,8), puxando
-  para o boss.
-- **O mergulho** (o motor dos quatro golpes): ele **agacha mirando** a ilha
-  alvo (marca vermelha fechando no chão dela, 0,35 s), **salta num arco**
-  (0,55 s) com um **rastro** de cópias violetas e **pousa** com meias-luas
-  de tinta (`effects/dive_impact.png`). Encostar nele no ar machuca; o
-  pouso machuca quem está perto e solta **estilhaços rasantes** para os
-  dois lados (pule por cima). Logo depois do pouso vem uma brecha de
-  0,45 s: **a espada apara o mergulho** — faísca, hit-stop, e ele fica
-  tonto ali mesmo (4,5 s) com golpe crítico.
+1. **Ele vai para uma ilha longe** (2 saltos, crescendo até 4), escolhida
+   para o algoritmo fazer diferença: na DFS, uma ilha em que a rota da
+   pilha é **mais longa que a mínima**; no Dijkstra, uma em que a rota
+   mais barata **não é a de menos saltos**.
+2. **A busca roda passo a passo a partir da ilha do player** (0,42 s por
+   vértice), com a pilha ou o heap rotulados no HUD (`TOPO`, `MENOR`), a
+   marca de cada ilha (`#3`, `c4`), a árvore acendendo e uma faixa
+   explicando a estrutura. Mover-se durante a busca é livre.
+3. **A rota aparece** numerada por 1,6 s, com a comparação: "DFS achou 5
+   saltos... o menor tem 3" / "custo 4 em 4 saltos · o de 2 saltos custa
+   6".
+4. **Corrida**: `PULE 1` grande e pulando na próxima ilha, os números das
+   outras, setas douradas andando pela rota, arco tracejado do pulo,
+   ponteiro acima do player, farol na ilha dele e a rota como texto no HUD
+   (`ROTA A > [C] > F  9s`). Tempo: 4 s + 2,6 s por salto (cai a cada
+   rodada, até 1,7 s). Chegar na ilha dele o expõe (5 s); **rota perfeita**
+   (sem sair dela e com 30% do tempo sobrando): +2 s e golpe crítico.
+   Acabou o tempo: a rota que faltava pisca ("de C faltava: C > E > J"),
+   ele lança a rajada e a caçada começa.
 
-- **Leque em Largura** (Ato I) — ele salta para uma ilha a 2–3 saltos do
-  player e lança **três rajadas** (0,4 s, 2,4 s e 4,2 s). Cada rajada
-  sai como um **estilhaço por aresta da árvore da BFS**; ao chegar numa
-  ilha, o estilhaço **se divide** pelos filhos dela. Assim o leque se
-  espalha **camada por camada** (0,6 s por camada), com um ping mais agudo
-  a cada uma. Toda ilha mostra a camada (`d2`), vermelha quando um
-  estilhaço vem aí. A espada estoura os estilhaços. No fim ele mergulha
-  **a um salto do player** (o vizinho dele na camada anterior). Ensina que
-  a BFS visita por camadas.
-- **Mergulho em Profundidade** (Ato II) — ele mesmo percorre a volta da DFS
-  a partir da ilha dele, **pelas arestas a favor do vento**, mergulhando
-  de ilha em ilha; sem saída, volta pela pilha. Só a próxima ilha fica
-  marcada (`#3`, ou `VOLTA`). Cada pouso solta estilhaços. Ensina a ler a
-  ordem da DFS para estar onde ele vai pousar e apará-lo.
-- **Bombardeio de Custo** (Ato III) — três tempestades novas (peso 3) e um
-  Dijkstra a partir da ilha dele: ele lança uma **bomba de tempestade**
-  (`effects/storm_bomb.png`) em cada ilha, num arco alto, para **cair no
-  instante do custo mínimo dela** (1 s + custo × 0,5 s). A ilha mostra o
-  custo (`c4`) e uma marca vermelha durante a queda; a bomba cai como um
-  pilar de raio. As tempestades atrasam as bombas; ilhas já atingidas
-  ficam seguras. A espada **estoura a bomba no ar** e aquela ilha é
-  poupada. No fim ele **mergulha na ilha do player** — apare. Ensina que
-  o Dijkstra mede custo, não saltos.
-- **Mergulho Final** (Ato III, uma vez, com a vida em 6 ou menos) — cartão
-  grande e **cinco mergulhos teleguiados**: cada um mira a ilha em que o
-  player está quando ele agacha (0,55 s de mira, o farol vermelho marca a
-  ilha). **Aparar um pouso** dá 7 s de janela e crítico; sem aparar os
-  cinco, ele cai exausto por pouco tempo.
+- **Rota em Profundidade (DFS)** — ensina que a DFS acha **um** caminho, não
+  o menor, e como a pilha decide a ordem.
+  - **"Qual sai da pilha?"**: até duas vezes na busca, se o próximo a sair
+    e pelo menos mais um vértice da pilha estão a um salto do player, a
+    busca para, o topo vira `?` e o player tem 4 s para pular para quem sai
+    primeiro. Acertar soma +1 s à janela exposta.
+  - Na corrida, **cometas de tinta** descem a rota da ilha dele até o
+    player (a espada os estoura).
+  - **Sair da rota** faz a DFS refazer a rota a partir da ilha nova (luz
+    correndo por ela, "FORA DA ROTA · DFS REFEZ A ROTA -1.5s"): custa
+    1,5 s. No Ato II a rota só vai a favor do vento.
+- **Rota do Menor Custo (Dijkstra)** — ensina que o Dijkstra mede **custo**,
+  não saltos.
+  - Antes da busca, **tempestades** (peso 3) caem em todas as arestas do
+    caminho de menos saltos até ele e em mais duas ao acaso; os pesos
+    aparecem nas arestas e na lista de adjacência.
+  - Na corrida o player tem um **orçamento de custo**: o custo da rota mais
+    barata + 1 (`custo 2/6 · falta 3` no HUD). **Cada salto gasta o peso
+    da aresta**: atravessar uma tempestade gasta 3 ("TEMPESTADE: +3 DE
+    CUSTO"). Se o que já foi gasto mais o caminho mais barato dali não
+    cabe, ele escapa ("NAO CABE: gasto 4 + falta 3 > 6"). Cortar caminho
+    pelo atalho de menos saltos estoura o orçamento: só a rota do Dijkstra
+    chega.
+  - Sair da rota (sem estourar) faz o Dijkstra refazer a rota mais barata
+    dali, sem perder tempo: o custo já é o castigo.
+
+### Mergulho e Eco de Camadas (`boss/cartographer_strikes.dart`)
+
+Mesmo molde do Golpe da Raiz da Árvore: **telegrafia** (na primeira vez,
+faixa com o nome e a regra, 2,2 s; depois só o nome, 1,3 s; o mapa inteiro
+aparece no primeiro segundo e depois a câmera segue o player), **liberação**
+(ele conjura com o mapa; anel de choque, hit-stop, tremor), **percurso** e
+**desfecho** (ele cai exausto e fica exposto 3,2 s; sem dano no golpe,
+crítico). Nenhum feitiço termina mais com mergulho.
+
+- **Mergulho** (Atos II e III) — o teste de reação. São 3 + o ato
+  mergulhos (4 no Ato II, 5 no III). Antes de cada um, uma **pausa
+  sorteada** (0,15–0,9 s); então ele **agacha mirando** a ilha do player
+  (60%) ou **uma vizinha dela**, com o **tempo de mira sorteado** (0,25–0,7
+  s; no Ato III, 0,2–0,5 s) — a marca vermelha fecha no chão e o farol
+  marca a ilha. Ele **salta num arco** (0,55 s) com um rastro de cópias
+  violetas e **pousa** com meias-luas de tinta (`effects/dive_impact.png`):
+  encostar nele no ar machuca, o pouso machuca quem está perto e solta
+  **estilhaços rasantes** para os dois lados (pule por cima). Logo depois do
+  pouso vem uma brecha de 0,45 s: **a espada apara o mergulho** — faísca,
+  hit-stop, e ele fica tonto ali mesmo (4,5 s) com golpe crítico. Sem
+  aparar nenhum, ele cai exausto onde pousou por último.
+- **Eco de Camadas** (Ato I quando ele escapa da caçada; Ato III como
+  golpe) — cada ilha ganha uma runa com a camada da BFS a partir da ilha
+  dele (`d1`, `d2`…). A camada 1 explode 1,2 s depois da liberação e cada
+  camada seguinte 1 s depois, com 0,9 s de aviso (a marca fica vermelha).
+  Quem está numa ilha quando a runa dela explode leva dano; as que já
+  explodiram ficam seguras (`ok`). No fim ele cai exausto na ilha dele.
+  Ensina que a BFS visita por camadas.
 
 ### Mecânicas por ato
 
-- **Mancha de Grau** (Ato I, `hazards/degree_stain.dart`): no começo de cada
-  deriva ele marca a ilha de **maior grau** (empate: a mais perto do player),
-  mostra `g4` no vértice e `grau(C) = 4` no HUD; depois de 1,6 s a tinta cai
-  nela (0,6 s) e ela dispara **um estilhaço por aresta** até cada ilha
-  vizinha — `g4` são quatro estilhaços. A espada os estoura.
 - **Vento** (Ato II): pular contra a seta de uma aresta faz uma rajada
   empurrar o player de volta. Riscos de vento giram em volta do arquipélago.
-- **Antecipe a pilha** (Ato II): durante a busca, até duas vezes, o topo da
-  pilha vira `?` e o player tem 4 s para pular para quem sai primeiro.
-  Acertar soma +1 s à janela exposta.
-- **Cometas de tinta** (Ato II): na perseguição, gotas que correm de ilha em
-  ilha pela árvore da busca.
-- **Raios** (Ato III, `hazards/storm_bolt.dart`): na perseguição, uma das
-  tempestades mais perto do player pisca e cai um raio ao longo da aresta.
+- **Topo escondido** (Ato II): a cada 3 saltos da caçada, o topo da pilha
+  aparece como `?` no HUD.
 - **Ilhas isoladas** (Ato III): 1,2 s numa ilha de grau 0 e ela cede.
 - **Lista de adjacência** no HUD em toda rodada (`ADJ F : B E G`,
   `ADJ F -> B E`, `ADJ F : B(1) E(3)`).
@@ -184,16 +212,18 @@ crítico).
 | `graph/graph_search.dart` | BFS/DFS/Dijkstra gravados passo a passo (fronteira, ordem, árvore, custos) |
 | `world/archipelago.dart` | Órbitas, vento, grafo do quadro atual, carregar o player |
 | `world/graph_island.dart` | Uma ilha (arte + colisor do chão; treme e cede) |
-| `world/graph_overlay.dart` | Arestas (setas do vento, tempestades, pesos, rota com setas andando, pulsos, arco do pulo) e vértices (marcas dos golpes, número de cada salto da rota) |
-| `world/chase_guides.dart` | Farol do alvo e ponteiro para a próxima ilha acima do player |
-| `boss/cartographer_acts.dart` | Os três atos e os números das mecânicas e dos golpes |
-| `boss/cartographer_strikes.dart` | Os quatro golpes (telegrafia → liberação → percurso → desfecho) |
-| `boss/cartographer_config.dart` | Vida, dano da espada, tempos da rodada e da perseguição, tinta |
-| `boss/cartographer_boss.dart` | O Cartógrafo (idle/ataque/mergulho com rastro/derrota + poses por código, glow do escudo e do crítico) |
-| `boss/ink_orb.dart` | Gota de tinta (reta) e cometa (rota pelas ilhas) |
-| `hazards/*.dart` | Mancha de Grau, projéteis (estilhaço, bomba) e marca de pouso, raio de aresta, riscos de vento |
+| `world/graph_overlay.dart` | Arestas (setas do vento, tempestades, pesos, árvore da busca, pulsos) e vértices (marca da busca, `!` de onde ele vai reaparecer, marcas dos feitiços) |
+| `world/chase_guides.dart` | Farol da ilha dele (ou da próxima) e ponteiro acima do player com o tempo até ele reaparecer |
+| `boss/cartographer_acts.dart` | Os três atos e os números da caçada, das mecânicas e dos feitiços |
+| `boss/cartographer_hunt.dart` | A caçada: saltos na ordem da busca, emboscada, corte do compasso, feitiços curtos |
+| `boss/cartographer_route.dart` | Os golpes de rota: Rota em Profundidade (DFS) e Rota do Menor Custo (Dijkstra) — busca a partir do player, rota numerada, corrida, "qual sai da pilha?", cometas, orçamento de custo |
+| `boss/cartographer_strikes.dart` | Mergulho e Eco de Camadas (telegrafia → liberação → percurso → desfecho) |
+| `boss/cartographer_config.dart` | Vida, dano da espada, tempos da rodada, tinta |
+| `boss/cartographer_boss.dart` | O Cartógrafo (idle/ataque/conjurar/golpe/teleporte/mergulho com rastro/tonto/derrota + flutuar e piscar por código, glow do escudo e do crítico) |
+| `boss/ink_orb.dart` | Gota de tinta |
+| `hazards/*.dart` | Projéteis (estilhaço, bomba) e marca de pouso, riscos de vento |
 | `fx/grafos_clips.dart` | Clipes de efeito (gêiser, respingo, anel de choque, pilar de raio, faísca, estilhaço, bomba, pouso) |
-| `hud/grafos_hud.dart` | `BossHud` + fila/pilha/heap rotulada + rota e tempo + adjacência + seta do alvo |
+| `hud/grafos_hud.dart` | `BossHud` + fila/pilha/heap rotulada + visitados + adjacência + seta do alvo |
 | `audio/grafos_audio*.dart` | Trilha e efeitos (um método por acontecimento) |
 | `grafos_debug_keys.dart` | Legenda das teclas de debug |
 
@@ -204,13 +234,13 @@ folha, desenhados com filtro "nearest"):
 
 | Folha | Frames | Uso |
 |---|---|---|
-| `effects/ink_geyser.png` | 8 × 48×128 | explosão da Mancha de Grau |
+| `effects/ink_geyser.png` | 8 × 48×128 | runas do Eco de Camadas explodindo |
 | `effects/ink_splash.png` | 6 × 64×64 | respingos (estilhaço chegando ou estourado, crítico, vitória) |
 | `effects/shock_ring.png` | 6 × 128×48 | anel de choque no chão (liberação, rajadas, pousos, bombas, atos) |
-| `effects/lightning_pillar.png` | 6 × 40×160 | bomba de tempestade caindo |
+| `effects/lightning_pillar.png` | 6 × 40×160 | bomba de tempestade caindo (sem uso desde que o Bombardeio de Custo saiu) |
 | `effects/parry_spark.png` | 6 × 72×72 | mergulho aparado |
 | `effects/ink_shard.png` | 4 × 32×32 | estilhaço de tinta girando (loop) |
-| `effects/storm_bomb.png` | 4 × 40×40 | bomba de tempestade crepitando (loop) |
+| `effects/storm_bomb.png` | 4 × 40×40 | bomba de tempestade crepitando (sem uso desde que o Bombardeio de Custo saiu) |
 | `effects/dive_impact.png` | 6 × 160×64 | pouso do mergulho: meias-luas de tinta e poeira |
 
 O rastro dos projéteis, a marca de pouso (`LandingMark`), o rastro do
@@ -231,7 +261,7 @@ mergulho e a tinta correndo pelas arestas são desenhados em código.
 | Farol do alvo, contador do player | — | 1 | 3–4 |
 | Vértices | — | 1 | -5 |
 | Sombra do Cartógrafo (`ContactShadow`) | `shared/effects/contact-shadow.png` | 1 | -4 |
-| Perigos (mancha, raio) | — | 1 | 5 |
+| Perigos (marcas de pouso) | — | 1 | 5 |
 | Escurecer das cinemáticas | — | — | 20 |
 | Vinheta (tela) | `vignette/vignette.png` | — | 90 |
 | HUD | — | — | 100 |
@@ -253,8 +283,12 @@ Tudo gerado por `tools/grafos/gen_audio.py` (determinístico; precisa do
 - `audio/sfx/*.wav` — player (pulo, pouso, dash, espada), tinta, mapa
   fixando, um ping por passo da busca (mais agudo quanto mais fundo),
   encontrado, crítico, mancha, rajada de vento, antecipação certa/errada,
-  raio, ilha cedendo, carga e liberação dos golpes, gêiser, mergulho, o "vá!" da perseguição e o vento de fundo em loop (mais
-  forte no Ato II).
+  raio, ilha cedendo, carga e liberação dos golpes, gêiser, mergulho e o
+  vento de fundo em loop (mais forte no Ato II). A caçada reaproveita
+  esses sons (teleporte em cada salto, `dive_dash` no corte do compasso,
+  `parry` na emboscada); `go`, `route_step`,
+  `recalc` e os de antecipação eram da perseguição antiga e não tocam
+  mais.
 - Dos golpes novos (`shard_fire`, `bomb_whistle`, `route_step`,
   `recalc`): cada um com semente própria, e dá para gerar só eles sem o
   `ffmpeg`: `python -I tools/grafos/gen_audio.py shard_fire bomb_whistle
@@ -262,14 +296,23 @@ Tudo gerado por `tools/grafos/gen_audio.py` (determinístico; precisa do
 
 ## Arte
 
-Os originais em alta resolução (2752×1536) ficam em `source/`, fora do
-`pubspec.yaml`, com fundo magenta (`ilha.jpg`, `ilhaBoss.jpg`) ou verde
-(`cloud1.jpg`, `cloud2.jpg`). As PNGs de `islands/` são esses arquivos com o
-fundo removido por chroma key, recortados e reduzidos a 1/4; as de nuvens
+Os originais em alta resolução ficam em `source/`, fora do
+`pubspec.yaml`, com fundo magenta (`ilha_laje.png`, `ilhaBoss.jpg`) ou verde
+(`cloud1.jpg`, `cloud2.jpg`). `islands/ilha_principal.png` é o
+`ilhaBoss.jpg` com o fundo removido por chroma key, recortado e reduzido a
+1/4. `islands/ilha.png` (a ilha em órbita) é uma **laje rasa** — 180×39,
+chão no topo e corpo de ~38 px — para que a pedra de uma ilha não cubra o
+chão das ilhas logo abaixo nem esconda o pulo, as setas e os números da
+rota (com a ilha funda antiga, 99% dos quadros tinham algum chão coberto;
+com a laje, 8%). Ela é gerada de `source/ilha_laje.png` por
+`tools/grafos/process_island.py` (chroma key, leitura da grade da pixel art
+e ampliação "nearest" até a largura antiga, para o alcance do grafo não
+mudar). O medalhão de rosa dos ventos no meio dela é onde o vértice é
+desenhado (`badgeY` no JSON; sem `badgeY`, 58 px abaixo do chão). As de nuvens
 (`clouds_far.png`, `clouds_near.png`) mantêm a resolução cheia e o
 enquadramento original. O céu (`background/sky.jpg`) é opaco. Para trocar a arte, gere de novo
 com o mesmo fundo, refaça a remoção e ajuste `islandSprites.scale` e as linhas
-de `ground` no JSON.
+de `ground` (e `badgeY`) no JSON — o `process_island.py` imprime os valores.
 
 O Cartógrafo tem duas animações, cada uma com 4 frames de 81×92 numa linha,
 virados para a direita, 1 px de arte = 1 px de mundo:
@@ -278,8 +321,9 @@ virados para a direita, 1 px de arte = 1 px de mundo:
 - `boss/ataque.png` — lançar a tinta (0,12 s por frame, sem loop): puxa o
   braço, gira sobre a cabeça, estica para cima e lança para a frente. A gota
   nasce na ponta da mão no 4º frame (`cartographerHandX/YNative`), mirando
-  onde o player está naquele instante. Toca a cada gota da deriva e da
-  perseguição, e antes da rajada de fuga (ele só some depois de lançar).
+  onde o player está naquele instante. Toca a cada gota da deriva e antes
+  da rajada de fuga (ele só some depois de lançar). Na caçada, as gotas
+  saem da animação de conjurar.
 
 As duas folhas foram geradas de `source/boss_idle.jpg` e
 `source/boss_ataque.jpg` (fundo branco): cada frame foi separado, teve o
@@ -307,9 +351,26 @@ abaixo, em px do original).
   abaixo dela, sobre a frente da pedra. Ele acompanha a ilha quando as
   órbitas voltam a girar e não vira mais para o player.
 
+Na caçada ele ganhou quatro folhas, geradas de `source/boss_teleporte.png`,
+`boss_golpe.png`, `boss_conjurar.png` e `boss_atordoado.jpeg` (fundo branco)
+por `tools/grafos/process_boss_sheets.py`. Essas artes não têm grade de
+pixel regular, então o script reduz por média de área (o corpo de pé com a
+altura do idle; o golpe pela distância entre os olhos, porque a arte dele é
+desenhada menor) e alinha cada frame pelos olhos — o par de manchas
+amarelas com o escuro do capuz entre elas. 4 frames cada, virados para a
+direita, olhos no centro horizontal; a "linha da base" de cada folha fica na
+altura da base do idle (linha 88):
+
+| Folha | Frame | Base | Uso |
+|---|---|---|---|
+| `boss/teleporte.png` | 107×91 | 86 | some na tinta (0,07 s/frame); ao contrário, reaparece |
+| `boss/golpe.png` | 200×100 | 98 (pés) | corte com o compasso (0,34/0,08/0,16/0,26 s; machuca no 3º) |
+| `boss/conjurar.png` | 180×135 | 133 | feitiços (o feitiço sai no 4º frame, da ponta do mapa) |
+| `boss/atordoado.png` | 114×93 | 86 | exposto/tonto, em loop (0,22 s/frame) |
+
 A flutuação vem do código, não da arte. Sobre as animações, o código faz:
-flutuar, exposto (idle 1,5× mais rápido, balança tonto, "?" girando), dano
-(pisca branco), teleporte (fade) e o escudo de bússola. Ele espelha para
+flutuar, exposto (balança tonto, "?" girando), dano (pisca branco), o fade
+quando ele some sem o teleporte e o escudo de bússola. Ele espelha para
 olhar o player.
 `boss/sprite.png` (frame único antigo) não é mais usado.
 
@@ -319,9 +380,9 @@ olhar o player.
 
 - `R` — força a queda (respawn na última ilha pisada).
 - `N` — leva a vida ao piso do ato (o próximo ato começa depois da fuga).
-- `B` — fixa o mapa agora (golpe do ato e depois a busca).
-- `G` — Ato III: a próxima fixação lança o Mergulho Final.
-- `K` — Mancha de Grau agora.
+- `B` — fixa o mapa agora (golpe do ato e caçada).
+- `1`–`4` — Atos II e III: fixa o mapa lançando a Rota em Profundidade,
+  a Rota do Menor Custo, o Mergulho ou o Eco de Camadas.
 - `P` — tira 3 de vida do Cartógrafo (respeitando o piso do ato).
 - `M` — mostra o grau de todos os vértices.
 

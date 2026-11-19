@@ -1,5 +1,6 @@
-// O Cartógrafo Perdido: figura encapuzada com um mapa (boss/idle.png e
-// boss/ataque.png).
+// O Cartógrafo Perdido: figura encapuzada com um mapa. Flutua (idle), lança
+// tinta (ataque), conjura com o mapa, corta com um compasso gigante, some e
+// reaparece na tinta (teleporte), mergulha, fica tonto e cai derrotado.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -75,16 +76,89 @@ const int cartographerDiveLeap = 1;
 const int cartographerDiveStretch = 2;
 const int cartographerDiveLand = 3;
 
+/// Uma folha de 4 frames virados para a direita, com os olhos no centro
+/// horizontal de cada frame. [baseRow] é a linha do frame que fica na
+/// altura da base do idle ([cartographerBodyBottomNative]): a borda de
+/// baixo do manto ou, no golpe, os pés. Assim trocar de animação não
+/// desloca o boss.
+class CartographerSheet {
+  const CartographerSheet({
+    required this.width,
+    required this.height,
+    required this.baseRow,
+  });
+
+  final double width;
+  final double height;
+  final double baseRow;
+}
+
+const CartographerSheet cartographerIdleSheet = CartographerSheet(
+  width: cartographerFrameWidth,
+  height: cartographerFrameHeight,
+  baseRow: cartographerBodyBottomNative,
+);
+
+/// `boss/teleporte.png`: o manto vira tinta, um redemoinho e uma poça.
+/// Some tocando para a frente; reaparece tocando ao contrário.
+const CartographerSheet cartographerWarpSheet = CartographerSheet(
+  width: 107,
+  height: 91,
+  baseRow: 86,
+);
+const double cartographerWarpStep = 0.07;
+
+/// Tempo para sumir (ou reaparecer) na tinta.
+const double cartographerWarpDuration = 4 * cartographerWarpStep;
+
+/// `boss/conjurar.png`: abre o mapa, ergue, o mapa brilha e ele o empurra
+/// para a frente. O feitiço sai no 4º frame, da ponta do mapa
+/// ([cartographerCastHandXNative]/[cartographerCastHandYNative], em px do
+/// quadro do idle).
+const CartographerSheet cartographerCastSheet = CartographerSheet(
+  width: 180,
+  height: 135,
+  baseRow: 133,
+);
+const List<double> cartographerCastSteps = [0.16, 0.16, 0.18, 0.22];
+const int cartographerCastReleaseFrame = 3;
+const double cartographerCastHandXNative = 76;
+const double cartographerCastHandYNative = 34;
+
+/// Tempo do começo do feitiço até ele sair.
+const double cartographerCastReleaseDelay = 0.5;
+
+/// `boss/golpe.png`: saca o compasso (o 1º frame segura mais, é o aviso),
+/// avança, corta num arco e recolhe. O corte machuca no 3º frame.
+const CartographerSheet cartographerSlashSheet = CartographerSheet(
+  width: 200,
+  height: 100,
+  baseRow: 98,
+);
+const List<double> cartographerSlashSteps = [0.34, 0.08, 0.16, 0.26];
+const int cartographerSlashHitFrame = 2;
+
+/// `boss/atordoado.png`: tonto (olhos fechados, abrindo), em loop. A
+/// bússola do cinto caiu e gira abaixo dele.
+const CartographerSheet cartographerDazedSheet = CartographerSheet(
+  width: 114,
+  height: 93,
+  baseRow: 86,
+);
+const double cartographerDazedStep = 0.22;
+
+/// O que ele está fazendo por cima da pose (cada um com a sua folha).
+enum CartographerAction { none, throwInk, cast, slash, warpIn, warpOut }
+
 /// Um pixel da arte vira um px de mundo: ~90 px de altura, cerca de 1,6×
 /// o player.
 const double cartographerDisplayScale = 1;
 
-/// Duração de cada frame do idle; exposto (tonto) ele anima mais rápido.
+/// Duração de cada frame do idle.
 const double cartographerIdleStep = 0.3;
-const double cartographerExposedSpeed = 1.5;
 
-/// Idle, ataque e derrota vêm das spritesheets; flutuar, balançar tonto e
-/// piscar ao levar dano são feitos aqui, por transformação do frame.
+/// As poses e ações vêm das spritesheets; flutuar, balançar tonto e piscar
+/// ao levar dano são feitos aqui, por transformação do frame.
 class CartographerBoss extends PositionComponent {
   CartographerBoss({required Vector2 position})
     : super(
@@ -129,6 +203,11 @@ class CartographerBoss extends PositionComponent {
   late final SpriteAnimationTicker _idle;
   late final SpriteAnimationTicker _attack;
   late final SpriteAnimationTicker _defeat;
+  late final SpriteAnimationTicker _dazed;
+  late final SpriteAnimationTicker _cast;
+  late final SpriteAnimationTicker _slash;
+  late final SpriteAnimationTicker _warpOut;
+  late final SpriteAnimationTicker _warpIn;
   late final SpriteSheet _dive;
   final Vector2 _diveSize = Vector2(
     cartographerDiveWidth * cartographerDisplayScale,
@@ -142,11 +221,29 @@ class CartographerBoss extends PositionComponent {
   /// A animação de derrota já chegou à pilha no chão.
   bool get collapsed => pose == CartographerPose.defeated && _defeat.done();
 
-  /// Ataque em andamento e o que fazer quando a mão chega à frente.
-  bool _attacking = false;
+  /// Ação em andamento, o frame em que ela "solta" (a tinta, o feitiço, o
+  /// corte) e o que fazer nesse frame.
+  CartographerAction _action = CartographerAction.none;
+  CartographerAction get action => _action;
+  SpriteAnimationTicker? _actionTicker;
+  int _releaseFrame = 0;
   void Function()? _onRelease;
 
-  bool get isAttacking => _attacking;
+  /// Lançando tinta (a animação de ataque).
+  bool get isAttacking => _action == CartographerAction.throwInk;
+
+  /// Qualquer ação em andamento (tinta, feitiço, corte, teleporte).
+  bool get isActing => _action != CartographerAction.none;
+
+  /// No frame do corte com o compasso: é quando ele machuca.
+  bool get slashActive =>
+      _action == CartographerAction.slash &&
+      _slash.currentIndex == cartographerSlashHitFrame;
+
+  /// Sumindo ou reaparecendo na tinta.
+  bool get isWarping =>
+      _action == CartographerAction.warpIn ||
+      _action == CartographerAction.warpOut;
   final Paint _spritePaint = Paint()
     ..filterQuality = FilterQuality.none
     ..isAntiAlias = false;
@@ -207,6 +304,43 @@ class CartographerBoss extends PositionComponent {
       image: await Flame.images.load(grafosBossDiveAssetPath),
       srcSize: Vector2(cartographerDiveWidth, cartographerDiveHeight),
     );
+    Future<List<Sprite>> frames(String path, CartographerSheet sheet) async {
+      final image = await Flame.images.load(path);
+      return [
+        for (var i = 0; i < 4; i++)
+          Sprite(
+            image,
+            srcPosition: Vector2(i * sheet.width, 0),
+            srcSize: Vector2(sheet.width, sheet.height),
+          ),
+      ];
+    }
+
+    _dazed = SpriteAnimation.spriteList(
+      await frames(grafosBossDazedAssetPath, cartographerDazedSheet),
+      stepTime: cartographerDazedStep,
+    ).createTicker();
+    _cast = SpriteAnimation.variableSpriteList(
+      await frames(grafosBossCastAssetPath, cartographerCastSheet),
+      stepTimes: cartographerCastSteps,
+      loop: false,
+    ).createTicker();
+    _slash = SpriteAnimation.variableSpriteList(
+      await frames(grafosBossSlashAssetPath, cartographerSlashSheet),
+      stepTimes: cartographerSlashSteps,
+      loop: false,
+    ).createTicker();
+    final warp = await frames(grafosBossWarpAssetPath, cartographerWarpSheet);
+    _warpOut = SpriteAnimation.spriteList(
+      warp,
+      stepTime: cartographerWarpStep,
+      loop: false,
+    ).createTicker();
+    _warpIn = SpriteAnimation.spriteList(
+      warp.reversed.toList(),
+      stepTime: cartographerWarpStep,
+      loop: false,
+    ).createTicker();
     const s = cartographerDisplayScale;
     await add(
       RectangleHitbox(
@@ -230,6 +364,30 @@ class CartographerBoss extends PositionComponent {
     _opacity = 0;
   }
 
+  /// Reaparece em [at] saindo da tinta (o teleporte ao contrário), já
+  /// visível e com a pose [next].
+  void warpTo(Vector2 at, {CartographerPose next = CartographerPose.hovering}) {
+    anchorPoint.setFrom(at);
+    position.setFrom(at);
+    pose = next;
+    _opacity = 1;
+    _targetOpacity = 1;
+    _start(CartographerAction.warpIn, _warpIn);
+  }
+
+  /// Some na tinta; no fim da animação ele fica escondido.
+  void warpOut() {
+    if (_action == CartographerAction.warpOut) return;
+    pose = CartographerPose.hidden;
+    _targetOpacity = 0;
+    if (_opacity < 0.3) {
+      _stop();
+      _opacity = 0;
+      return;
+    }
+    _start(CartographerAction.warpOut, _warpOut);
+  }
+
   /// Fica exatamente em [at], sem a suavização de [anchorPoint] (preso a
   /// uma ilha que se move).
   void pinTo(Vector2 at) {
@@ -239,6 +397,13 @@ class CartographerBoss extends PositionComponent {
 
   void show(CartographerPose next) {
     if (next == CartographerPose.defeated && pose != next) _defeat.reset();
+    // Sumir: se ele está à vista, some na tinta.
+    if (next == CartographerPose.blinking && _opacity > 0.3 && !isWarping) {
+      warpOut();
+      pose = next;
+      return;
+    }
+    if (_action == CartographerAction.warpOut) _stop();
     pose = next;
     _targetOpacity = next == CartographerPose.hidden ? 0 : 1;
     if (next == CartographerPose.blinking) _targetOpacity = 0;
@@ -261,14 +426,58 @@ class CartographerBoss extends PositionComponent {
   /// roda uma vez, no frame em que a mão estica para a frente: é a hora de
   /// soltar a tinta, de [handPosition]. Um ataque novo substitui o atual.
   void attack({required void Function() onRelease}) {
-    _attacking = true;
-    _onRelease = onRelease;
-    _attack.reset();
+    _start(
+      CartographerAction.throwInk,
+      _attack,
+      releaseFrame: cartographerAttackReleaseFrame,
+      onRelease: onRelease,
+    );
   }
 
-  /// Interrompe o ataque sem soltar a tinta (fuga, derrota, vitória).
+  /// Conjura com o mapa: [onRelease] roda quando ele empurra o mapa para a
+  /// frente (o feitiço sai de [castHandPosition]).
+  void cast({required void Function() onRelease}) {
+    _start(
+      CartographerAction.cast,
+      _cast,
+      releaseFrame: cartographerCastReleaseFrame,
+      onRelease: onRelease,
+    );
+  }
+
+  /// Corte com o compasso: [onStrike] roda no frame do corte (enquanto ele
+  /// dura, [slashActive]).
+  void slash({void Function()? onStrike}) {
+    _start(
+      CartographerAction.slash,
+      _slash,
+      releaseFrame: cartographerSlashHitFrame,
+      onRelease: onStrike,
+    );
+  }
+
+  /// Interrompe a ação sem soltar nada (fuga, derrota, vitória). O
+  /// teleporte continua: é só visual.
   void cancelAttack() {
-    _attacking = false;
+    if (isWarping) return;
+    _stop();
+  }
+
+  void _start(
+    CartographerAction action,
+    SpriteAnimationTicker ticker, {
+    int releaseFrame = 0,
+    void Function()? onRelease,
+  }) {
+    _action = action;
+    _actionTicker = ticker..reset();
+    _releaseFrame = releaseFrame;
+    _onRelease = onRelease;
+  }
+
+  void _stop() {
+    _action = CartographerAction.none;
+    _actionTicker = null;
     _onRelease = null;
   }
 
@@ -284,6 +493,18 @@ class CartographerBoss extends PositionComponent {
     );
   }
 
+  /// Ponta do mapa no frame em que ele conjura, em coordenadas de mundo.
+  Vector2 get castHandPosition {
+    const s = cartographerDisplayScale;
+    final local = _facing > 0
+        ? cartographerCastHandXNative * s
+        : size.x - cartographerCastHandXNative * s;
+    return Vector2(
+      position.x - size.x / 2 + local,
+      position.y - size.y + cartographerCastHandYNative * s,
+    );
+  }
+
   void flashHit() => _hitFlash = 0.12;
 
   void flashDeflect() => _deflectFlash = 0.25;
@@ -292,37 +513,63 @@ class CartographerBoss extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     _clock += dt;
-    if (_attacking) {
-      _attack.update(dt);
-      if (_onRelease != null &&
-          _attack.currentIndex >= cartographerAttackReleaseFrame) {
+    final ticker = _actionTicker;
+    if (ticker != null) {
+      ticker.update(dt);
+      if (_onRelease != null && ticker.currentIndex >= _releaseFrame) {
         final release = _onRelease!;
         _onRelease = null;
         release();
       }
-      if (_attack.done()) _attacking = false;
+      if (_actionTicker == ticker && ticker.done()) {
+        if (_action == CartographerAction.warpOut) _opacity = 0;
+        _stop();
+      }
     }
-    // Derrotado ele cai uma vez e fica na pilha; tonto, o manto se agita
-    // mais.
+    // Derrotado ele cai uma vez e fica na pilha; tonto, anima em loop.
     if (pose == CartographerPose.defeated) {
       _defeat.update(dt);
+    } else if (pose == CartographerPose.exposed) {
+      _dazed.update(dt);
     } else {
-      _idle.update(
-        pose == CartographerPose.exposed ? dt * cartographerExposedSpeed : dt,
-      );
+      _idle.update(dt);
     }
     _hitFlash = math.max(0, _hitFlash - dt);
     _deflectFlash = math.max(0, _deflectFlash - dt);
-    final fadeRate = pose == CartographerPose.blinking ? 10.0 : 5.0;
-    _opacity += (_targetOpacity - _opacity) * (1 - math.exp(-fadeRate * dt));
+    // No teleporte a própria animação faz o sumir/aparecer.
+    if (!isWarping) {
+      final fadeRate = pose == CartographerPose.blinking ? 10.0 : 5.0;
+      _opacity += (_targetOpacity - _opacity) * (1 - math.exp(-fadeRate * dt));
+    }
     final t = 1 - math.exp(-followRate * dt);
     position.add((anchorPoint - position)..scale(t));
     _trackGhosts();
   }
 
+  /// O frame da ação (ou da pose) e a folha dele.
+  (Sprite, CartographerSheet) _frame() {
+    final ticker = _actionTicker;
+    if (ticker == null) {
+      return pose == CartographerPose.exposed
+          ? (_dazed.getSprite(), cartographerDazedSheet)
+          : (_idle.getSprite(), cartographerIdleSheet);
+    }
+    return (
+      ticker.getSprite(),
+      switch (_action) {
+        CartographerAction.cast => cartographerCastSheet,
+        CartographerAction.slash => cartographerSlashSheet,
+        CartographerAction.warpIn ||
+        CartographerAction.warpOut => cartographerWarpSheet,
+        _ => cartographerIdleSheet,
+      },
+    );
+  }
+
   @override
   void render(Canvas canvas) {
-    if (_opacity < 0.02) return;
+    final alpha = isWarping ? 1.0 : _opacity;
+    if (alpha < 0.02) return;
     final exposed = pose == CartographerPose.exposed;
     final defeated = pose == CartographerPose.defeated;
     if (pose == CartographerPose.diving) {
@@ -330,41 +577,48 @@ class CartographerBoss extends PositionComponent {
       return;
     }
 
-    // A derrota tem quadro próprio: centrado e com o pé no mesmo chão.
-    final frame = defeated ? _defeatSize : size;
-    final ticker = defeated
-        ? _defeat
-        : _attacking
-        ? _attack
-        : _idle;
+    // Cada folha tem o seu quadro; a base de todas fica na base do idle.
+    // A derrota tem quadro próprio, com o pé no chão da ilha.
+    final Sprite sprite;
+    final Vector2 frame;
+    final double top;
+    if (defeated) {
+      sprite = _defeat.getSprite();
+      frame = _defeatSize;
+      top = -cartographerDefeatGroundRow * cartographerDisplayScale;
+    } else {
+      final (art, sheet) = _frame();
+      sprite = art;
+      frame = Vector2(sheet.width, sheet.height) * cartographerDisplayScale;
+      top = -(cartographerFrameHeight -
+              cartographerBodyBottomNative +
+              sheet.baseRow) *
+          cartographerDisplayScale;
+    }
 
     canvas.save();
-    // Flutua; exposto ele balança tonto.
-    final bob = exposed || defeated ? 0.0 : math.sin(_clock * 2.4) * 4;
+    // Flutua; no corte ele está de pé e tonto ele balança.
+    final grounded =
+        exposed || defeated || _action == CartographerAction.slash;
+    final bob = grounded ? 0.0 : math.sin(_clock * 2.4) * 4;
     canvas.translate(size.x / 2, size.y + bob);
-    if (exposed) canvas.rotate(math.sin(_clock * 5) * 0.12);
+    if (exposed) canvas.rotate(math.sin(_clock * 5) * 0.05);
     canvas.scale(_facing, 1);
-    // Na derrota, [position] é o chão da ilha e a borda da capa encosta nele.
-    canvas.translate(
-      -frame.x / 2,
-      defeated
-          ? -cartographerDefeatGroundRow * cartographerDisplayScale
-          : -frame.y,
-    );
+    canvas.translate(-frame.x / 2, top);
 
-    _layerPaint.color = Color.fromRGBO(255, 255, 255, _opacity);
+    _layerPaint.color = Color.fromRGBO(255, 255, 255, alpha);
     canvas.saveLayer(
       Rect.fromLTWH(-4, -4, frame.x + 8, frame.y + 8),
       _layerPaint,
     );
-    ticker.getSprite().render(canvas, size: frame, overridePaint: _spritePaint);
+    sprite.render(canvas, size: frame, overridePaint: _spritePaint);
     if (_hitFlash > 0) {
       canvas.drawRect(Rect.fromLTWH(0, 0, frame.x, frame.y), _flashPaint);
     }
     canvas.restore();
     canvas.restore();
 
-    if (pose == CartographerPose.hovering) _renderShield(canvas);
+    if (pose == CartographerPose.hovering && !isWarping) _renderShield(canvas);
     if (exposed) _renderDizzy(canvas);
   }
 

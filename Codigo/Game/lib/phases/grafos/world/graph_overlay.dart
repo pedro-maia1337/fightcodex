@@ -43,9 +43,6 @@ class GraphPresentation {
   /// Debug (M): mostra o grau de todos os vértices.
   bool showDegrees = false;
 
-  /// Vértice marcado pela Mancha de Grau.
-  int? stained;
-
   // --- Guia da perseguição ---------------------------------------------
 
   /// Próximo salto da rota: ganha um arco tracejado.
@@ -69,7 +66,8 @@ class GraphPresentation {
 
   // --- Golpes ----------------------------------------------------------
 
-  /// Marcas do golpe em cada ilha ("d2", "#3", "c4") e a cor.
+  /// Marcas em cada ilha ("d2", o "!" de onde ele vai reaparecer ou
+  /// mergulhar) e a cor.
   Map<int, (String, Color)> strikeTags = {};
 
   /// Ilhas por onde o golpe já passou (seguras de novo).
@@ -523,9 +521,9 @@ class GraphVertexLayer extends Component {
         final bounce = math.sin(_clock * 6).abs() * 6;
         _bubble(canvas, Offset(at.dx, at.dy - r - 22 - bounce), '?');
       }
-      if (p.showDegrees || p.stained == i) {
+      if (p.showDegrees) {
         final degree = archipelago.graph.degree(i);
-        _style(p.stained == i ? grafosVertexTarget : grafosVertexText, 7)
+        _style(grafosVertexText, 7)
             .render(
               canvas,
               'g$degree',

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/phases/grafos/audio/grafos_audio_config.dart';
 import 'package:linked_list_first_phase/phases/grafos/boss/cartographer_acts.dart';
+import 'package:linked_list_first_phase/phases/grafos/boss/cartographer_boss.dart';
 import 'package:linked_list_first_phase/phases/grafos/fx/grafos_clips.dart';
 import 'package:linked_list_first_phase/phases/grafos/grafos_assets.dart';
 
@@ -23,6 +24,20 @@ void main() {
       final (w, h) = _pngSize(clip.assetPath);
       expect(w, clip.width * clip.frames, reason: clip.path);
       expect(h, clip.height, reason: clip.path);
+    }
+  });
+
+  test('the hunt boss sheets hold 4 frames of the size the code expects', () {
+    for (final (path, sheet) in [
+      (grafosBossWarpAssetPath, cartographerWarpSheet),
+      (grafosBossSlashAssetPath, cartographerSlashSheet),
+      (grafosBossCastAssetPath, cartographerCastSheet),
+      (grafosBossDazedAssetPath, cartographerDazedSheet),
+    ]) {
+      final (w, h) = _pngSize(path);
+      expect(w, sheet.width * 4, reason: path);
+      expect(h, sheet.height, reason: path);
+      expect(sheet.baseRow, lessThanOrEqualTo(sheet.height), reason: path);
     }
   });
 

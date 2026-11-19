@@ -23,6 +23,7 @@ import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
 import 'audio/grafos_audio.dart';
+import 'boss/cartographer_acts.dart';
 import 'boss/cartographer_boss.dart';
 import 'boss/cartographer_config.dart';
 import 'boss/cartographer_director.dart';
@@ -436,9 +437,9 @@ class GrafosGame extends PhaseGame
     await add(director);
   }
 
-  /// Onde o alvo da perseguição aparece na tela (para a seta do HUD).
+  /// Onde o alvo da caçada aparece na tela (para a seta do HUD).
   (Vector2, String)? _targetOnScreen() {
-    final target = director.chaseTarget;
+    final target = director.huntTarget;
     if (target == null) return null;
     final at = islands[target].position - Vector2(0, 60);
     return (
@@ -505,10 +506,14 @@ class GrafosGame extends PhaseGame
         director.skipAct();
       case LogicalKeyboardKey.keyB:
         director.forceSearch();
-      case LogicalKeyboardKey.keyG:
-        director.debugFinalDive();
-      case LogicalKeyboardKey.keyK:
-        director.spawnStain();
+      case LogicalKeyboardKey.digit1:
+        director.debugNextAttack(CartographerAttack.dfsRoute);
+      case LogicalKeyboardKey.digit2:
+        director.debugNextAttack(CartographerAttack.dijkstraRoute);
+      case LogicalKeyboardKey.digit3:
+        director.debugNextAttack(CartographerAttack.dive);
+      case LogicalKeyboardKey.digit4:
+        director.debugNextAttack(CartographerAttack.layerEcho);
       case LogicalKeyboardKey.keyP:
         director.debugDamage(3);
       case LogicalKeyboardKey.keyM:
