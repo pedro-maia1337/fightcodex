@@ -62,9 +62,10 @@ class GraphIsland extends PositionComponent implements PlayerPlatform {
   @override
   double get platformTopY => position.y;
 
-  /// Centro do corpo de pedra, onde o grafo desenha o vértice.
+  /// Centro do corpo de pedra (o medalhão, na ilha em órbita), onde o grafo
+  /// desenha o vértice.
   Vector2 get bodyCenter =>
-      position + Vector2(0, grafosVertexBadgeDrop * spriteScale);
+      position + Vector2(0, spec.sprite.badgeDrop * spriteScale);
 
   @override
   Future<void> onLoad() async {

@@ -1,5 +1,5 @@
-// Guias da perseguição: o farol na ilha do Cartógrafo e a seta para a
-// próxima ilha da rota em cima da cabeça do player.
+// Guias da caçada: o farol na ilha em que o Cartógrafo está (ou em que vai
+// reaparecer) e, em cima da cabeça do player, a seta para essa ilha.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -96,9 +96,9 @@ class TargetBeacon extends Component {
   }
 }
 
-/// Na perseguição, acima da cabeça do player: uma seta que aponta para a
-/// próxima ilha da rota, com a letra dela, e um anel com o tempo que
-/// resta. É a única coisa que o player precisa olhar para seguir a rota.
+/// Na caçada, acima da cabeça do player: uma seta que aponta para a ilha
+/// em que o Cartógrafo vai reaparecer, com a letra dela, e um anel com o
+/// tempo que falta para ele chegar lá.
 class ChaseTag extends Component {
   ChaseTag({required this.follow, required this.islands})
     : super(priority: grafosPriorityBeacon + 1);
@@ -107,10 +107,10 @@ class ChaseTag extends Component {
   final Vector2 Function() follow;
   final List<GraphIsland> islands;
 
-  /// Próxima ilha da rota (null: escondido).
+  /// Ilha em que ele vai reaparecer (null: escondido).
   int? next;
 
-  /// Fração do tempo da perseguição que ainda resta (0..1).
+  /// Fração do tempo que ainda falta para ele reaparecer (0..1).
   double timeFraction = 1;
 
   /// Pisca vermelho por um instante (saiu da rota).
@@ -126,7 +126,7 @@ class ChaseTag extends Component {
   final TextPaint _text = TextPaint(
     style: const TextStyle(
       fontFamily: 'PressStart2P',
-      fontSize: 11,
+      fontSize: 13,
       color: grafosVertexFill,
     ),
   );
@@ -156,19 +156,19 @@ class ChaseTag extends Component {
 
     // Disco escuro e o anel do tempo.
     _paint.color = const Color(0xFF07020D).withValues(alpha: 0.7);
-    canvas.drawCircle(center, 15, _paint);
+    canvas.drawCircle(center, 18, _paint);
     _ring
       ..strokeWidth = 3
       ..color = color.withValues(alpha: 0.9);
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: 15),
+      Rect.fromCircle(center: center, radius: 18),
       -math.pi / 2,
       2 * math.pi * timeFraction.clamp(0.0, 1.0),
       false,
       _ring,
     );
     _paint.color = color;
-    canvas.drawCircle(center, 10, _paint);
+    canvas.drawCircle(center, 13, _paint);
     _text.render(
       canvas,
       GrafosLayoutConfig.vertexLabel(n),
@@ -182,9 +182,9 @@ class ChaseTag extends Component {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
     final arrow = Path()
-      ..moveTo(32 + push, 0)
-      ..lineTo(20 + push, -9)
-      ..lineTo(20 + push, 9)
+      ..moveTo(36 + push, 0)
+      ..lineTo(23 + push, -10)
+      ..lineTo(23 + push, 10)
       ..close();
     _paint.color = const Color(0xFF07020D).withValues(alpha: 0.6);
     canvas.save();

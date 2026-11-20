@@ -4,9 +4,8 @@
 const List<String> grafosDebugLegend = [
   'DEBUG — Cartografo (H esconde)',
   'N   pular para o proximo ato',
-  'B   fixar o mapa agora (golpe do ato e busca)',
-  'G   Mergulho Final na proxima fixacao (Ato III)',
-  'K   Mancha de Grau agora',
+  'B   fixar o mapa agora (golpe do ato e cacada)',
+  '1-4 fixar com Rota DFS / Rota Dijkstra / Mergulho / Tracado',
   'P   -3 de vida no Cartografo',
   'M   mostrar o grau de todos os vertices',
   'R   forcar a queda (renasce na ultima ilha)',

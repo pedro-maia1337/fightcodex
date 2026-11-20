@@ -7,7 +7,7 @@
     "scale": 0.8,
     "islands": [
       { "id": "principal", "assetPath": "islands/ilha_principal.png", "ground": { "y": 22, "left": 4, "right": 395 } },
-      { "id": "ilha", "assetPath": "islands/ilha.png", "ground": { "y": 17, "left": 4, "right": 179 } }
+      { "id": "ilha", "assetPath": "islands/ilha.png", "ground": { "y": 1, "left": 2, "right": 176 }, "badgeY": 21 }
     ]
   },
   "center": { "sprite": "principal", "x": 1200, "groundY": 820 },
