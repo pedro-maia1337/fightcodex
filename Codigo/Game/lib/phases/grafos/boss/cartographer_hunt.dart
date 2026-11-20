@@ -131,6 +131,10 @@ class CartographerHunt extends Component {
 
   double _timer = 0;
   double _travelTotal = 1;
+
+  /// Buscas que já tiveram a faixa explicando a caçada (só a primeira
+  /// caçada de cada uma; nas outras a introdução é curta e sem faixa).
+  final Set<SearchKind> _explained = {};
   double _sinceArrival = 0;
   bool _slashHit = false;
 
@@ -224,7 +228,8 @@ class CartographerHunt extends Component {
     _index = -1;
     _tookHit = false;
     _phase = HuntPhase.intro;
-    _timer = huntIntro;
+    final first = _explained.add(act.search);
+    _timer = first ? huntIntro : huntIntroShort;
 
     presentation
       ..clearSearch()
@@ -238,26 +243,31 @@ class CartographerHunt extends Component {
         SearchKind.dijkstra =>
           'DIJKSTRA: ele salta para o MENOR custo · tempestade atrasa',
       };
-    overlay
-      ..letterbox = true
-      ..mode = CinematicTextMode.banner
-      ..title = switch (act.search) {
-        SearchKind.bfs => 'CACADA EM LARGURA',
-        SearchKind.dfs => 'CACADA EM PROFUNDIDADE',
-        SearchKind.dijkstra => 'CACADA DO MENOR CUSTO',
-      }
-      ..caption = switch (act.search) {
-        SearchKind.bfs => 'FILA: ele salta na ordem em que as ilhas entraram',
-        SearchKind.dfs => 'PILHA: ele salta para a ultima ilha que entrou',
-        SearchKind.dijkstra =>
-          'HEAP: ele salta para a ilha de menor custo acumulado',
-      };
+    final title = switch (act.search) {
+      SearchKind.bfs => 'CACADA EM LARGURA',
+      SearchKind.dfs => 'CACADA EM PROFUNDIDADE',
+      SearchKind.dijkstra => 'CACADA DO MENOR CUSTO',
+    };
+    if (first) {
+      overlay
+        ..letterbox = true
+        ..mode = CinematicTextMode.banner
+        ..title = title
+        ..caption = switch (act.search) {
+          SearchKind.bfs => 'FILA: ele salta na ordem em que as ilhas entraram',
+          SearchKind.dfs => 'PILHA: ele salta para a ultima ilha que entrou',
+          SearchKind.dijkstra =>
+            'HEAP: ele salta para a ilha de menor custo acumulado',
+        };
+    } else {
+      hud.announce(title);
+    }
     audio.announce();
     boss
       ..cancelAttack()
       ..warpOut();
     audio.teleport();
-    _mark(start, huntIntro);
+    _mark(start, _timer);
     cameraDirector.frame(
       focus: Vector2(
         archipelago.layout.orbitCenter.x,

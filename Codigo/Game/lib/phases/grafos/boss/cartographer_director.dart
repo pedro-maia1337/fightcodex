@@ -1,7 +1,7 @@
 // A luta contra o Cartógrafo Perdido em três atos. Cada rodada: deriva, o
-// golpe do ato (nos Atos II e III), a caçada (ele salta de ilha em ilha na
-// ordem da BFS, da DFS ou do Dijkstra; quem lê a estrutura o embosca) e as
-// janelas em que ele fica exposto.
+// golpe do ato, a caçada (ele salta de ilha em ilha na ordem da BFS, da DFS
+// ou do Dijkstra; quem lê a estrutura o embosca) e as janelas em que ele
+// fica exposto.
 
 import 'dart:math' as math;
 
@@ -59,14 +59,15 @@ enum _AfterExposed { hunt, escape }
 ///
 /// 1. **Deriva** — as ilhas orbitam (o grafo muda a cada instante) e o
 ///    Cartógrafo atira tinta.
-/// 2. **Golpe** (Atos II e III) — ele fixa o mapa e lança um golpe do ato,
-///    sorteado sem repetir: a Rota em Profundidade e a Rota do Menor Custo
-///    ([CartographerRoute], a busca roda a partir da ilha do player e a rota
-///    leva até ele), o Mergulho ou o Eco de Camadas ([CartographerStrikes]).
-///    Alcançado (ou aparado, ou exausto), ele fica exposto.
+/// 2. **Golpe** — ele fixa o mapa e lança um golpe do ato, sorteado sem
+///    repetir: o Traçado (o rio de tinta na ordem da busca do ato,
+///    [CartographerStrikes]) em todos os atos; a rota da busca do ato
+///    ([CartographerRoute]: a busca roda a partir da ilha do player e a
+///    rota leva até ele) e o Mergulho nos Atos II e III. Alcançado (ou
+///    aparado, ou exausto), ele fica exposto.
 /// 3. **Caçada** ([CartographerHunt]) — ele salta de ilha em ilha na ordem
 ///    da busca do ato; quem chega antes e o acerta ao reaparecer o embosca.
-///    No Ato I, se ele escapa, lança o Eco de Camadas.
+///    Se ele escapa, lança a rajada de tinta.
 /// 4. **Exposto** — sem o escudo, ele apanha da espada (até 2 golpes).
 class CartographerDirector extends Component {
   CartographerDirector({
@@ -241,11 +242,13 @@ class CartographerDirector extends Component {
   int _bossIsland = 0;
 
   /// Ilha que a seta do HUD aponta (null: nenhuma): na caçada, onde ele
-  /// está ou, sumido, a próxima ilha; na rota, a dele; no Mergulho, o alvo.
+  /// está ou, sumido, a próxima ilha; na rota, a dele; no Mergulho, o alvo;
+  /// exposto, onde ele caiu (com a câmera perto, muitas vezes fora da tela).
   int? get huntTarget => switch (_stage) {
     CartographerStage.hunt => hunt.pointerIsland,
     CartographerStage.route => route.pointerIsland,
     CartographerStage.strike => strikes.diveMarker,
+    CartographerStage.exposed => _bossIsland,
     _ => null,
   };
 
@@ -289,8 +292,7 @@ class CartographerDirector extends Component {
     CartographerStage.defeated => 'PERDIDO',
     CartographerStage.drift ||
     CartographerStage.freezing => '${act.numeral} · DERIVA',
-    CartographerStage.strike =>
-      '${act.numeral} · ${strikes.kind?.title ?? 'GOLPE'}',
+    CartographerStage.strike => '${act.numeral} · ${strikes.title}',
     CartographerStage.route => '${act.numeral} · ${route.title}',
     CartographerStage.hunt => '${act.numeral} · CACADA ${kind.label}',
     _ => '${act.numeral} · ${kind.label}',
@@ -335,6 +337,11 @@ class CartographerDirector extends Component {
       ..show(CartographerPose.hovering);
     _bossCard = index == 0 && _round == 0;
     if (_bossCard) _timer += cartographerBossCardDuration;
+    // Na abertura do ato ele toma a forma gigante, na cor da busca nova.
+    boss
+      ..auraColor = searchColorOf(kind)
+      ..grandeur = actGrandeur
+      ..fury();
     overlay
       ..letterbox = true
       ..mode = CinematicTextMode.card
@@ -359,6 +366,7 @@ class CartographerDirector extends Component {
   }
 
   void _endCinematic() {
+    boss.grandeur = 0;
     overlay
       ..letterbox = false
       ..title = ''
@@ -442,11 +450,10 @@ class CartographerDirector extends Component {
     hud.strip.hint = 'o Cartografo fixa o mapa';
   }
 
-  /// Desligado nos testes que olham só a caçada: sem golpes antes dela e,
-  /// sem emboscada, ele foge sem lançar o feitiço do ato.
+  /// Desligado nos testes que olham só a caçada: sem golpes antes dela.
   bool strikesEnabled = true;
 
-  /// Mapa parado: o golpe do ato (Atos II e III) e depois a caçada.
+  /// Mapa parado: o golpe do ato e depois a caçada.
   void _afterFreeze() {
     if (strikesEnabled && act.attacks.isNotEmpty) {
       final attack = _nextAttack();
@@ -474,7 +481,7 @@ class CartographerDirector extends Component {
       CartographerAttack.dfsRoute => _beginRoute(SearchKind.dfs),
       CartographerAttack.dijkstraRoute => _beginRoute(SearchKind.dijkstra),
       CartographerAttack.dive => _beginStrike(StrikeKind.dive),
-      CartographerAttack.layerEcho => _beginStrike(StrikeKind.layerEcho),
+      CartographerAttack.trace => _beginStrike(StrikeKind.trace),
     };
     if (!started) _attack = null;
     return started;
@@ -495,13 +502,18 @@ class CartographerDirector extends Component {
   }
 
   bool _beginStrike(StrikeKind kind) {
-    if (!strikes.begin(kind, bossIsland: _bossIsland, actIndex: _act)) {
+    if (!strikes.begin(
+      kind,
+      bossIsland: _bossIsland,
+      actIndex: _act,
+      search: act.search,
+    )) {
       return false;
     }
     _stage = CartographerStage.strike;
     hud.strip
       ..clear()
-      ..hint = kind.caption;
+      ..hint = strikes.caption;
     return true;
   }
 
@@ -560,8 +572,8 @@ class CartographerDirector extends Component {
     boss.critical = false;
   }
 
-  /// Fim da caçada: emboscado, ele fica exposto (crítico); senão, no Ato I
-  /// lança o Eco de Camadas da ilha em que terminou.
+  /// Fim da caçada: emboscado, ele fica exposto (crítico); senão, lança a
+  /// rajada de tinta e some.
   void _onHuntFinished(HuntResult result) {
     if (_stage != CartographerStage.hunt) return;
     _bossIsland = result.island;
@@ -577,8 +589,6 @@ class CartographerDirector extends Component {
       );
       return;
     }
-    final spell = act.escapeSpell;
-    if (strikesEnabled && spell != null && _beginStrike(spell)) return;
     hud.announce('ELE ESCAPOU');
     _enterEscape(fire: true);
   }
@@ -897,7 +907,9 @@ class CartographerDirector extends Component {
         _hitsThisStun >= cartographerMaxHitsPerStun) {
       _timer = math.min(_timer, cartographerRecoverAfterLastHit);
     }
-    boss.flashHit();
+    boss
+      ..flashHit()
+      ..hurt();
     audio.bossHit(critical: critical);
     world.add(CombatFlash.hit(boss.bodyCenter));
     final away = player.position.x < boss.position.x ? 1.0 : -1.0;
@@ -1052,6 +1064,21 @@ class CartographerDirector extends Component {
     _isolatedUnderPlayer.clear();
   }
 
+  /// O player caiu do arquipélago: perde [cartographerFallDamage] vida (e,
+  /// se zerar, a luta recomeça). Depois da luta a queda não custa nada.
+  void onPlayerFell() {
+    if (_stage == CartographerStage.defeated ||
+        _stage == CartographerStage.victory) {
+      return;
+    }
+    if (!player.takeCombatDamage(cartographerFallDamage, reason: 'queda')) {
+      return;
+    }
+    if (hunt.isActive) hunt.markHit();
+    cameraDirector.shake(amplitude: 6, duration: 0.25);
+    if (player.isDefeated) _enterDefeated();
+  }
+
   /// Dano no player vindo de [direction]; se ele cair, a luta recomeça.
   bool _hurtPlayer(int damage, String reason, double direction) {
     if (_stage == CartographerStage.defeated ||
@@ -1068,11 +1095,13 @@ class CartographerDirector extends Component {
     return true;
   }
 
-  /// Lista de adjacência da ilha do player no HUD.
+  /// Lista de adjacência da ilha do player no HUD — só com o mapa fixado
+  /// (com as ilhas girando ela muda a cada instante e só vira ruído).
   void _updateAdjacency() {
     if (_stage == CartographerStage.cinematic ||
         _stage == CartographerStage.victory ||
-        _stage == CartographerStage.defeated) {
+        _stage == CartographerStage.defeated ||
+        !archipelago.isFrozen) {
       hud.strip.adjacency = '';
       return;
     }

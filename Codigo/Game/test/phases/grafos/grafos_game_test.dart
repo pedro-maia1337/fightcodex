@@ -285,18 +285,19 @@ void main() {
     expect(game.director.hp, hp);
   });
 
-  test('a stun takes at most two hits, then he recovers', () async {
+  test('a stun takes at most three hits, then he recovers', () async {
     final game = await boot();
     final director = game.director;
     await ambush(game);
     expect(director.stage, CartographerStage.exposed);
     final hp = director.hp;
-    director.onSwordContact(game.boss);
-    director.onSwordContact(game.boss);
+    for (var i = 0; i < cartographerMaxHitsPerStun; i++) {
+      director.onSwordContact(game.boss);
+    }
     expect(director.hitsThisStun, cartographerMaxHitsPerStun);
     final after = director.hp;
     expect(after, lessThan(hp));
-    // O terceiro bate no escudo: a janela já fechou.
+    // O próximo bate no escudo: a janela já fechou.
     director.onSwordContact(game.boss);
     expect(director.hp, after);
     // ...e ele se recompõe logo, por mais tempo que restasse (a folga é o
@@ -365,7 +366,7 @@ void main() {
     expect(game.archipelago.standingIsland, isNot(to));
   });
 
-  test('act II hunts along the DFS with the wind, hiding the top sometimes',
+  test('act II hunts along the DFS with the wind, the top always shown',
       () async {
     final game = await boot();
     final director = game.director;
@@ -386,7 +387,8 @@ void main() {
     if (stack.isNotEmpty && hunt.order.length > 1) {
       expect(stack.last, hunt.order[1]);
     }
-    // No 3º pouso o topo aparece como `?`.
+    // Uma ideia por ato: o topo da pilha nunca vira `?` na caçada.
+    expect(cartographerActs.any((a) => a.hideTop), isFalse);
     if (hunt.order.length >= huntHideTopEvery) {
       await pumpUntil(
         game,
@@ -394,7 +396,7 @@ void main() {
             hunt.hopIndex == huntHideTopEvery - 1 &&
             hunt.currentIsland != null,
       );
-      expect(game.hud.strip.hideNext, isTrue);
+      expect(game.hud.strip.hideNext, isFalse);
     }
   });
 
@@ -486,8 +488,8 @@ void main() {
     expect(game.boss.facing, facing);
   });
 
-  /// Ato I: a caçada passa sem emboscada e ele lança o Eco de Camadas.
-  Future<CartographerStrikes> echoAfterHunt(GrafosGame game) async {
+  /// Ato I: na fixação do mapa ele lança o Traçado (o único golpe do ato).
+  Future<CartographerStrikes> traceInActOne(GrafosGame game) async {
     final director = game.director;
     game.player.hp = 99;
     director.strikesEnabled = true;
@@ -542,37 +544,82 @@ void main() {
     game.director.onSwordContact(game.boss);
   }
 
-  test('act I spell: the runes blow up layer by layer of the BFS', () async {
+  test('trace (act I): the ink river runs the BFS layers from his island',
+      () async {
     final game = await boot();
     final director = game.director;
-    final strikes = await echoAfterHunt(game);
-    expect(strikes.kind, StrikeKind.layerEcho);
+    final strikes = await traceInActOne(game);
+    expect(strikes.kind, StrikeKind.trace);
+    expect(strikes.search, SearchKind.bfs);
+    expect(strikes.title, 'TRACADO EM LARGURA');
     expect(director.bossIsland, strikes.source);
-    final layers = game.archipelago.graph.distancesFrom(strikes.source);
-    expect(strikes.layers, layers);
-    for (final (at, v) in strikes.runes) {
+    // Na telegrafia ele toma a forma gigante.
+    expect(game.boss.grandeur, traceGrandeur);
+    final graph = game.archipelago.graph;
+    final bfs = runSearch(graph, SearchKind.bfs, strikes.source);
+    final layers = graph.distancesFrom(strikes.source);
+    expect(strikes.rivers, isNotEmpty);
+    for (final river in strikes.rivers) {
+      // O rio desce a árvore da BFS: cada ilha explode na hora da camada.
+      expect(river.from, bfs.parent[river.to]);
       expect(
-        at,
-        closeTo(strikeEchoLead + (layers[v]! - 1) * strikeEchoLayerGap, 1e-9),
+        river.end,
+        closeTo(traceLead + (layers[river.to]! - 1) * traceBfsUnit, 1e-9),
+      );
+      expect(
+        river.end - river.start,
+        greaterThanOrEqualTo(traceMinFlow - 1e-9),
       );
     }
-    // De pé numa ilha da camada 1 quando ela explode, o player leva dano.
-    final first = strikes.runes.first.$2;
+
+    // De pé numa ilha da camada 1 quando o rio chega, o player leva dano.
+    final first = strikes.rivers.first.to;
     await landOn(game, first);
+    await pumpUntil(game, () => strikes.stage == StrikeStage.travel);
+    // Enquanto o rio corre ele segura o mapa erguido (a pose do Traçado).
+    expect(game.boss.action, CartographerAction.trace);
     final hp = game.player.hp;
-    await pumpUntil(game, () => strikes.echoed.contains(first));
+    await pumpUntil(game, () => strikes.burst.contains(first));
     expect(game.player.hp, lessThan(hp));
     expect(strikes.tookHit, isTrue);
-    // No fim ele cai exausto na ilha dele, sem mergulhar.
+    expect(game.boss.action, CartographerAction.trace);
+    // No fim ele perde a forma gigante e cai exausto na ilha dele.
     await pumpUntil(game, () => director.stage == CartographerStage.exposed);
-    expect(strikes.dives, 0);
+    expect(game.boss.grandeur, 0);
+    expect(game.boss.action, isNot(CartographerAction.trace));
+    // A espada o faz recuar (a animação de dano).
+    director.onSwordContact(game.boss);
+    expect(game.boss.action, CartographerAction.hurt);
     expect(director.bossIsland, strikes.source);
+    // A seta da borda da tela aponta para onde ele caiu.
+    expect(director.huntTarget, strikes.source);
     expect(game.boss.canBeHit, isTrue);
+    // Depois da janela, a caçada da rodada.
+    await pumpUntil(game, () => director.stage == CartographerStage.hunt);
   });
 
-  test('act I has no attack before the hunt', () async {
+  test('trace: whoever stays on his island takes the blow at the release',
+      () async {
+    final game = await boot();
+    final director = game.director;
+    final strikes = await traceInActOne(game);
+    // O player nasce na ilha principal, que é a dele.
+    expect(strikes.source, 0);
+    expect(director.playerVertex, 0);
+    expect(game.presentation.strikeTags[0]?.$1, '!');
+    final hp = game.player.hp;
+    await pumpUntil(game, () => strikes.stage == StrikeStage.travel);
+    await pump(game, 2);
+    expect(game.player.hp, lessThan(hp));
+    expect(strikes.tookHit, isTrue);
+    expect(game.presentation.strikeTags.containsKey(0), isFalse);
+  });
+
+  test('act I opens with the trace before the hunt', () async {
+    expect(cartographerActs[0].attacks, [CartographerAttack.trace]);
     final game = await boot(strikes: true);
     final director = game.director;
+    game.player.hp = 99;
     await pumpUntil(
       game,
       () =>
@@ -580,16 +627,22 @@ void main() {
           director.stage == CartographerStage.route ||
           director.stage == CartographerStage.strike,
     );
-    expect(director.stage, CartographerStage.hunt);
+    expect(director.stage, CartographerStage.strike);
+    expect(director.attack, CartographerAttack.trace);
   });
 
-  test('acts II and III open each round with an attack of the act', () async {
+  test('each act only has attacks of its own search', () async {
     expect(cartographerActs[1].attacks.toSet(), {
+      CartographerAttack.trace,
       CartographerAttack.dfsRoute,
+      CartographerAttack.dive,
+    });
+    expect(cartographerActs[2].attacks.toSet(), {
+      CartographerAttack.trace,
       CartographerAttack.dijkstraRoute,
       CartographerAttack.dive,
     });
-    expect(cartographerActs[2].attacks.toSet(), CartographerAttack.values.toSet());
+    expect(cartographerActs.any((a) => a.crumble), isFalse);
 
     final game = await boot();
     final director = game.director;
@@ -605,6 +658,113 @@ void main() {
     );
     expect(director.stage, isNot(CartographerStage.hunt));
     expect(cartographerActs[1].attacks, contains(director.attack));
+  });
+
+  test('trace (act II): one island at a time, in the order of the stack',
+      () async {
+    final game = await boot();
+    final director = game.director;
+    await attackIn(game, 1, CartographerAttack.trace);
+    final strikes = director.strikes;
+    expect(strikes.search, SearchKind.dfs);
+    final graph = game.archipelago.graph;
+    final dfs = runSearch(graph, SearchKind.dfs, strikes.source);
+    final order = {for (final s in dfs.steps) s.vertex: s.order};
+    final ends = [for (final r in strikes.rivers) r.end]..sort();
+    for (var i = 0; i + 1 < ends.length; i++) {
+      expect(ends[i + 1] - ends[i], closeTo(traceDfsUnit, 1e-9));
+    }
+    for (final river in strikes.rivers) {
+      expect(river.from, dfs.parent[river.to]);
+      // A DFS só desce a favor do vento.
+      expect(graph.hasEdge(river.from, river.to), isTrue);
+      expect(
+        river.end,
+        closeTo(traceLead + (order[river.to]! - 1) * traceDfsUnit, 1e-9),
+      );
+    }
+  });
+
+  test('trace (act III): the river follows the cost and storms delay it',
+      () async {
+    final game = await boot();
+    final director = game.director;
+    await attackIn(game, 2, CartographerAttack.trace);
+    final strikes = director.strikes;
+    final presentation = game.presentation;
+    expect(strikes.search, SearchKind.dijkstra);
+    expect(presentation.storms.length, traceStorms);
+    expect(presentation.showWeights, isTrue);
+    final dijkstra = runSearch(
+      game.archipelago.graph,
+      SearchKind.dijkstra,
+      strikes.source,
+      weightOf: presentation.weightOf,
+    );
+    final cost = {for (final s in dijkstra.steps) s.vertex: s.cost!};
+    for (final river in strikes.rivers) {
+      expect(
+        river.end,
+        closeTo(traceLead + (cost[river.to]! - 1) * traceCostUnit, 1e-9),
+      );
+      expect(
+        river.stormy,
+        presentation.weightOf(river.from, river.to) == stormWeight,
+      );
+    }
+    await pumpUntil(game, () => director.stage == CartographerStage.exposed);
+    await pumpUntil(game, () => director.stage == CartographerStage.hunt);
+    expect(director.hunt.kind, SearchKind.dijkstra);
+  });
+
+  test('falling off the archipelago costs one life', () async {
+    final game = await boot();
+    final director = game.director;
+    await pumpUntil(game, () => director.stage == CartographerStage.drift);
+    final hp = game.player.hp;
+    game.player.position.y = game.layout.deathZone.y + 10;
+    await pump(game, 2);
+    expect(game.player.hp, hp - cartographerFallDamage);
+    // Renasce numa ilha, acima da linha da queda.
+    expect(game.player.position.y, lessThan(game.layout.deathZone.y));
+  });
+
+  test('act III draws the Dijkstra attacks twice as often as the dive',
+      () {
+    final attacks = cartographerActs[2].attacks;
+    int count(CartographerAttack a) => attacks.where((x) => x == a).length;
+    expect(count(CartographerAttack.trace), 2);
+    expect(count(CartographerAttack.dijkstraRoute), 2);
+    expect(count(CartographerAttack.dive), 1);
+  });
+
+  test('the adjacency list only shows with the map frozen', () async {
+    final game = await boot();
+    final director = game.director;
+    await pumpUntil(game, () => director.stage == CartographerStage.drift);
+    await pump(game, 5);
+    expect(game.archipelago.isFrozen, isFalse);
+    expect(game.hud.strip.adjacency, isEmpty);
+    await pumpUntil(game, () => director.stage == CartographerStage.hunt);
+    await pump(game, 2);
+    expect(game.hud.strip.adjacency, startsWith('ADJ '));
+  });
+
+  test('the hunt explains the structure with a banner only the first time',
+      () async {
+    final game = await boot();
+    final director = game.director;
+    final hunt = director.hunt;
+    game.player.hp = 99;
+    await pumpUntil(game, () => hunt.phase == HuntPhase.intro);
+    expect(game.cinematicOverlay.isActive, isTrue);
+    await pumpUntil(
+      game,
+      () => clearInk(game) || director.stage == CartographerStage.drift,
+    );
+    await pumpUntil(game, () => hunt.phase == HuntPhase.intro);
+    await pump(game, 2);
+    expect(game.cinematicOverlay.isActive, isFalse);
   });
 
   test('DFS route: the stack search runs from the player and the route leads to him',
@@ -710,7 +870,7 @@ void main() {
   test('Dijkstra route: storms, the cheapest route and a cost budget', () async {
     final game = await boot();
     final director = game.director;
-    await attackIn(game, 1, CartographerAttack.dijkstraRoute);
+    await attackIn(game, 2, CartographerAttack.dijkstraRoute);
     final route = director.route;
     final presentation = game.presentation;
     expect(route.kind, SearchKind.dijkstra);
@@ -735,7 +895,7 @@ void main() {
   test('Dijkstra route: cutting through a storm blows the budget', () async {
     final game = await boot();
     final director = game.director;
-    final route = await raceIn(game, 1, CartographerAttack.dijkstraRoute);
+    final route = await raceIn(game, 2, CartographerAttack.dijkstraRoute);
     final presentation = game.presentation;
     final graph = game.archipelago.graph;
     final from = director.playerVertex;
@@ -762,7 +922,7 @@ void main() {
   test('Dijkstra route: a hop off the budget ends the race', () async {
     final game = await boot();
     final director = game.director;
-    final route = await raceIn(game, 1, CartographerAttack.dijkstraRoute);
+    final route = await raceIn(game, 2, CartographerAttack.dijkstraRoute);
     // Andando de um lado para o outro numa aresta qualquer, o gasto passa
     // do orçamento e ele escapa.
     final from = director.playerVertex;
@@ -833,15 +993,5 @@ void main() {
     await pump(game, 1);
     expect(game.player.hp, lessThan(hp));
     expect(director.strikes.tookHit, isTrue);
-  });
-
-  test('act III can open with the layer echo too', () async {
-    final game = await boot();
-    final director = game.director;
-    await attackIn(game, 2, CartographerAttack.layerEcho);
-    expect(director.strikes.kind, StrikeKind.layerEcho);
-    await pumpUntil(game, () => director.stage == CartographerStage.exposed);
-    await pumpUntil(game, () => director.stage == CartographerStage.hunt);
-    expect(director.hunt.kind, SearchKind.dijkstra);
   });
 }

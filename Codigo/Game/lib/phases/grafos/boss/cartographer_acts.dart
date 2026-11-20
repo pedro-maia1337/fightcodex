@@ -4,10 +4,12 @@
 library;
 
 import '../graph/graph_search.dart';
-import 'cartographer_strikes.dart';
 
-/// Os golpes que ele lança logo depois de fixar o mapa, antes da caçada
-/// (Atos II e III). Saem sorteados, sem repetir até todos do ato saírem.
+/// Os golpes que ele lança logo depois de fixar o mapa, antes da caçada.
+/// Saem sorteados, sem repetir até todos do ato saírem (um golpe listado
+/// duas vezes sai duas vezes por volta). Cada ato só tem
+/// golpes da busca dele: o Traçado (em todos, com a busca do ato), a rota
+/// da busca do ato e, nos Atos II e III, o Mergulho como pausa de reação.
 enum CartographerAttack {
   /// A DFS roda a partir da ilha do player e a rota que a pilha achou leva
   /// até ele (`boss/cartographer_route.dart`).
@@ -20,8 +22,10 @@ enum CartographerAttack {
   /// Mergulhos com alvo e tempo sorteados: reação (`StrikeKind.dive`).
   dive('MERGULHO'),
 
-  /// Runas explodindo camada por camada da BFS (`StrikeKind.layerEcho`).
-  layerEcho('ECO DE CAMADAS');
+  /// O golpe-assinatura: um rio de tinta percorre o arquipélago na ordem
+  /// da busca do ato e cada ilha explode quando ele chega
+  /// (`StrikeKind.trace`).
+  trace('TRACADO');
 
   const CartographerAttack(this.title);
 
@@ -36,7 +40,6 @@ class CartographerAct {
     required this.search,
     required this.hpFloor,
     this.attacks = const [],
-    this.escapeSpell,
     this.directed = false,
     this.weighted = false,
     this.hideTop = false,
@@ -57,9 +60,6 @@ class CartographerAct {
   /// Golpes do ato, um por rodada, antes da caçada.
   final List<CartographerAttack> attacks;
 
-  /// Feitiço que ele lança quando a caçada termina sem emboscada (Ato I).
-  final StrikeKind? escapeSpell;
-
   /// Ato II: o vento deixa arestas de mão única (grafo direcionado) e
   /// empurra quem pula contra ele.
   final bool directed;
@@ -69,10 +69,12 @@ class CartographerAct {
   final bool weighted;
 
   /// Às vezes o topo da pilha aparece como `?` no HUD da caçada: quem
-  /// acompanha a DFS sabe quem é.
+  /// acompanha a DFS sabe quem é. Desligado em todos os atos (uma ideia por
+  /// ato); fica para quem quiser um modo difícil.
   final bool hideTop;
 
-  /// Ilhas isoladas (grau 0) desmoronam sob o player.
+  /// Ilhas isoladas (grau 0) desmoronam sob o player. Desligado em todos os
+  /// atos, pelo mesmo motivo.
   final bool crumble;
 
   String get label => '$numeral · $name';
@@ -85,21 +87,20 @@ const List<CartographerAct> cartographerActs = [
     tagline: 'ele salta na ordem da fila · chegue antes dele',
     search: SearchKind.bfs,
     hpFloor: 24,
-    escapeSpell: StrikeKind.layerEcho,
+    attacks: [CartographerAttack.trace],
   ),
   CartographerAct(
     numeral: 'ATO II',
     name: 'MAO UNICA',
-    tagline: 'a pilha e o custo mostram o caminho · o vento manda',
+    tagline: 'a pilha acha um caminho · o vento manda',
     search: SearchKind.dfs,
     hpFloor: 12,
     attacks: [
+      CartographerAttack.trace,
       CartographerAttack.dfsRoute,
-      CartographerAttack.dijkstraRoute,
       CartographerAttack.dive,
     ],
     directed: true,
-    hideTop: true,
   ),
   CartographerAct(
     numeral: 'ATO III',
@@ -107,15 +108,25 @@ const List<CartographerAct> cartographerActs = [
     tagline: 'nem o caminho mais curto e o mais barato',
     search: SearchKind.dijkstra,
     hpFloor: 0,
-    attacks: CartographerAttack.values,
+    // O ato do Dijkstra: o Traçado do menor custo e a rota do menor custo
+    // saem duas vezes a cada volta do sorteio; o Mergulho, uma.
+    attacks: [
+      CartographerAttack.trace,
+      CartographerAttack.dijkstraRoute,
+      CartographerAttack.trace,
+      CartographerAttack.dijkstraRoute,
+      CartographerAttack.dive,
+    ],
     weighted: true,
-    crumble: true,
   ),
 ];
 
 /// Cinemática de começo de ato, de derrota e de vitória.
 const double cartographerActCinematicDuration = 2.8;
 const double cartographerCinematicZoom = 0.8;
+
+/// Quanto ele cresce (forma gigante, com aura) no cartão de cada ato.
+const double actGrandeur = 0.35;
 
 /// Vento (Ato II): empurrão de quem pula contra a mão da aresta.
 const double windGustSpeedX = 260;
@@ -133,8 +144,10 @@ const int huntStartMaxHops = 3;
 const int huntBaseHops = 5;
 const int huntMaxHops = 9;
 
-/// Faixa explicando a estrutura antes do primeiro salto.
+/// Antes do primeiro salto: na primeira caçada de cada busca, a faixa
+/// explicando a estrutura; nas outras, só a marca de onde ele começa.
 const double huntIntro = 2.0;
+const double huntIntroShort = 1.0;
 
 /// Em cada ilha: a janela da emboscada (a espada o pega, contando do
 /// começo do reaparecer), o tempo sumido entre uma ilha e a próxima (cai a
@@ -148,11 +161,12 @@ const double huntCostUnit = 0.4;
 
 /// Ele corta com o compasso quem está na ilha dele (ou a esta distância em
 /// x); o corte pega quem está até [huntSlashHeight] acima do chão e de
-/// [huntSlashBack] atrás dele a [huntSlashReach] na frente.
-const double huntSlashRange = 120;
-const double huntSlashReach = 105;
-const double huntSlashBack = 25;
-const double huntSlashHeight = 62;
+/// [huntSlashBack] atrás dele a [huntSlashReach] na frente (medidas do
+/// boss em 1,15×; pular por cima continua desviando).
+const double huntSlashRange = 124;
+const double huntSlashReach = 114;
+const double huntSlashBack = 27;
+const double huntSlashHeight = 66;
 const int huntSlashDamage = 1;
 
 /// Conjura uma gota de tinta mirando o player numa ilha sim, noutra não
@@ -183,10 +197,15 @@ const double crumbleDuration = 1.6;
 // ---------------------------------------------------------------------------
 
 /// Um passo da busca na tela (um vértice saindo da pilha/heap), a faixa que
-/// explica a estrutura e a pausa com a rota achada antes de correr.
+/// explica a estrutura e a pausa com a rota achada antes de correr. A
+/// faixa só sai na primeira rota de cada busca; nas outras a busca anda
+/// mais rápido e a pausa é mais curta.
 const double routeSearchStep = 0.42;
+const double routeSearchStepFast = 0.26;
 const double routeSearchBanner = 2.2;
+const double routeSearchLeadShort = 0.4;
 const double routePathHold = 1.6;
+const double routePathHoldShort = 1.0;
 
 /// Distância (em saltos) da ilha dele à do player: começa em 2 e cresce a
 /// cada duas rodadas até o máximo.
@@ -241,24 +260,27 @@ const double strikeGazeShort = 1.3;
 /// voltar a seguir o player (com zoom [strikeCameraZoom], puxando
 /// [strikeCameraLean] para o boss).
 const double strikeMapView = 1.0;
-const double strikeCameraZoom = 0.8;
+const double strikeCameraZoom = 0.85;
+
+/// Zoom do Traçado: mais aberto, para o rio correndo pelo mapa aparecer.
+const double traceCameraZoom = 0.68;
 const double strikeCameraLean = 0.35;
 
 const int strikeDamage = 1;
 
 /// Depois de um feitiço ele cai exausto e fica exposto por pouco tempo.
 /// Quem passou pelo feitiço sem levar dano ganha o golpe crítico.
-const double strikeExposedDuration = 3.2;
+const double strikeExposedDuration = 3.6;
 
 /// Mergulho: quanto dura o salto, a altura do arco, o contato no ar e o
 /// pouso — a brecha em que a espada o apara. No pouso saem
 /// [strikeDiveShards] estilhaços rasantes para cada lado.
 const double strikeDiveCrouch = 0.35;
 const double strikeDiveFlight = 0.55;
-const double strikeDiveArc = 110;
-const double strikeDiveContact = 44;
+const double strikeDiveArc = 114;
+const double strikeDiveContact = 48;
 const double strikeDiveHold = 0.45;
-const double strikeDiveImpactRadius = 46;
+const double strikeDiveImpactRadius = 50;
 const int strikeDiveShards = 2;
 const double strikeDiveShardSpeed = 260;
 const double strikeDiveShardLife = 0.9;
@@ -278,13 +300,41 @@ const double strikeDivePauseMin = 0.15;
 const double strikeDivePauseMax = 0.9;
 const double strikeParryExposed = 4.5;
 
-/// Eco de Camadas (Atos I e III): runas em todas as ilhas, que explodem
-/// camada por camada da BFS a partir da ilha dele. A camada 1 explode
-/// [strikeEchoLead] s depois da liberação, cada camada seguinte
-/// [strikeEchoLayerGap] s depois, com [strikeEchoWarning] s de aviso.
-const double strikeEchoLead = 1.2;
-const double strikeEchoLayerGap = 1.0;
-const double strikeEchoWarning = 0.9;
+/// Traçado (todos os atos): um rio de tinta sai da ilha dele e percorre a
+/// árvore da busca do ato. A ilha v explode em [traceLead] + chave(v) ×
+/// unidade, onde a chave é a camada na BFS ([traceBfsUnit] por camada, as
+/// ilhas de uma camada juntas), a ordem de visita na DFS ([traceDfsUnit]
+/// por ilha, uma de cada vez, fundo antes de largo) e o custo acumulado no
+/// Dijkstra ([traceCostUnit] por ponto: a tempestade atrasa o rio). Ilhas
+/// que explodiriam depois de [traceMaxSpan] ficam de fora.
+const double traceLead = 1.2;
+const double traceBfsUnit = 1.0;
+const double traceDfsUnit = 0.7;
+const double traceCostUnit = 0.55;
+const double traceMaxSpan = 7.0;
+
+/// O rio leva pelo menos [traceMinFlow] s numa aresta (é o aviso: a ilha
+/// fica vermelha enquanto ele corre até ela) e no máximo [traceMaxFlow].
+const double traceMinFlow = 0.75;
+const double traceMaxFlow = 1.2;
+
+/// Na liberação, a ilha dele leva o baque: quem ficou nela leva dano e é
+/// empurrado. Ela fica segura depois.
+const double traceSourceKnockX = 320;
+const double traceSourceKnockY = 300;
+
+/// No Dijkstra do Traçado, tempestades em [traceStorms] arestas ao acaso
+/// (para a ordem do custo não ser a das camadas).
+const int traceStorms = 4;
+
+/// O tamanho a mais com que ele é desenhado enquanto conjura o Traçado (a
+/// "forma gigante", feita só por escala) e quanto ele sobe.
+const double traceGrandeur = 0.45;
+const double traceRise = 60;
+
+/// Efeitos de cada explosão do rio (escala dos clipes).
+const double traceGeyserScale = 2.4;
+const double traceRingScale = 2.6;
 
 /// Cartão com o nome do boss antes do Ato I; cartão da vitória.
 const double cartographerBossCardDuration = 2.0;

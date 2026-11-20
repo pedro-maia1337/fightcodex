@@ -34,17 +34,20 @@ const double grafosVignetteOpacity = 0.85;
 const List<double> grafosMoodByAct = [0, 0.35, 0.9];
 
 /// Sombra do Cartógrafo no chão da ilha sobre a qual ele flutua.
-const double grafosBossShadowWidth = 70;
+const double grafosBossShadowWidth = 80;
 const double grafosBossShadowOpacity = 0.45;
 
 /// Tamanho do mundo visível pela câmera (px de mundo).
 const double grafosVisibleWidth = 960;
 const double grafosVisibleHeight = 540;
 
-/// Zoom da câmera enquanto o Cartógrafo mapeia (mostra o arquipélago
-/// inteiro) e durante a perseguição (um pouco mais aberto que o normal).
-const double grafosSearchZoom = 0.55;
-const double grafosChaseZoom = 0.7;
+/// Zoom da câmera enquanto o Cartógrafo mapeia (o arquipélago quase
+/// inteiro, só por um instante: o começo de um golpe, a busca de uma rota,
+/// a marca de onde a caçada começa) e durante a ação (a caçada, a corrida
+/// da rota, os golpes). A ação fica perto: o player e o boss precisam ter
+/// peso na tela; o que fica fora dela tem a seta na borda.
+const double grafosSearchZoom = 0.6;
+const double grafosChaseZoom = 0.85;
 
 const double grafosVerticalLookahead = 60;
 
@@ -72,7 +75,13 @@ const double grafosFarIslandsOpacity = 0.4;
 /// Espessura do colisor no topo de cada ilha.
 const double grafosIslandColliderThickness = 12;
 
-const double grafosVertexRadius = 12;
+/// Medalhão do vértice e o tamanho das letras do grafo (px de mundo; com
+/// o zoom da ação, ~1,1 px de tela por px de mundo).
+const double grafosVertexRadius = 15;
+const double grafosVertexFont = 13;
+const double grafosTagFont = 11;
+const double grafosWeightFont = 11;
+const double grafosStormWeightFont = 13;
 
 // Cores do grafo.
 const Color grafosEdgeIdle = Color(0xFFBFE6FF);

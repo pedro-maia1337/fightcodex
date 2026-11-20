@@ -608,15 +608,35 @@ for _d in range(4):
 
 MSR = 44100
 
-# Mi menor, dois compassos por acorde: Em C G D, duas vezes (16 compassos).
+# Mi menor, dois compassos por acorde. Parte A: Em C G D, duas vezes (16
+# compassos). Parte B: C D Em Em Am C D D (16 compassos), com um tema
+# próprio — o loop tem 32 compassos (60–80 s, como as trilhas da Árvore e
+# da Lista) e volta à parte A pelo D.
 CHORDS = {
     "Em": ("E2", ["E4", "G4", "B4", "E5"]),
     "C": ("C2", ["C4", "E4", "G4", "C5"]),
     "G": ("G2", ["G3", "B3", "D4", "G4"]),
     "D": ("D2", ["D4", "F#4", "A4", "D5"]),
+    "Am": ("A2", ["A3", "C4", "E4", "A4"]),
 }
-PROGRESSION = ["Em", "C", "G", "D", "Em", "C", "G", "D"]
-BARS = 16
+PROGRESSION = [
+    "Em", "C", "G", "D", "Em", "C", "G", "D",
+    "C", "D", "Em", "Em", "Am", "C", "D", "D",
+]
+BARS = 32
+HALF = 16
+
+# Tema da parte B (16 compassos, 2 por acorde).
+THEME_B = [
+    ("E5", 1), ("G5", 1), ("C6", 2), ("B5", 1), ("G5", 1), ("E5", 2),
+    ("F#5", 1), ("A5", 1), ("D6", 2), ("C6", 1), ("A5", 1), ("F#5", 2),
+    ("G5", 2), ("B5", 2), ("E6", 3), (None, 1),
+    ("D6", 1), ("B5", 1), ("G5", 1), ("E5", 1), ("B4", 4),
+    ("C5", 1), ("E5", 1), ("A5", 2), ("G5", 1), ("E5", 1), ("C5", 2),
+    ("E5", 1), ("G5", 1), ("C6", 2), ("D6", 1), ("C6", 1), ("G5", 2),
+    ("A5", 2), ("F#5", 2), ("D5", 2), ("F#5", 2),
+    ("A5", 3), (None, 1), ("F#5", 1), ("A5", 1), ("D6", 2),
+]
 
 # O tema (nota, batidas), 8 compassos; repete nos outros 8.
 THEME = [
@@ -719,18 +739,22 @@ def render_act(level, bpm):
         else:
             place_wrap(out, bass(hz(root), 2 * bar * 0.9, 1.0) * 0.7, start, MSR)
 
-    # Tema: no Ato I só na segunda metade; nos outros, inteiro.
+    def melody(theme, at, gain=1.0):
+        for nn, beats in theme:
+            if nn is not None:
+                f = hz(nn)
+                place_wrap(out, flute(f, beats * beat * 0.95) * gain, at, MSR)
+                if level == 2:
+                    place_wrap(out, flute(f / 2, beats * beat * 0.95) * 0.6 * gain, at, MSR)
+            at += beats * beat
+
+    # Tema A: no Ato I só na segunda metade da parte A; nos outros, inteiro.
     for half in range(2):
         if level == 0 and half == 0:
             continue
-        at = half * 8 * bar
-        for nn, beats in THEME:
-            if nn is not None:
-                f = hz(nn)
-                place_wrap(out, flute(f, beats * beat * 0.95), at, MSR)
-                if level == 2:
-                    place_wrap(out, flute(f / 2, beats * beat * 0.95) * 0.6, at, MSR)
-            at += beats * beat
+        melody(THEME, half * 8 * bar)
+    # Tema B na parte B (no Ato I mais baixo: a trilha respira).
+    melody(THEME_B, HALF * bar, 0.75 if level == 0 else 1.0)
 
     # Bateria.
     for b in range(BARS):
@@ -756,30 +780,55 @@ def render_act(level, bpm):
             if b % 4 == 3:
                 for k, f in enumerate((220, 180, 150, 120)):
                     place_wrap(out, tom(f), s + 3 * beat + k * beat / 4, MSR)
+        # Virada antes da parte B e antes de voltar à A.
+        if level >= 1 and b in (HALF - 1, BARS - 1):
+            for k, f in enumerate((260, 220, 180, 150, 120, 100)):
+                place_wrap(out, tom(f) * 0.9, s + 2.5 * beat + k * beat / 4, MSR)
 
     return reverb(out, MSR, 2.2, 0.22, circular=True)
 
 
 def stinger(kind):
-    out = np.zeros(int(MSR * 3.2))
+    """Vinhetas de 6–9 s (as da Árvore e da Lista têm 8–14 s): o acorde,
+    a cabeça do tema na flauta e uma cauda longa."""
+    seconds = {"act": 6.0, "victory": 9.0, "defeat": 6.5}[kind]
+    out = np.zeros(int(MSR * seconds))
     if kind == "act":
+        place(out, whoosh_m(1.2) * 0.4, 0, MSR)
         for k, nn in enumerate(["E4", "B4", "E5", "G5", "B5", "E6"]):
             place(out, bell(hz(nn), 1.8, sr=MSR, tau=0.5) * 0.3, k * 0.07, MSR)
-        n = int(MSR * 1.2)
-        place(out, whoosh_m(1.2) * 0.4, 0, MSR)
-        place(out, pad(hz("E3"), 2.2) * 4, 0.1, MSR)
-        _ = n
+        place(out, thump(90, 40, 0.8, 0.25, sr=MSR) * 0.5, 0.0, MSR)
+        place(out, pad(hz("E3"), 4.6) * 4, 0.1, MSR)
+        place(out, pad(hz("B3"), 4.2) * 3, 0.5, MSR)
+        # A cabeça do tema, que a trilha do ato vai retomar.
+        at = 1.1
+        for nn, dur in [("B4", 0.35), ("E5", 0.35), ("F#5", 0.35), ("G5", 1.6)]:
+            place(out, flute(hz(nn), dur * 0.95) * 2.0, at, MSR)
+            at += dur
     elif kind == "victory":
         for k, nn in enumerate(["E4", "G#4", "B4", "E5", "G#5", "B5", "E6"]):
             place(out, bell(hz(nn), 2.2, sr=MSR, tau=0.7) * 0.28, k * 0.1, MSR)
         for nn in ["E3", "G#3", "B3"]:
-            place(out, pad(hz(nn), 2.8) * 4, 0.6, MSR)
+            place(out, pad(hz(nn), 7.5) * 4, 0.6, MSR)
+        # O tema em mi maior: o mapa completo.
+        at = 1.2
+        for nn, dur in [
+            ("B4", 0.4), ("E5", 0.4), ("F#5", 0.4), ("G#5", 0.4),
+            ("F#5", 0.8), ("E5", 0.4), ("D#5", 0.4),
+            ("E5", 0.4), ("G#5", 0.4), ("B5", 0.6), ("C#6", 0.2),
+            ("B5", 2.2),
+        ]:
+            place(out, flute(hz(nn), dur * 0.95) * 2.2, at, MSR)
+            at += dur
+        for k, nn in enumerate(["E5", "G#5", "B5", "E6"]):
+            place(out, bell(hz(nn), 2.6, sr=MSR, tau=0.9) * 0.22, at - 2.0 + k * 0.12, MSR)
     else:
-        for k, nn in enumerate(["B4", "G4", "E4", "D#4"]):
-            place(out, flute(hz(nn), 0.55) * 2.2, k * 0.4, MSR)
+        for k, nn in enumerate(["B4", "G4", "E4", "D#4", "E4", "C4", "B3"]):
+            place(out, flute(hz(nn), 0.6) * 2.2, k * 0.55, MSR)
         for nn in ["E3", "G3", "B3"]:
-            place(out, pad(hz(nn), 2.6) * 3.5, 0.2, MSR)
-    return reverb(out, MSR, 2.0, 0.3)
+            place(out, pad(hz(nn), 5.5) * 3.5, 0.2, MSR)
+        place(out, pad(hz("C3"), 2.5) * 3, 2.6, MSR)
+    return reverb(out, MSR, 2.4, 0.3)
 
 
 def whoosh_m(dur):

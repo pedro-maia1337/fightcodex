@@ -128,6 +128,12 @@ class CartographerRoute extends Component {
   double _banner = 0;
   int _round = 0;
 
+  /// Buscas que já tiveram a faixa explicando a rota: só a primeira rota
+  /// de cada uma a mostra; nas outras a busca anda mais rápido.
+  final Set<SearchKind> _explained = {};
+  bool _first = true;
+  double get _step => _first ? routeSearchStep : routeSearchStepFast;
+
   SearchTrace? _trace;
   SearchTrace? get trace => _trace;
   int _stepIndex = 0;
@@ -236,14 +242,20 @@ class CartographerRoute extends Component {
       ..hint = _weighted
           ? 'DIJKSTRA: tira sempre o menor custo do HEAP'
           : 'DFS: mergulha fundo, usando uma PILHA';
-    overlay
-      ..letterbox = true
-      ..mode = CinematicTextMode.banner
-      ..title = title
-      ..caption = _weighted
-          ? 'tempestade custa $stormWeight · so a rota mais barata cabe no orcamento'
-          : 'a pilha acha UM caminho, nao o menor · siga a rota dela';
-    _banner = routeSearchBanner;
+    _first = _explained.add(kind);
+    if (_first) {
+      overlay
+        ..letterbox = true
+        ..mode = CinematicTextMode.banner
+        ..title = title
+        ..caption = _weighted
+            ? 'tempestade custa $stormWeight · so a rota mais barata cabe no orcamento'
+            : 'a pilha acha UM caminho, nao o menor · siga a rota dela';
+      _banner = routeSearchBanner;
+    } else {
+      hud.announce(title);
+      _banner = 0;
+    }
     audio.announce();
 
     final ground = islands[target].position;
@@ -255,7 +267,9 @@ class CartographerRoute extends Component {
       ..island = target
       ..color = grafosVertexTarget;
     _phase = RoutePhase.search;
-    _timer = routeSearchStep + routeSearchBanner * 0.5;
+    _timer = _first
+        ? routeSearchStep + routeSearchBanner * 0.5
+        : routeSearchLeadShort;
     cameraDirector.frame(
       focus: Vector2(
         archipelago.layout.orbitCenter.x,
@@ -379,7 +393,7 @@ class CartographerRoute extends Component {
           final steps = _trace!.steps;
           if (_stepIndex < steps.length) {
             _applyStep(steps[_stepIndex++]);
-            _timer = routeSearchStep;
+            _timer = _step;
           } else {
             _enterPathHold();
           }
@@ -517,7 +531,7 @@ class CartographerRoute extends Component {
           : 'DFS achou um caminho de $length saltos';
     }
     _phase = RoutePhase.pathHold;
-    _timer = routePathHold;
+    _timer = _first ? routePathHold : routePathHoldShort;
   }
 
   // ---------------------------------------------------------------------------
@@ -557,9 +571,7 @@ class CartographerRoute extends Component {
     _setRoute(route);
     hud.strip
       ..kind = null
-      ..hint = _weighted
-          ? 'DIJKSTRA: a rota mais barata · tempestade custa $stormWeight'
-          : 'DFS: a rota que a pilha achou · siga os numeros';
+      ..hint = '';
     beacon
       ..island = target
       ..color = grafosEdgePath;

@@ -16,18 +16,22 @@ const int cartographerMaxHp = 36;
 const int cartographerSwingDamage = 1;
 const int cartographerFinisherDamage = 2;
 
+/// Cair do arquipélago custa uma vida (como nas outras fases).
+const int cartographerFallDamage = 1;
+
 /// Golpes que uma janela exposta (atordoamento) aceita: no último, ele se
 /// recompõe em [cartographerRecoverAfterLastHit] s, por mais tempo que
-/// ainda restasse. Com o crítico, um atordoamento tira de 2 a 6 de vida —
-/// de 2 a 6 atordoamentos por ato.
-const int cartographerMaxHitsPerStun = 2;
+/// ainda restasse. Com o combo (1 + 2 + 1) e o crítico, um atordoamento
+/// tira de 4 a 5 de vida — cerca de 3 atordoamentos por ato.
+const int cartographerMaxHitsPerStun = 3;
 const double cartographerRecoverAfterLastHit = 0.35;
 
 /// Duração da apresentação antes da primeira rodada.
 const double cartographerIntroDuration = 3.0;
 
-/// Deriva: as ilhas orbitam e o Cartógrafo atira tinta.
-const double cartographerDriftDuration = 4.5;
+/// Deriva: as ilhas orbitam e o Cartógrafo atira tinta. Curta: é só o
+/// mapa se redesenhando entre um golpe e outro.
+const double cartographerDriftDuration = 2.5;
 
 /// Tempo para as órbitas pararem (ou voltarem) ao fixar o mapa.
 const double cartographerFreezeEase = 0.7;
@@ -40,10 +44,10 @@ const double cartographerOrbitSpeedStep = 0.15;
 const double cartographerOrbitSpeedMax = 1.6;
 
 /// Altura em que ele flutua acima do chão de uma ilha.
-const double cartographerHoverHeight = 70;
+const double cartographerHoverHeight = 60;
 
 /// Tinta: intervalo entre disparos na deriva, velocidade e vida.
-const double inkOrbInterval = 1.7;
+const double inkOrbInterval = 1.2;
 const double inkOrbSpeed = 280;
 const double inkOrbLifetime = 3.5;
 const double inkOrbRadius = 9;

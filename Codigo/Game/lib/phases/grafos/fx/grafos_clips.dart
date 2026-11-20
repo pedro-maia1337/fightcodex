@@ -1,5 +1,7 @@
-// Os clipes de efeito dos golpes do Cartógrafo (gerados por
-// `tools/grafos/gen_fx.py`): uma linha de frames por folha, tocados uma vez.
+// Os clipes de efeito dos golpes do Cartógrafo: uma linha de frames por
+// folha, tocados uma vez. Estilhaço e bomba vêm de `tools/grafos/gen_fx.py`;
+// os outros, das artes em `source/fx_*.png` processadas por
+// `tools/grafos/process_fx_sheets.py`.
 
 import 'dart:ui';
 
@@ -10,45 +12,60 @@ import 'package:flame/sprite.dart';
 import '../grafos_assets.dart';
 
 enum GrafosClip {
-  /// A tinta borbulha no chão e sobe numa coluna (base no chão).
-  geyser('effects/ink_geyser.png', 8, 48, 128, 0.07, Anchor.bottomCenter),
+  /// A tinta borbulha no chão e sobe numa coluna em espiral (base no chão).
+  geyser('effects/ink_geyser.png', 12, 76, 256, 0.05, Anchor.bottomCenter),
 
   /// Respingo radial (centro).
-  splash('effects/ink_splash.png', 6, 64, 64, 0.06, Anchor.center),
+  splash('effects/ink_splash.png', 10, 144, 143, 0.04, Anchor.center),
 
-  /// Anel de choque no chão (centro).
-  ring('effects/shock_ring.png', 6, 128, 48, 0.055, Anchor.center),
+  /// Anel de choque no chão, com pedrinhas voando (centro).
+  ring('effects/shock_ring.png', 12, 256, 167, 0.035, Anchor.center),
 
-  /// Pilar de raio (base no chão).
-  bolt('effects/lightning_pillar.png', 6, 40, 160, 0.06, Anchor.bottomCenter),
+  /// Raio caindo e o estouro no chão (base no chão).
+  bolt('effects/lightning_pillar.png', 9, 109, 320, 0.045, Anchor.bottomCenter),
 
   /// Espada aparando o mergulho ou estourando um projétil (centro).
-  parry('effects/parry_spark.png', 6, 72, 72, 0.05, Anchor.center),
+  parry('effects/parry_spark.png', 8, 144, 138, 0.045, Anchor.center),
 
   /// Estilhaço de tinta girando (loop, centro).
-  shard('effects/ink_shard.png', 4, 32, 32, 0.06, Anchor.center),
+  shard('effects/ink_shard.png', 4, 32, 32, 0.06, Anchor.center, 1),
 
   /// Bomba de tempestade (loop, centro).
-  bomb('effects/storm_bomb.png', 4, 40, 40, 0.08, Anchor.center),
+  bomb('effects/storm_bomb.png', 4, 40, 40, 0.08, Anchor.center, 1),
 
   /// Pouso do mergulho: meias-luas de tinta e poeira (base no chão).
-  impact('effects/dive_impact.png', 6, 160, 64, 0.055, Anchor.bottomCenter);
+  impact('effects/dive_impact.png', 10, 320, 223, 0.04, Anchor.bottomCenter),
+
+  /// Cabeça do rio de tinta (loop, centro, virada para a direita). A folha
+  /// tem 3 linhas, uma por busca: BFS, DFS e Dijkstra.
+  riverHead('effects/ink_river_head.png', 8, 96, 98, 0.07, Anchor.center);
 
   const GrafosClip(
     this.path,
     this.frames,
-    this.width,
-    this.height,
+    this.srcWidth,
+    this.srcHeight,
     this.step,
-    this.anchor,
-  );
+    this.anchor, [
+    this.density = 2,
+  ]);
 
   final String path;
   final int frames;
-  final double width;
-  final double height;
+
+  /// Tamanho de um quadro na folha (px da imagem).
+  final double srcWidth;
+  final double srcHeight;
   final double step;
   final Anchor anchor;
+
+  /// Px da imagem por unidade de [width]: as artes novas vêm com o dobro
+  /// de detalhe, para ficarem perto de 1:1 na tela com a escala padrão 2.
+  final double density;
+
+  /// Tamanho de exibição na escala 1 (o clipe é desenhado com [scale]×).
+  double get width => srcWidth / density;
+  double get height => srcHeight / density;
 
   String get assetPath => '$grafosAssetRoot$path';
 
@@ -66,7 +83,7 @@ class GrafosClips {
       final image = await Flame.images.load(clip.assetPath);
       animations[clip] = SpriteSheet(
         image: image,
-        srcSize: Vector2(clip.width, clip.height),
+        srcSize: Vector2(clip.srcWidth, clip.srcHeight),
       ).createAnimation(row: 0, stepTime: clip.step, to: clip.frames);
     }
     return GrafosClips._(animations);

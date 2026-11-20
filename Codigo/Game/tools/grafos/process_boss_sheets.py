@@ -51,6 +51,10 @@ SHEETS = [
     ("boss_conjurar.png", "conjurar.png", [456, 954, 1453], "body"),
     ("boss_atordoado.jpeg", "atordoado.png", [413, 799, 1187], "body"),
     ("boss_golpe.png", "golpe.png", [445, 1035, 1765], ("eyes", "teleporte.png")),
+    # Traçado (ergue o mapa e despeja o rio), fúria (troca de ato) e dano.
+    ("boss_tracado.png", "tracado.png", [520, 1062, 1613], ("eyes", "teleporte.png")),
+    ("boss_furia.png", "furia.png", [493, 1048, 1599], ("eyes", "teleporte.png")),
+    ("boss_dano.png", "dano.png", [473, 1072, 1670], ("eyes", "teleporte.png")),
 ]
 
 
@@ -114,7 +118,8 @@ def process(name, out, cuts, scale_rule, scales, eye_gaps):
     top, bottom = rows.min(), rows.max() + 1
 
     eyes = [eye_pair(rgb[:, a:b]) for a, b in frames]
-    first = eyes[0]
+    # A 1ª pose com os olhos à vista (no dano eles estão fechados).
+    first = next(e for e in eyes if e is not None)
     if scale_rule == "body":
         t, btm, _, _ = main_body(fg[:, frames[0][0]:frames[0][1]])
         k = BODY_HEIGHT / (btm - t)

@@ -42,3 +42,18 @@ const String grafosBossDazedAssetPath = '${grafosAssetRoot}boss/atordoado.png';
 /// Vinheta da tela (cantos azul-escuros), gerada por
 /// `tools/grafos/gen_vignette.py`.
 const String grafosVignetteAssetPath = '${grafosAssetRoot}vignette/vignette.png';
+
+/// Traçado (ergue o mapa, ele arde e despeja o rio), fúria (troca de ato) e
+/// dano (recua com o golpe). Geradas de `source/boss_*.png` por
+/// `tools/grafos/process_boss_sheets.py`.
+const String grafosBossTraceAssetPath = '${grafosAssetRoot}boss/tracado.png';
+const String grafosBossFuryAssetPath = '${grafosAssetRoot}boss/furia.png';
+const String grafosBossHurtAssetPath = '${grafosAssetRoot}boss/dano.png';
+
+/// Faixa de luz que se repete ao longo das arestas.
+const String grafosEdgeTextureAssetPath =
+    '${grafosAssetRoot}effects/edge_bridge.png';
+
+/// Cabeça do rio de tinta: 8 frames, uma linha por busca.
+const String grafosRiverHeadAssetPath =
+    '${grafosAssetRoot}effects/ink_river_head.png';

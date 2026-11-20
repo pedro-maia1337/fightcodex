@@ -1,9 +1,10 @@
-// Os feitiços do Cartógrafo que não são rotas: o Eco de Camadas (runas
-// explodindo camada por camada da BFS) e o Mergulho (mergulhos com alvo e
-// tempo sorteados, para testar a reação). Mesmo molde do Golpe da Raiz da
-// Árvore — telegrafia, liberação (ele conjura), percurso e desfecho (ele
-// fica exposto; quem passou sem levar dano, ou aparou um mergulho, ganha o
-// crítico).
+// Os feitiços do Cartógrafo que não são rotas: o Traçado (o golpe-
+// assinatura: um rio de tinta percorre o arquipélago na ordem da busca do
+// ato e cada ilha explode quando ele chega) e o Mergulho (mergulhos com
+// alvo e tempo sorteados, para testar a reação). Mesmo molde do Golpe da
+// Raiz da Árvore — telegrafia, liberação (ele conjura), percurso e desfecho
+// (ele fica exposto; quem passou sem levar dano, ou aparou um mergulho,
+// ganha o crítico).
 
 import 'dart:math' as math;
 import 'dart:ui' show Color;
@@ -19,6 +20,7 @@ import '../audio/grafos_audio.dart';
 import '../config/grafos_layout_config.dart';
 import '../fx/grafos_clips.dart';
 import '../grafos_fx_config.dart';
+import '../graph/graph_search.dart';
 import '../hazards/ink_shard.dart';
 import '../world/archipelago.dart';
 import '../world/chase_guides.dart';
@@ -29,10 +31,8 @@ import 'cartographer_boss.dart';
 import 'cartographer_config.dart';
 
 enum StrikeKind {
-  layerEcho(
-    'ECO DE CAMADAS',
-    'as runas explodem camada por camada da BFS · fuja para uma camada que ja explodiu',
-  ),
+  /// O nome e a regra dependem da busca: ver [traceTitle] e [traceCaption].
+  trace('TRACADO', ''),
   dive(
     'MERGULHO',
     'ele mergulha sem aviso na sua ilha ou numa vizinha · desvie ou apare no pouso',
@@ -43,6 +43,22 @@ enum StrikeKind {
   final String title;
   final String caption;
 }
+
+/// Nome do Traçado com a busca [search].
+String traceTitle(SearchKind search) => switch (search) {
+  SearchKind.bfs => 'TRACADO EM LARGURA',
+  SearchKind.dfs => 'TRACADO EM PROFUNDIDADE',
+  SearchKind.dijkstra => 'TRACADO DO MENOR CUSTO',
+};
+
+/// A regra do Traçado com a busca [search].
+String traceCaption(SearchKind search) => switch (search) {
+  SearchKind.bfs =>
+    'a tinta se espalha camada por camada · pise onde ela ja passou',
+  SearchKind.dfs =>
+    'a tinta desce fundo antes de voltar · pise onde ela ja passou',
+  SearchKind.dijkstra => 'a tinta segue o menor custo · a tempestade a atrasa',
+};
 
 enum StrikeStage { idle, gaze, windup, travel, aftermath }
 
@@ -118,8 +134,25 @@ class CartographerStrikes extends Component {
   StrikeKind? _kind;
   StrikeKind? get kind => _kind;
 
-  /// Golpes que já tiveram o cartão com a regra (só a primeira vez).
-  final Set<StrikeKind> _explained = {};
+  /// Busca do Traçado (a do ato).
+  SearchKind _search = SearchKind.bfs;
+  SearchKind get search => _search;
+
+  /// Nome e regra do golpe em andamento (o Traçado muda com a busca).
+  String get title => switch (_kind) {
+    StrikeKind.trace => traceTitle(_search),
+    final StrikeKind kind => kind.title,
+    null => 'GOLPE',
+  };
+  String get caption => switch (_kind) {
+    StrikeKind.trace => traceCaption(_search),
+    final StrikeKind kind => kind.caption,
+    null => '',
+  };
+
+  /// Golpes que já tiveram o cartão com a regra (só a primeira vez; o
+  /// Traçado, uma vez por busca).
+  final Set<String> _explained = {};
 
   double _timer = 0;
   double _t = 0;
@@ -176,22 +209,30 @@ class CartographerStrikes extends Component {
   bool _late = false;
   int get diveCount => _diveCount;
 
-  // --- Eco de Camadas ------------------------------------------------------
+  // --- Traçado --------------------------------------------------------------
 
-  /// Camada (distância BFS) de cada ilha a partir da ilha dele.
-  Map<int, int> _layers = const {};
-  Map<int, int> get layers => _layers;
-
-  /// (instante da explosão, ilha), em ordem.
-  final List<(double, int)> _runes = [];
-  List<(double, int)> get runes => _runes;
-  int _nextWarn = 0;
+  /// Os trechos do rio, em ordem de começo: de [TraceRiver.from] para
+  /// [TraceRiver.to], correndo de [TraceRiver.start] a [TraceRiver.end]
+  /// (quando a ilha de destino explode).
+  final List<TraceRiver> _rivers = [];
+  List<TraceRiver> get rivers => _rivers;
+  List<TraceRiver> _byEnd = const [];
+  int _nextFlow = 0;
   int _nextBurst = 0;
+
+  /// A marca de cada ilha no Traçado ("d2", "#3", "c4") e a chave da busca
+  /// (camada, ordem ou custo), que dá o tom do ping.
+  final Map<int, (String, int)> _traceTags = {};
+
+  /// Ilhas para onde o rio está correndo (vermelhas até explodir).
   final Set<int> _warned = {};
 
-  /// Ilhas cujas runas já explodiram (ficam seguras).
-  final Set<int> _echoed = {};
-  Set<int> get echoed => _echoed;
+  /// Ilhas que já explodiram (ficam seguras).
+  final Set<int> _burst = {};
+  Set<int> get burst => _burst;
+
+  /// A ilha dele já levou o baque da liberação.
+  bool _sourceShocked = false;
 
   int get playerVertex =>
       archipelago.standingIsland ?? archipelago.nearestIsland(player.position);
@@ -204,17 +245,24 @@ class CartographerStrikes extends Component {
   // Começo: telegrafia
   // ---------------------------------------------------------------------------
 
-  /// Começa [kind] com o mapa já fixado; [bossIsland] é onde ele está e
-  /// [actIndex] deixa o Mergulho mais longo e rápido no Ato III. Devolve
-  /// false se o golpe não faz sentido agora.
-  bool begin(StrikeKind kind, {int bossIsland = 0, int actIndex = 0}) {
+  /// Começa [kind] com o mapa já fixado; [bossIsland] é onde ele está,
+  /// [actIndex] deixa o Mergulho mais longo e rápido no Ato III e [search]
+  /// é a busca que o Traçado percorre. Devolve false se o golpe não faz
+  /// sentido agora.
+  bool begin(
+    StrikeKind kind, {
+    int bossIsland = 0,
+    int actIndex = 0,
+    SearchKind search = SearchKind.bfs,
+  }) {
     _kind = kind;
+    _search = search;
     _t = 0;
     _reset();
     _bossIsland = bossIsland;
 
     final ok = switch (kind) {
-      StrikeKind.layerEcho => _planEcho(bossIsland),
+      StrikeKind.trace => _planTrace(bossIsland),
       StrikeKind.dive => _planDives(actIndex),
     };
     if (!ok) {
@@ -224,7 +272,9 @@ class CartographerStrikes extends Component {
     }
 
     // O cartão com a regra só na primeira vez; depois, só o nome.
-    final first = _explained.add(kind);
+    final first = _explained.add(
+      kind == StrikeKind.trace ? '${kind.name}.${search.name}' : kind.name,
+    );
     _stage = StrikeStage.gaze;
     _gazeTotal = first ? strikeGaze : strikeGazeShort;
     _timer = _gazeTotal;
@@ -232,8 +282,8 @@ class CartographerStrikes extends Component {
       overlay
         ..letterbox = true
         ..mode = CinematicTextMode.banner
-        ..title = kind.title
-        ..caption = kind.caption;
+        ..title = title
+        ..caption = caption;
     }
     overlay.flash(_color, alpha: 0.3, duration: 0.5);
     dim.target = first ? 0.35 : 0.15;
@@ -246,7 +296,9 @@ class CartographerStrikes extends Component {
       )
       ..kickZoom(amount: 0.04, duration: 0.5);
     audio.strikeCharge();
-    announce(kind.title);
+    // Com a faixa na tela o nome já aparece; sem ela, um aviso curto.
+    if (!first) announce(title);
+    if (kind == StrikeKind.trace) _beginTraceGaze();
     _refreshTags();
     return true;
   }
@@ -260,37 +312,116 @@ class CartographerStrikes extends Component {
     _divesLeft = 0;
     _pause = 0;
     _aims.clear();
-    _layers = const {};
-    _runes.clear();
-    _nextWarn = 0;
+    _rivers.clear();
+    _byEnd = const [];
+    _traceTags.clear();
+    _nextFlow = 0;
     _nextBurst = 0;
     _warned.clear();
-    _echoed.clear();
+    _burst.clear();
+    _sourceShocked = false;
     _tookHit = false;
+    boss.grandeur = 0;
     presentation.clearStrike();
   }
 
   Color get _color => switch (_kind) {
-    StrikeKind.layerEcho => grafosEdgeBfs,
+    StrikeKind.trace => searchColorOf(_search),
     StrikeKind.dive => grafosHudDanger,
     null => grafosEdgeBfs,
   };
 
-  /// Eco de Camadas: as camadas da BFS a partir da ilha dele. A camada d
-  /// explode em [strikeEchoLead] + (d - 1) × [strikeEchoLayerGap].
-  bool _planEcho(int bossIsland) {
-    final layers = archipelago.graph.distancesFrom(bossIsland);
-    if (layers.values.fold(0, math.max) < 1) return false;
-    _source = bossIsland;
-    _layers = layers;
-    for (final MapEntry(key: v, value: d) in layers.entries) {
-      if (d == 0) continue;
-      _runes.add((strikeEchoLead + (d - 1) * strikeEchoLayerGap, v));
+  /// Traçado: a busca do ato roda a partir da ilha dele e cada ilha da
+  /// árvore ganha a hora em que o rio chega (ver [traceLead]). No Dijkstra,
+  /// tempestades caem em algumas arestas para a ordem do custo aparecer.
+  bool _planTrace(int bossIsland) {
+    final graph = archipelago.graph;
+    if (_search == SearchKind.dijkstra) {
+      final edges = graph.edges.toList()..shuffle(_random);
+      presentation
+        ..storms.clear()
+        ..storms.addAll({
+          for (final e in edges.take(traceStorms)) e: stormWeight,
+        })
+        ..showWeights = true;
     }
-    _runes.sort((a, b) => a.$1.compareTo(b.$1));
-    presentation.strikeColor = grafosEdgeBfs;
+    final trace = runSearch(
+      graph,
+      _search,
+      bossIsland,
+      weightOf: presentation.weightOf,
+    );
+    final unit = switch (_search) {
+      SearchKind.bfs => traceBfsUnit,
+      SearchKind.dfs => traceDfsUnit,
+      SearchKind.dijkstra => traceCostUnit,
+    };
+    final arrival = <int, double>{bossIsland: 0};
+    for (final step in trace.steps.skip(1)) {
+      final key = switch (_search) {
+        SearchKind.bfs => step.depth,
+        SearchKind.dfs => step.order,
+        SearchKind.dijkstra => step.cost ?? step.depth,
+      };
+      final end = traceLead + (key - 1) * unit;
+      if (end > traceLead + traceMaxSpan) continue;
+      final parent = step.parent ?? bossIsland;
+      // Na DFS o rio anda uma aresta de cada vez; nas outras, o tempo
+      // entre o pai explodir e o filho explodir (a tempestade demora).
+      final flow = _search == SearchKind.dfs
+          ? math.max(traceMinFlow, traceDfsUnit)
+          : (end - (arrival[parent] ?? 0))
+                .clamp(traceMinFlow, traceMaxFlow)
+                .toDouble();
+      arrival[step.vertex] = end;
+      _rivers.add(
+        TraceRiver(
+          from: parent,
+          to: step.vertex,
+          start: end - flow,
+          end: end,
+          stormy: presentation.weightOf(parent, step.vertex) > 1,
+        ),
+      );
+      _traceTags[step.vertex] = (
+        switch (_search) {
+          SearchKind.bfs => 'd${step.depth}',
+          SearchKind.dfs => '#${step.order}',
+          SearchKind.dijkstra => 'c${step.cost}',
+        },
+        key,
+      );
+    }
+    if (_rivers.isEmpty) {
+      presentation.clearStorms();
+      return false;
+    }
+    _rivers.sort((a, b) => a.start.compareTo(b.start));
+    _byEnd = [..._rivers]..sort((a, b) => a.end.compareTo(b.end));
+    _source = bossIsland;
+    presentation
+      ..strikeColor = searchColorOf(_search)
+      ..flowColor = searchColorOf(_search);
     _blinkBossTo(bossIsland);
     return true;
+  }
+
+  /// Telegrafia do Traçado: ele sobe e cresce sobre a ilha dele, e a ilha
+  /// fica marcada (o baque da liberação pega quem ficar nela).
+  void _beginTraceGaze() {
+    boss
+      ..auraColor = searchColorOf(_search)
+      ..grandeur = traceGrandeur;
+    final island = islands[_source];
+    boss.anchorPoint.y =
+        island.position.y - cartographerHoverHeight - traceRise;
+    world.add(
+      LandingMark(
+        ground: () => island.position,
+        halfWidth: island.size.x / 2,
+        duration: _gazeTotal + cartographerCastReleaseDelay,
+      ),
+    );
   }
 
   /// Mergulho: ele espera sobre a ilha principal e mergulha
@@ -327,8 +458,8 @@ class CartographerStrikes extends Component {
         _t += dt;
         _follow();
         switch (_kind!) {
-          case StrikeKind.layerEcho:
-            _travelEcho();
+          case StrikeKind.trace:
+            _travelTrace();
           case StrikeKind.dive:
             _travelDives(dt);
         }
@@ -341,13 +472,14 @@ class CartographerStrikes extends Component {
     }
   }
 
-  /// A câmera segue o player, puxando para ele (o boss).
+  /// A câmera segue o player, puxando para ele (o boss). No Traçado ela
+  /// abre um pouco: o rio correndo pelo mapa é o espetáculo.
   void _follow() {
     final focus = (player.position + boss.position)..scale(0.5);
     cameraDirector.frame(
       focus: focus,
       weight: strikeCameraLean,
-      zoom: strikeCameraZoom,
+      zoom: _kind == StrikeKind.trace ? traceCameraZoom : strikeCameraZoom,
     );
   }
 
@@ -358,7 +490,12 @@ class CartographerStrikes extends Component {
       ..title = ''
       ..caption = '';
     dim.target = 0;
-    boss.cast(onRelease: _release);
+    if (_kind == StrikeKind.trace) {
+      // Ergue o mapa, que arde, e despeja o rio (e fica assim até o fim).
+      boss.trace(onRelease: _release);
+    } else {
+      boss.cast(onRelease: _release);
+    }
   }
 
   void _release() {
@@ -379,8 +516,8 @@ class CartographerStrikes extends Component {
       ..punch(Vector2(0, 1), amount: 10);
     audio.shock();
     switch (_kind!) {
-      case StrikeKind.layerEcho:
-        announce('AS RUNAS EXPLODEM POR CAMADAS!');
+      case StrikeKind.trace:
+        _shockSource();
       case StrikeKind.dive:
         announce('ELE VAI MERGULHAR · FIQUE ATENTO');
         _pause = _roll(strikeDivePauseMin, strikeDivePauseMax);
@@ -580,39 +717,69 @@ class CartographerStrikes extends Component {
   double _roll(double min, double max) =>
       min + _random.nextDouble() * (max - min);
 
-  // --- Eco de Camadas ----------------------------------------------------
+  // --- Traçado ---------------------------------------------------------------
 
-  void _travelEcho() {
-    // Aviso: a marca no chão da ilha antes de a runa explodir.
-    while (_nextWarn < _runes.length &&
-        _runes[_nextWarn].$1 - strikeEchoWarning <= _t) {
-      final (_, v) = _runes[_nextWarn++];
-      _warned.add(v);
-      final island = islands[v];
+  /// A liberação: a ilha dele leva o baque (quem ficou nela é jogado
+  /// longe) e o rio começa a correr.
+  void _shockSource() {
+    _sourceShocked = true;
+    final ground = islands[_source].position;
+    world
+      ..add(
+        clips.make(
+          GrafosClip.ring,
+          ground.clone(),
+          scale: traceRingScale * 1.6,
+          priority: grafosPriorityHazards,
+        ),
+      )
+      ..add(
+        clips.make(
+          GrafosClip.splash,
+          ground - Vector2(0, 30),
+          scale: 3.5,
+          priority: grafosPriorityHazards,
+        ),
+      );
+    overlay.flash(_color, alpha: 0.4, duration: 0.45);
+    cameraDirector.kickZoom(amount: 0.07, duration: 0.5);
+    if (!_onIsland(_source)) return;
+    final direction = player.position.x < ground.x ? -1.0 : 1.0;
+    if (_hurt('baque do tracado', direction)) {
+      player.knockback(
+        direction: direction,
+        speedX: traceSourceKnockX,
+        speedY: traceSourceKnockY,
+      );
+    }
+  }
+
+  void _travelTrace() {
+    // O rio começa a correr para a próxima ilha: ela fica vermelha.
+    while (_nextFlow < _rivers.length && _rivers[_nextFlow].start <= _t) {
+      final river = _rivers[_nextFlow++];
+      final duration = river.end - river.start;
+      presentation.flows.add(InkFlow(river.from, river.to, duration));
+      _warned.add(river.to);
+      final island = islands[river.to];
       world.add(
         LandingMark(
           ground: () => island.position,
           halfWidth: island.size.x / 2,
-          duration: strikeEchoWarning,
+          duration: duration,
         ),
       );
     }
-    int? layer;
-    while (_nextBurst < _runes.length && _runes[_nextBurst].$1 <= _t) {
-      final (_, v) = _runes[_nextBurst++];
-      _echoBurst(v);
-      layer = _layers[v];
+    while (_nextBurst < _byEnd.length && _byEnd[_nextBurst].end <= _t) {
+      _traceBurst(_byEnd[_nextBurst++]);
+      if (_stage != StrikeStage.travel) return;
     }
-    if (layer != null) {
-      // Uma camada inteira de uma vez: ele ergue o mapa a cada uma.
-      if (!boss.isActing) boss.cast(onRelease: () {});
-      audio
-        ..geyser()
-        ..searchStep(layer);
-      cameraDirector.shake(amplitude: 4, duration: 0.25);
-    }
-    if (_nextBurst < _runes.length || _stage != StrikeStage.travel) return;
-    // Fim das runas: ele cai exausto na ilha dele.
+    if (_nextBurst < _byEnd.length) return;
+    // O rio chegou ao fim: ele larga o mapa, perde a forma gigante e cai
+    // exausto na ilha dele.
+    boss
+      ..endTrace()
+      ..grandeur = 0;
     _aftermath(
       StrikeResult(
         island: _source,
@@ -622,19 +789,50 @@ class CartographerStrikes extends Component {
     );
   }
 
-  /// A runa da ilha [v] explode: machuca quem está nela.
-  void _echoBurst(int v) {
+  /// O rio chegou à ilha de [river]: ela explode e machuca quem está nela.
+  void _traceBurst(TraceRiver river) {
+    final v = river.to;
     final ground = islands[v].position;
-    _echoed.add(v);
+    _burst.add(v);
     presentation.strikeDone.add(v);
-    world.add(
-      clips.make(GrafosClip.geyser, ground, scale: 1.2, priority: grafosPriorityHazards),
-    );
-    world.add(
-      clips.make(GrafosClip.ring, ground, scale: 1.6, priority: grafosPriorityHazards),
-    );
-    if (_onIsland(v)) {
-      _hurt('eco de camadas', player.position.x < ground.x ? -1 : 1);
+    world
+      ..add(
+        clips.make(
+          GrafosClip.geyser,
+          ground.clone(),
+          scale: traceGeyserScale,
+          priority: grafosPriorityHazards,
+        ),
+      )
+      ..add(
+        clips.make(
+          GrafosClip.ring,
+          ground.clone(),
+          scale: traceRingScale,
+          priority: grafosPriorityHazards,
+        ),
+      );
+    if (river.stormy) {
+      // Chegou por uma tempestade: cai um raio junto.
+      world.add(
+        clips.make(
+          GrafosClip.bolt,
+          ground.clone(),
+          scale: 2.2,
+          priority: grafosPriorityHazards,
+        ),
+      );
+      audio.lightningStrike();
+    }
+    final key = _traceTags[v]?.$2 ?? 1;
+    audio
+      ..geyser()
+      ..searchStep(math.max(0, key - 1));
+    final near = (player.position.x - ground.x).abs() < 260;
+    cameraDirector.shake(amplitude: near ? 6 : 3, duration: 0.25);
+    if (_onIsland(v) &&
+        _hurt('tracado', player.position.x < ground.x ? -1 : 1)) {
+      time.hitStop(0.06);
     }
   }
 
@@ -672,17 +870,19 @@ class CartographerStrikes extends Component {
 
   void _refreshTags() {
     switch (_kind) {
-      case StrikeKind.layerEcho:
-        // Toda ilha mostra a camada; vermelha quando a runa vai explodir.
+      case StrikeKind.trace:
+        // Toda ilha do rio mostra a marca da busca; vermelha enquanto o rio
+        // corre até ela. A dele fica com "!" até o baque.
+        final color = searchColorOf(_search);
         presentation.strikeTags = {
-          for (final MapEntry(key: v, value: d) in _layers.entries)
-            if (d > 0)
-              v: (
-                'd$d',
-                _warned.contains(v) && !_echoed.contains(v)
-                    ? grafosHudDanger
-                    : grafosEdgeBfs,
-              ),
+          if (!_sourceShocked) _source: ('!', grafosHudDanger),
+          for (final MapEntry(key: v, value: (tag, _)) in _traceTags.entries)
+            v: (
+              tag,
+              _warned.contains(v) && !_burst.contains(v)
+                  ? grafosHudDanger
+                  : color,
+            ),
         };
       case StrikeKind.dive:
         presentation.strikeTags = {
@@ -722,6 +922,10 @@ class CartographerStrikes extends Component {
     _clearShards();
     _diving = false;
     _holding = false;
+    boss
+      ..endTrace()
+      ..grandeur = 0;
+    if (_kind == StrikeKind.trace) presentation.clearStorms();
     presentation.clearStrike();
     _kind = null;
     beacon.island = null;
@@ -742,7 +946,9 @@ class CartographerStrikes extends Component {
     _diving = false;
     _holding = false;
     _afterDive = null;
+    if (_kind == StrikeKind.trace) presentation.clearStorms();
     _kind = null;
+    boss.grandeur = 0;
     presentation.clearStrike();
     beacon.island = null;
     boss.cancelAttack();
@@ -793,4 +999,23 @@ class CartographerStrikes extends Component {
     boss.warpTo(at);
     audio.teleport();
   }
+}
+
+/// Um trecho do rio do Traçado: corre de [from] para [to] entre [start] e
+/// [end] (s depois da liberação); em [end] a ilha [to] explode. [stormy]: a
+/// aresta tem tempestade (o rio demora e cai um raio).
+class TraceRiver {
+  const TraceRiver({
+    required this.from,
+    required this.to,
+    required this.start,
+    required this.end,
+    this.stormy = false,
+  });
+
+  final int from;
+  final int to;
+  final double start;
+  final double end;
+  final bool stormy;
 }

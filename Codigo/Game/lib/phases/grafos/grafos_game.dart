@@ -140,7 +140,10 @@ class GrafosGame extends PhaseGame
       deathZoneY: layout.deathZone.y,
       respawnPosition: _spawnPoint.clone(),
       respawnPointProvider: () => islandStandPoint(_checkpointIsland),
-      onDeath: registrarMorte,
+      onDeath: () {
+        registrarMorte();
+        director.onPlayerFell();
+      },
       platformIndexOf: _islandIndexOf,
       onLanded: (footPosition, impactSpeed) {
         _spawnLandingDust(footPosition);
@@ -513,7 +516,7 @@ class GrafosGame extends PhaseGame
       case LogicalKeyboardKey.digit3:
         director.debugNextAttack(CartographerAttack.dive);
       case LogicalKeyboardKey.digit4:
-        director.debugNextAttack(CartographerAttack.layerEcho);
+        director.debugNextAttack(CartographerAttack.trace);
       case LogicalKeyboardKey.keyP:
         director.debugDamage(3);
       case LogicalKeyboardKey.keyM:

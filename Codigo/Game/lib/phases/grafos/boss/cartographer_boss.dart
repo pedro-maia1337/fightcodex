@@ -147,12 +147,49 @@ const CartographerSheet cartographerDazedSheet = CartographerSheet(
 );
 const double cartographerDazedStep = 0.22;
 
-/// O que ele está fazendo por cima da pose (cada um com a sua folha).
-enum CartographerAction { none, throwInk, cast, slash, warpIn, warpOut }
+/// `boss/tracado.png`: segura o mapa, ergue, o mapa arde e despeja o rio
+/// de tinta. O rio sai no 4º frame, que fica parado enquanto o rio corre.
+const CartographerSheet cartographerTraceSheet = CartographerSheet(
+  width: 92,
+  height: 88,
+  baseRow: 83,
+);
+const List<double> cartographerTraceSteps = [0.16, 0.16, 0.18, 0.3];
 
-/// Um pixel da arte vira um px de mundo: ~90 px de altura, cerca de 1,6×
-/// o player.
-const double cartographerDisplayScale = 1;
+/// `boss/furia.png`: amassa o mapa, joga a cabeça para trás, abre os braços
+/// e aponta para o player (abertura de cada ato).
+const CartographerSheet cartographerFurySheet = CartographerSheet(
+  width: 92,
+  height: 82,
+  baseRow: 82,
+);
+const List<double> cartographerFurySteps = [0.3, 0.35, 0.45, 0.9];
+
+/// `boss/dano.png`: recua com o golpe e se recompõe, irritado.
+const CartographerSheet cartographerHurtSheet = CartographerSheet(
+  width: 104,
+  height: 80,
+  baseRow: 80,
+);
+const List<double> cartographerHurtSteps = [0.06, 0.1, 0.12, 0.16];
+
+/// O que ele está fazendo por cima da pose (cada um com a sua folha).
+enum CartographerAction {
+  none,
+  throwInk,
+  cast,
+  slash,
+  warpIn,
+  warpOut,
+  trace,
+  fury,
+  hurt,
+}
+
+/// Um pixel da arte vira 1,15 px de mundo: ~105 px de altura, quase 2× o
+/// player (55 px). A arte é pixel art desenhada com filtro "nearest", então
+/// ampliar não borra.
+const double cartographerDisplayScale = 1.15;
 
 /// Duração de cada frame do idle.
 const double cartographerIdleStep = 0.3;
@@ -187,6 +224,12 @@ class CartographerBoss extends PositionComponent {
   /// Mergulhando de ilha em ilha (a espada o apara no pouso).
   bool get diving => pose == CartographerPose.diving;
 
+  /// "Forma gigante" do Traçado: quanto ele cresce a mais (0 = normal), com
+  /// uma aura da cor de [auraColor]. Ele chega lá aos poucos.
+  double grandeur = 0;
+  Color auraColor = grafosInkGlow;
+  double _grandeur = 0;
+
   double _clock = 0;
   double _hitFlash = 0;
   double _deflectFlash = 0;
@@ -208,6 +251,9 @@ class CartographerBoss extends PositionComponent {
   late final SpriteAnimationTicker _slash;
   late final SpriteAnimationTicker _warpOut;
   late final SpriteAnimationTicker _warpIn;
+  late final SpriteAnimationTicker _trace;
+  late final SpriteAnimationTicker _fury;
+  late final SpriteAnimationTicker _hurt;
   late final SpriteSheet _dive;
   final Vector2 _diveSize = Vector2(
     cartographerDiveWidth * cartographerDisplayScale,
@@ -227,6 +273,9 @@ class CartographerBoss extends PositionComponent {
   CartographerAction get action => _action;
   SpriteAnimationTicker? _actionTicker;
   int _releaseFrame = 0;
+
+  /// A ação fica parada no último frame até alguém pará-la (o Traçado).
+  bool _hold = false;
   void Function()? _onRelease;
 
   /// Lançando tinta (a animação de ataque).
@@ -339,6 +388,21 @@ class CartographerBoss extends PositionComponent {
     _warpIn = SpriteAnimation.spriteList(
       warp.reversed.toList(),
       stepTime: cartographerWarpStep,
+      loop: false,
+    ).createTicker();
+    _trace = SpriteAnimation.variableSpriteList(
+      await frames(grafosBossTraceAssetPath, cartographerTraceSheet),
+      stepTimes: cartographerTraceSteps,
+      loop: false,
+    ).createTicker();
+    _fury = SpriteAnimation.variableSpriteList(
+      await frames(grafosBossFuryAssetPath, cartographerFurySheet),
+      stepTimes: cartographerFurySteps,
+      loop: false,
+    ).createTicker();
+    _hurt = SpriteAnimation.variableSpriteList(
+      await frames(grafosBossHurtAssetPath, cartographerHurtSheet),
+      stepTimes: cartographerHurtSteps,
       loop: false,
     ).createTicker();
     const s = cartographerDisplayScale;
@@ -456,6 +520,34 @@ class CartographerBoss extends PositionComponent {
     );
   }
 
+  /// O Traçado: ergue o mapa, que arde, e no 4º frame despeja o rio
+  /// ([onRelease]). Fica nesse frame até [endTrace] (ou outra ação).
+  void trace({required void Function() onRelease}) {
+    _start(
+      CartographerAction.trace,
+      _trace,
+      releaseFrame: cartographerCastReleaseFrame,
+      onRelease: onRelease,
+      hold: true,
+    );
+  }
+
+  /// O rio acabou: ele larga a pose do Traçado.
+  void endTrace() {
+    if (_action == CartographerAction.trace) _stop();
+  }
+
+  /// Fúria na abertura do ato: amassa o mapa e aponta para o player.
+  void fury() => _start(CartographerAction.fury, _fury);
+
+  /// Recua com o golpe da espada (só se não estiver fazendo outra coisa).
+  void hurt() {
+    if (_action == CartographerAction.none ||
+        _action == CartographerAction.hurt) {
+      _start(CartographerAction.hurt, _hurt);
+    }
+  }
+
   /// Interrompe a ação sem soltar nada (fuga, derrota, vitória). O
   /// teleporte continua: é só visual.
   void cancelAttack() {
@@ -468,14 +560,17 @@ class CartographerBoss extends PositionComponent {
     SpriteAnimationTicker ticker, {
     int releaseFrame = 0,
     void Function()? onRelease,
+    bool hold = false,
   }) {
     _action = action;
     _actionTicker = ticker..reset();
     _releaseFrame = releaseFrame;
     _onRelease = onRelease;
+    _hold = hold;
   }
 
   void _stop() {
+    _hold = false;
     _action = CartographerAction.none;
     _actionTicker = null;
     _onRelease = null;
@@ -521,7 +616,7 @@ class CartographerBoss extends PositionComponent {
         _onRelease = null;
         release();
       }
-      if (_actionTicker == ticker && ticker.done()) {
+      if (_actionTicker == ticker && ticker.done() && !_hold) {
         if (_action == CartographerAction.warpOut) _opacity = 0;
         _stop();
       }
@@ -534,6 +629,7 @@ class CartographerBoss extends PositionComponent {
     } else {
       _idle.update(dt);
     }
+    _grandeur += (grandeur - _grandeur) * (1 - math.exp(-4 * dt));
     _hitFlash = math.max(0, _hitFlash - dt);
     _deflectFlash = math.max(0, _deflectFlash - dt);
     // No teleporte a própria animação faz o sumir/aparecer.
@@ -561,6 +657,9 @@ class CartographerBoss extends PositionComponent {
         CartographerAction.slash => cartographerSlashSheet,
         CartographerAction.warpIn ||
         CartographerAction.warpOut => cartographerWarpSheet,
+        CartographerAction.trace => cartographerTraceSheet,
+        CartographerAction.fury => cartographerFurySheet,
+        CartographerAction.hurt => cartographerHurtSheet,
         _ => cartographerIdleSheet,
       },
     );
@@ -570,6 +669,48 @@ class CartographerBoss extends PositionComponent {
   void render(Canvas canvas) {
     final alpha = isWarping ? 1.0 : _opacity;
     if (alpha < 0.02) return;
+    final grow = _grandeur;
+    if (grow < 0.005) {
+      _renderBody(canvas, alpha);
+      return;
+    }
+    // Forma gigante: cresce a partir dos pés, com a aura atrás.
+    _renderAura(canvas, grow, alpha);
+    canvas.save();
+    canvas.translate(size.x / 2, size.y);
+    canvas.scale(1 + grow);
+    canvas.translate(-size.x / 2, -size.y);
+    _renderBody(canvas, alpha);
+    canvas.restore();
+  }
+
+  /// Aura da forma gigante: um halo pulsando e raios girando atrás dele.
+  void _renderAura(Canvas canvas, double grow, double alpha) {
+    final k = (grow / 0.45).clamp(0.0, 1.0) * alpha;
+    final center = Offset(size.x / 2, size.y * (0.45 - 0.5 * grow));
+    final radius = size.y * (0.75 + grow);
+    final pulse = 0.8 + 0.2 * math.sin(_clock * 5);
+    _glowPaint.color = auraColor.withValues(alpha: 0.32 * k * pulse);
+    canvas.drawCircle(center, radius, _glowPaint);
+    _glowPaint.color = const Color(0xFFFFFFFF).withValues(alpha: 0.12 * k);
+    canvas.drawCircle(center, radius * 0.55, _glowPaint);
+    _shieldPaint
+      ..strokeWidth = 4
+      ..color = auraColor.withValues(alpha: 0.55 * k);
+    const rays = 12;
+    for (var i = 0; i < rays; i++) {
+      final a = -_clock * 0.6 + i * 2 * math.pi / rays;
+      final inner = radius * 0.7;
+      final outer = radius * (1.05 + 0.12 * math.sin(_clock * 4 + i));
+      canvas.drawLine(
+        center + Offset(math.cos(a), math.sin(a)) * inner,
+        center + Offset(math.cos(a), math.sin(a)) * outer,
+        _shieldPaint,
+      );
+    }
+  }
+
+  void _renderBody(Canvas canvas, double alpha) {
     final exposed = pose == CartographerPose.exposed;
     final defeated = pose == CartographerPose.defeated;
     if (pose == CartographerPose.diving) {
@@ -692,7 +833,7 @@ class CartographerBoss extends PositionComponent {
   /// Anel da bússola girando em volta dele: o escudo.
   void _renderShield(Canvas canvas) {
     final center = Offset(size.x / 2, size.y / 2);
-    final radius = size.y * 0.62;
+    final radius = size.y * 0.58;
     final hit = _deflectFlash > 0;
     final color = hit ? const Color(0xFFFFFFFF) : grafosEdgeBfs;
     // Brilho suave atrás do anel.
@@ -733,9 +874,13 @@ class CartographerBoss extends PositionComponent {
     }
     for (var i = 0; i < 3; i++) {
       final a = _clock * 3 + i * 2 * math.pi / 3;
-      final at = Offset(size.x / 2 + math.cos(a) * 22, -6 + math.sin(a) * 6);
+      const s = cartographerDisplayScale;
+      final at = Offset(
+        size.x / 2 + math.cos(a) * 22 * s,
+        -6 * s + math.sin(a) * 6 * s,
+      );
       _fxPaint.color = grafosEdgePath.withValues(alpha: _opacity);
-      _drawQuestion(canvas, at, 2.5);
+      _drawQuestion(canvas, at, 2.5 * s);
     }
   }
 

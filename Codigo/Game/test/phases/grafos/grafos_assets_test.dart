@@ -22,8 +22,10 @@ void main() {
   test('effect sheets hold their frames in one row', () {
     for (final clip in GrafosClip.values) {
       final (w, h) = _pngSize(clip.assetPath);
-      expect(w, clip.width * clip.frames, reason: clip.path);
-      expect(h, clip.height, reason: clip.path);
+      expect(w, clip.srcWidth * clip.frames, reason: clip.path);
+      // A cabeça do rio tem uma linha por busca.
+      final rows = clip == GrafosClip.riverHead ? 3 : 1;
+      expect(h, clip.srcHeight * rows, reason: clip.path);
     }
   });
 
@@ -33,6 +35,9 @@ void main() {
       (grafosBossSlashAssetPath, cartographerSlashSheet),
       (grafosBossCastAssetPath, cartographerCastSheet),
       (grafosBossDazedAssetPath, cartographerDazedSheet),
+      (grafosBossTraceAssetPath, cartographerTraceSheet),
+      (grafosBossFuryAssetPath, cartographerFurySheet),
+      (grafosBossHurtAssetPath, cartographerHurtSheet),
     ]) {
       final (w, h) = _pngSize(path);
       expect(w, sheet.width * 4, reason: path);
@@ -60,8 +65,13 @@ void main() {
     }
   });
 
-  test('the vignette exists', () {
-    expect(File('assets/$grafosVignetteAssetPath').existsSync(), isTrue);
+  test('the vignette and the edge texture exist', () {
+    for (final path in [
+      grafosVignetteAssetPath,
+      grafosEdgeTextureAssetPath,
+    ]) {
+      expect(File('assets/$path').existsSync(), isTrue, reason: path);
+    }
   });
 
   test('the last act ends the fight at zero life', () {

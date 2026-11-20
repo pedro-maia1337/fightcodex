@@ -126,7 +126,7 @@ class ChaseTag extends Component {
   final TextPaint _text = TextPaint(
     style: const TextStyle(
       fontFamily: 'PressStart2P',
-      fontSize: 11,
+      fontSize: 13,
       color: grafosVertexFill,
     ),
   );
@@ -156,19 +156,19 @@ class ChaseTag extends Component {
 
     // Disco escuro e o anel do tempo.
     _paint.color = const Color(0xFF07020D).withValues(alpha: 0.7);
-    canvas.drawCircle(center, 15, _paint);
+    canvas.drawCircle(center, 18, _paint);
     _ring
       ..strokeWidth = 3
       ..color = color.withValues(alpha: 0.9);
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: 15),
+      Rect.fromCircle(center: center, radius: 18),
       -math.pi / 2,
       2 * math.pi * timeFraction.clamp(0.0, 1.0),
       false,
       _ring,
     );
     _paint.color = color;
-    canvas.drawCircle(center, 10, _paint);
+    canvas.drawCircle(center, 13, _paint);
     _text.render(
       canvas,
       GrafosLayoutConfig.vertexLabel(n),
@@ -182,9 +182,9 @@ class ChaseTag extends Component {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
     final arrow = Path()
-      ..moveTo(32 + push, 0)
-      ..lineTo(20 + push, -9)
-      ..lineTo(20 + push, 9)
+      ..moveTo(36 + push, 0)
+      ..lineTo(23 + push, -10)
+      ..lineTo(23 + push, 10)
       ..close();
     _paint.color = const Color(0xFF07020D).withValues(alpha: 0.6);
     canvas.save();
