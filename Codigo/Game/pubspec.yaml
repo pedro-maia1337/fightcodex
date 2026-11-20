@@ -140,13 +140,15 @@ flutter:
     - assets/hub/npcs/felipe_guerzoni/
     - assets/hub/npcs/gabriel_nogueira/
     - assets/hub/npcs/guilherme/
+    - assets/hub/npcs/hector/
     - assets/hub/npcs/izabel/
     - assets/hub/npcs/izadora/
     - assets/hub/npcs/kaiky/
     - assets/hub/npcs/kayky/
     - assets/hub/npcs/marcos/
     - assets/hub/npcs/mateus_procopio/
-    - assets/hub/npcs/pedro/
+    - assets/hub/npcs/pedro_augusto/
+    - assets/hub/npcs/pedro_italo/
     - assets/hub/npcs/rafael/
     - assets/hub/npcs/vitin/
     - assets/SpritesNPC/ane/

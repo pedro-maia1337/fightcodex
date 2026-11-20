@@ -104,6 +104,9 @@ class HubGame extends FlameGame
 
   final ValueNotifier<ZoneUnlockCinematic?> cinematic = ValueNotifier(null);
 
+  /// Quando não nulo, exibe a cutscene de anoitecer/dormir (guarda o rótulo do próximo dia).
+  final ValueNotifier<String?> sleeping = ValueNotifier(null);
+
   final ValueNotifier<HubZone?> sealNotice = ValueNotifier(null);
 
   HubSeals? seals;
@@ -119,6 +122,19 @@ class HubGame extends FlameGame
 
   MapData? mapData;
   CollisionMap? collision;
+  int? _playerNavComponent;
+
+  /// Projeta [worldPos] para o ponto livre mais próximo na mesma área
+  /// alcançável pelo jogador, impedindo NPCs presos dentro de canteiros fechados.
+  Vector2 snapToReachable(Vector2 worldPos) {
+    final nav = hubMap.value?.nav;
+    final comp = _playerNavComponent;
+    if (nav == null || comp == null) return worldPos;
+    final v = nav.nearestVertex(worldPos.toOffset(), inComponent: comp, maxRing: 400);
+    if (v == null) return worldPos;
+    final p = nav.positionOf(v);
+    return Vector2(p.dx, p.dy);
+  }
 
   /// Diálogo, aula, prova, mapa ou mural aberto: o jogador não anda.
   bool get inputLocked =>
@@ -128,7 +144,8 @@ class HubGame extends FlameGame
       _quizLoading ||
       mapView.value != null ||
       achievementsOpen.value ||
-      cinematic.value != null;
+      cinematic.value != null ||
+      sleeping.value != null;
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -194,6 +211,11 @@ class HubGame extends FlameGame
     final map = await HubMap.build(this, onArrive: _onArrive);
     world.add(RouteTrailComponent()..priority = 1);
     hubMap.value = map;
+    final startV = map.nav.nearestVertex(playerFeet);
+    _playerNavComponent = startV == null ? null : map.nav.component[startV];
+    for (final npc in npcs) {
+      npc.ensureReachable();
+    }
   }
 
   @override
@@ -296,7 +318,12 @@ class HubGame extends FlameGame
   void update(double dt) {
     super.update(dt);
     clock.value += dt;
-    if (!inputLocked) time.tick(dt);
+    if (!inputLocked) {
+      time.tick(dt, autoWrap: false);
+      if (time.reachedDayEnd && sleeping.value == null) {
+        _startSleepCutscene();
+      }
+    }
     _sinceLoad += dt;
     if (_bumpCooldown > 0) _bumpCooldown -= dt;
     if (_noticeTimer > 0) {
@@ -377,12 +404,33 @@ class HubGame extends FlameGame
     );
   }
 
+  void _startSleepCutscene() {
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    hubMap.value?.navigator.clear();
+    dialog.value = null;
+    mapView.value = null;
+    sleeping.value = time.value.nextDayLabel;
+  }
+
+  /// Chamado no meio da cutscene de dormir (tela totalmente escura): vira o dia para 07:00.
+  void onSleepMidpoint() {
+    time.advanceToNextMorning();
+    for (final npc in npcs) {
+      npc.resetForNewDay();
+    }
+  }
+
+  void finishSleepCutscene() {
+    sleeping.value = null;
+  }
+
   void _checkNpcContact() {
     if (!isLoaded) return;
     final feet = player.footRectAt(player.position);
     NpcComponent? touching;
     for (final npc in npcs) {
-      if (npc.isMounted && npc.touchRect.overlaps(feet)) {
+      if (npc.isMounted && !npc.hasLeftCampus && npc.touchRect.overlaps(feet)) {
         touching = npc;
         break;
       }

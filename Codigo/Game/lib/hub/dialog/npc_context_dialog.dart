@@ -199,6 +199,15 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Revisando grafos!', 'Bora praticar!', 'Tudo tranquilo!'],
   ),
+  'Hector': NpcContextLines(
+    lines: [
+      'Fala! Cheguei cedo no campus pra dar aquela adiantada nos algoritmos do laboratório.',
+      'Quando você pega o jeito da lógica, cada fase dos professores fica bem mais fluida!',
+      'Na hora do almoço sempre dou uma passada na cantina antes de voltar pro Prédio 43.',
+      'No fim do dia nada melhor que encontrar a turma no DCE pra trocar ideia sobre os projetos.',
+    ],
+    barks: ['Foco nos algoritmos!', 'Partiu Prédio 34!', 'Bora pro DCE!'],
+  ),
   'Izabel': NpcContextLines(
     lines: [
       'Oi! Adoro estudar em grupo no campus — fica bem mais leve encarar as provas!',
@@ -244,9 +253,18 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Grafos é massa!', 'Café reforçado!', 'Bora revisar!'],
   ),
-  'Pedro': NpcContextLines(
+  'Pedro Augusto': NpcContextLines(
     lines: [
-      'E aí! Tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
+      'Opa! Pedro Augusto por aqui — sim, tem dois Pedros na turma, não confunde com o Pedro Italo!',
+      'Passo boa parte da manhã no Prédio 41 e à tarde já parto pro laboratório do Prédio 34.',
+      'Um lanche reforçado na cantina no meio do dia faz toda a diferença na hora do código.',
+      'Quando bater o cansaço das provas, cola lá no DCE que a galera sempre tá animada!',
+    ],
+    barks: ['Pedro Augusto na área!', 'Partiu laboratório!', 'Bora lanchar!'],
+  ),
+  'Pedro Italo': NpcContextLines(
+    lines: [
+      'E aí! Eu sou o Pedro Italo — tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
       'Gosto de ler a apostila com calma na biblioteca antes de ir pro quiz.',
       'Cada professor tem um estilo diferente de aula — vale muito assistir todas!',
       'No fim do dia o pessoal todo acaba se encontrando perto do DCE.',

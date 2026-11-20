@@ -34,16 +34,16 @@ void main() {
     });
 
     test('períodos do dia', () {
-      final clock = HubClock();
+      final clock = HubClock(persist: false);
 
       expect((clock..set(hour: 12, minute: 15)).value.period, HubPeriod.lunch);
       expect((clock..set(hour: 15, minute: 0)).value.period, HubPeriod.afternoon);
-      expect((clock..set(hour: 18, minute: 30)).value.period, HubPeriod.sunset);
-      expect((clock..set(hour: 20, minute: 0)).value.period, HubPeriod.night);
+      expect((clock..set(hour: 17, minute: 10)).value.period, HubPeriod.sunset);
+      expect((clock..set(hour: 17, minute: 45)).value.period, HubPeriod.night);
     });
 
-    test('depois das 22:30 vira o dia e volta para 07:00', () {
-      final clock = HubClock(day: 0, hour: 22, minute: 29);
+    test('ao atingir 18:00 vira o dia e volta para 07:00', () {
+      final clock = HubClock(day: 0, hour: 17, minute: 59, persist: false);
 
       clock.tick(2);
 
@@ -51,12 +51,16 @@ void main() {
       expect(clock.value.label, '07:00');
     });
 
-    test('sexta vira segunda', () {
-      final clock = HubClock(day: 4, hour: 22, minute: 29, persist: false);
+    test('sexta vira segunda e advanceToNextMorning pula para 07:00', () {
+      final clock = HubClock(day: 4, hour: 17, minute: 59, persist: false);
 
-      clock.tick(2);
+      clock.tick(2, autoWrap: false);
+      expect(clock.reachedDayEnd, isTrue);
+      expect(clock.value.label, '18:00');
 
+      clock.advanceToNextMorning();
       expect(clock.value.dayLabel, 'SEG');
+      expect(clock.value.label, '07:00');
     });
 
     test('salva e restaura dia e horário no SharedPreferences', () async {
@@ -78,9 +82,9 @@ void main() {
       expect(ambientColorAt(8 * 60).a, 0);
     });
 
-    test('a noite é mais escura que o entardecer', () {
-      expect(ambientColorAt(18 * 60).a, greaterThan(0.05));
-      expect(ambientColorAt(21 * 60).a, greaterThan(ambientColorAt(18 * 60).a));
+    test('a noite (18:00) é mais escura que o entardecer (17:00)', () {
+      expect(ambientColorAt(17 * 60).a, greaterThan(0.15));
+      expect(ambientColorAt(18 * 60).a, greaterThan(ambientColorAt(17 * 60).a));
     });
   });
 }

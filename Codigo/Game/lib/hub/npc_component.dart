@@ -41,6 +41,8 @@ class NpcSpriteDef {
     this.front,
     this.walkLeft,
     this.walkRight,
+    this.walkUp,
+    this.walkDown,
     this.standLeft,
     this.standRight,
     this.poses = const [],
@@ -54,6 +56,8 @@ class NpcSpriteDef {
   final NpcAnim? front;
   final NpcAnim? walkLeft;
   final NpcAnim? walkRight;
+  final NpcAnim? walkUp;
+  final NpcAnim? walkDown;
   final NpcAnim? standLeft;
   final NpcAnim? standRight;
 
@@ -116,7 +120,9 @@ NpcSpriteDef _studentSprite(String slug) {
     footY: 276,
   );
   return NpcSpriteDef(
-    front: NpcAnim(sheet, const [(0, 0), (0, 1), (0, 2)], stepTime: 0.45),
+    front: NpcAnim(sheet, const [(0, 0)], stepTime: 1),
+    walkDown: NpcAnim(sheet, const [(0, 1), (0, 0), (0, 2), (0, 0)], stepTime: 0.16),
+    walkUp: NpcAnim(sheet, const [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.16),
     walkLeft: NpcAnim(sheet, const [(1, 0), (1, 1), (1, 2), (1, 1)], stepTime: 0.16),
     standLeft: NpcAnim(sheet, const [(1, 0)]),
     poses: [NpcAnim(sheet, const [(3, 0)])],
@@ -186,13 +192,15 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
   'Felipe Guerzoni': _studentSprite('felipe_guerzoni'),
   'Gabriel Nogueira': _studentSprite('gabriel_nogueira'),
   'Guilherme': _studentSprite('guilherme'),
+  'Hector': _studentSprite('hector'),
   'Izabel': _studentSprite('izabel'),
   'Izadora': _studentSprite('izadora'),
   'Kaiky': _studentSprite('kaiky'),
   'Kayky': _studentSprite('kayky'),
   'Marcos': _studentSprite('marcos'),
   'Mateus Procopio': _studentSprite('mateus_procopio'),
-  'Pedro': _studentSprite('pedro'),
+  'Pedro Augusto': _studentSprite('pedro_augusto'),
+  'Pedro Italo': _studentSprite('pedro_italo'),
   'Rafael': _studentSprite('rafael'),
   'Vitin': _studentSprite('vitin'),
 };
@@ -235,6 +243,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   late final NpcSpriteDef _def;
   late Vector2 _home;
   late final Vector2 _dbHome;
+  bool _positioned = false;
+  bool _leftCampus = false;
   NpcStop? _stop;
   List<Vector2> _route = const [];
   int _routeIndex = 0;
@@ -242,6 +252,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   _Clip? _front;
   _Clip? _walkLeft;
   _Clip? _walkRight;
+  _Clip? _walkUp;
+  _Clip? _walkDown;
   _Clip? _standLeft;
   _Clip? _standRight;
   _Clip? _wave;
@@ -271,6 +283,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   NpcStop? get currentStop => _stop;
 
+  bool get hasLeftCampus => _leftCampus;
+
   Rect get footRect => _footAt(position);
 
   Rect get touchRect => footRect.inflate(kNpcTouchMargin);
@@ -297,7 +311,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     if (first != null) position = _stopPosition(first);
     _stop = first;
     _snapToFree();
+    position.setFrom(game.snapToReachable(position));
     _home = position.clone();
+    _positioned = true;
 
     final def = kNpcSprites[npc.nome];
     if (def == null) {
@@ -310,6 +326,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     _front = await _load(def.front);
     _walkLeft = await _load(def.walkLeft) ?? await _load(def.walkRight, mirrored: true);
     _walkRight = await _load(def.walkRight) ?? await _load(def.walkLeft, mirrored: true);
+    _walkUp = await _load(def.walkUp);
+    _walkDown = await _load(def.walkDown);
     _standLeft = await _load(def.standLeft) ?? await _load(def.standRight, mirrored: true);
     _standRight = await _load(def.standRight) ?? await _load(def.standLeft, mirrored: true);
     _wave = await _load(def.wave);
@@ -353,6 +371,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   @override
   void update(double dt) {
     super.update(dt);
+    if (_leftCampus) return;
     _updatePriority();
     _followSchedule();
     _tickBark(dt);
@@ -389,14 +408,41 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
   }
 
+  /// Garante que o NPC esteja na área conectada do jogador (fora de canteiros fechados).
+  void ensureReachable() {
+    if (!_positioned) return;
+    position.setFrom(game.snapToReachable(position));
+    _home = position.clone();
+    _target = null;
+  }
+
+  /// Reposiciona o NPC para o início de um novo dia às 07:00.
+  void resetForNewDay() {
+    if (!_positioned) return;
+    _leftCampus = false;
+    opacity = 1;
+    _clearRoute();
+    _target = null;
+    _attending = false;
+    _barkText = null;
+    _barkPainter = null;
+    _barkTimer = 0;
+    final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
+    _stop = first;
+    position.setFrom(first != null ? _stopPosition(first) : game.snapToReachable(_dbHome.clone()));
+    _home = position.clone();
+    _rest();
+  }
+
   Vector2 _stopPosition(NpcStop stop) {
     final place = placeNamed(stop.place);
-    if (place == null) return _dbHome.clone();
+    if (place == null) return game.snapToReachable(_dbHome.clone());
     final data = game.mapData!;
-    return Vector2(
+    final raw = Vector2(
       (place.tileX + stop.dx) * data.tileWidth * kMapScale,
       (place.tileY + stop.dy) * data.tileHeight * kMapScale,
     );
+    return game.snapToReachable(raw);
   }
 
   /// Quando a agenda muda de ponto, o NPC sempre caminha pelo grafo do mapa
@@ -445,15 +491,22 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     ];
   }
 
+  _Clip _walkClipFor(Vector2 delta) {
+    if (delta.y.abs() > delta.x.abs() * 1.15) {
+      if (delta.y < 0 && _walkUp != null) return _walkUp!;
+      if (delta.y > 0 && _walkDown != null) return _walkDown!;
+    }
+    if (delta.x.abs() > 0.5) _facingLeft = delta.x < 0;
+    return _facingLeft ? _walkLeft! : _walkRight!;
+  }
+
   void _startRouteStep() {
     if (!_traveling) {
       _finishRoute(snap: false);
       return;
     }
     _poseTimer = 0;
-    final dx = _route[_routeIndex].x - position.x;
-    if (dx.abs() > 0.5) _facingLeft = dx < 0;
-    _play(_facingLeft ? _walkLeft! : _walkRight!);
+    _play(_walkClipFor(_route[_routeIndex] - position));
   }
 
   void _tickRoute(double dt) {
@@ -465,13 +518,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final arrived = dist <= step;
     final next = arrived ? waypoint : position + delta * (step / dist);
 
-    if (delta.x.abs() > 0.5) {
-      final left = delta.x < 0;
-      if (left != _facingLeft) {
-        _facingLeft = left;
-        _play(_facingLeft ? _walkLeft! : _walkRight!);
-      }
-    }
+    if (dist > 0.5) _play(_walkClipFor(delta));
     position.setFrom(next);
     if (arrived) {
       _routeIndex++;
@@ -481,6 +528,14 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   void _finishRoute({required bool snap}) {
     _clearRoute();
+    if (identical(_stop, kLeaveCampusStop)) {
+      _leftCampus = true;
+      opacity = 0;
+      _barkText = null;
+      _barkPainter = null;
+      _barkTimer = 0;
+      return;
+    }
     _home = position.clone();
     _rest();
   }
@@ -631,9 +686,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
     _target = target;
     _poseTimer = 0;
-    final dx = target.x - position.x;
-    if (dx != 0) _facingLeft = dx < 0;
-    _play(_facingLeft ? _walkLeft! : _walkRight!);
+    _play(_walkClipFor(target - position));
   }
 
   void _tickWalk(double dt) {

@@ -3,14 +3,15 @@ import 'package:linked_list_first_phase/hub/time/npc_schedule.dart';
 
 void main() {
   group('NpcSchedule', () {
-    test('escolhe o ponto vigente no horário', () {
+    test('escolhe o ponto vigente no horário e às 17:00 todos vão para a saída sul', () {
       final max = kNpcSchedules['Max']!;
 
       expect(max.at(8 * 60).activity, 'preparando a aula');
       expect(max.at(12 * 60).place, 'DCE');
       expect(max.at(13 * 60 + 29).place, 'DCE');
       expect(max.at(13 * 60 + 30).place, isNull);
-      expect(max.at(20 * 60).place, 'PRÉDIO 41');
+      expect(max.at(17 * 60), same(kLeaveCampusStop));
+      expect(max.at(17 * 60).place, kCampusExitPlace);
     });
 
     test('antes do primeiro ponto usa o primeiro', () {

@@ -122,8 +122,8 @@ void main() {
 
       final bark = resolveNpcBark(
         npcName: 'Kaiky',
-        time: const HubTime(day: 0, hour: 18, minute: 30),
-        stop: kNpcSchedules['Kaiky']!.at(18 * 60 + 30),
+        time: const HubTime(day: 0, hour: 15, minute: 0),
+        stop: const NpcStop(15 * 60, place: 'DCE'),
         locked: false,
       );
       expect(bark, 'Medo do Silvio...');

@@ -130,6 +130,6 @@ void main() {
       await db.query('fase', where: 'id = ?', whereArgs: [logicaPhase.faseId]),
       hasLength(1),
     );
-    expect(await NpcRepository(local).findAll(), hasLength(21));
+    expect(await NpcRepository(local).findAll(), hasLength(23));
   });
 }

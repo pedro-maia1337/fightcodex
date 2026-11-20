@@ -34,6 +34,7 @@ import 'progression/zone_unlock_overlay.dart';
 import 'quiz/quiz_controller.dart';
 import 'quiz/quiz_overlay.dart';
 import 'time/hub_clock_widget.dart';
+import 'time/sleep_cutscene_overlay.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
@@ -214,6 +215,7 @@ class _HubScreenState extends State<HubScreen> {
               ),
             ),
           if (_game case final HubGame hub) Positioned.fill(child: ZoneUnlockOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
         ],

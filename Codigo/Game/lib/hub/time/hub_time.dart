@@ -9,9 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Minutos de jogo que passam por segundo real.
 const double kHubTimeScale = 1;
 
-/// O dia começa às 07:00 e acaba às 22:30.
+/// O dia começa às 07:00 e fecha às 18:00 (quando entra a cutscene de dormir).
 const double kHubDayStart = 7 * 60;
-const double kHubDayEnd = 22 * 60 + 30;
+const double kHubLeaveTime = 17 * 60;
+const double kHubDayEnd = 18 * 60;
 
 /// Dias letivos: segunda a sexta.
 const int kHubWeekDays = 5;
@@ -32,22 +33,22 @@ enum HubPeriod {
   static HubPeriod at(int minutes) {
     if (minutes < 12 * 60) return morning;
     if (minutes < 13 * 60 + 30) return lunch;
-    if (minutes < 18 * 60) return afternoon;
-    if (minutes < 19 * 60) return sunset;
+    if (minutes < 17 * 60) return afternoon;
+    if (minutes < 17 * 60 + 35) return sunset;
     return night;
   }
 }
 
 /// Cor pintada por cima do mapa ao longo do dia (minuto, cor).
+/// A partir das 17:00 entra a máscara escura simulando o anoitecer até as 18:00.
 const List<(double, Color)> kAmbientKeys = [
-  (7 * 60, Color(0x240A1836)),
+  (7 * 60, Color(0x200A1836)),
   (8 * 60, Color(0x00000000)),
   (12 * 60, Color(0x08FFD875)),
-  (16 * 60 + 30, Color(0x10FFA834)),
-  (18 * 60, Color(0x35E65100)),
-  (19 * 60, Color(0x400A1A3F)),
-  (20 * 60 + 30, Color(0x55061126)),
-  (22 * 60 + 30, Color(0x62050D1E)),
+  (15 * 60 + 30, Color(0x14FFA834)),
+  (17 * 60, Color(0x42D84315)),
+  (17 * 60 + 30, Color(0x7A09122B)),
+  (18 * 60, Color(0xBE040814)),
 ];
 
 Color ambientColorAt(double minutes) {
@@ -77,6 +78,8 @@ class HubTime {
   HubPeriod get period => HubPeriod.at(minutes);
 
   String get dayLabel => kHubDayLabels[day];
+
+  String get nextDayLabel => kHubDayLabels[(day + 1) % kHubWeekDays];
 
   String get label => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
@@ -115,6 +118,9 @@ class HubClock extends ValueNotifier<HubTime> {
 
   Color get ambient => ambientColorAt(_minutes);
 
+  /// Verdadeiro quando o relógio atingiu o fechamento do campus (18:00).
+  bool get reachedDayEnd => _minutes >= kHubDayEnd;
+
   Future<void> load() async {
     if (!persist) return;
     try {
@@ -123,7 +129,7 @@ class HubClock extends ValueNotifier<HubTime> {
       final savedMinutes = prefs.getDouble(_minutesKey);
       if (savedDay == null || savedMinutes == null) return;
       _day = savedDay.clamp(0, kHubWeekDays - 1);
-      _minutes = savedMinutes.clamp(kHubDayStart, kHubDayEnd);
+      _minutes = savedMinutes.clamp(kHubDayStart, kHubDayEnd - 1);
       _lastSavedMinute = _minutes.floor();
       _publish();
     } catch (_) {}
@@ -139,13 +145,19 @@ class HubClock extends ValueNotifier<HubTime> {
     } catch (_) {}
   }
 
-  void tick(double dt) {
+  /// Avança o tempo. Se [autoWrap] for falso (usado pelo HubGame), para em
+  /// 18:00 para a cutscene de dormir assumir e chamar [advanceToNextMorning].
+  void tick(double dt, {bool autoWrap = true}) {
     _minutes += dt * scale;
     var wrapped = false;
-    if (_minutes > kHubDayEnd) {
-      _minutes = kHubDayStart;
-      _day = (_day + 1) % kHubWeekDays;
-      wrapped = true;
+    if (_minutes >= kHubDayEnd) {
+      if (autoWrap) {
+        _minutes = kHubDayStart;
+        _day = (_day + 1) % kHubWeekDays;
+        wrapped = true;
+      } else {
+        _minutes = kHubDayEnd;
+      }
     }
     _publish();
     final whole = _minutes.floor();
@@ -153,6 +165,15 @@ class HubClock extends ValueNotifier<HubTime> {
       _lastSavedMinute = whole;
       unawaited(save());
     }
+  }
+
+  /// Pula para as 07:00 do próximo dia letivo (chamado no meio da cutscene de dormir).
+  void advanceToNextMorning() {
+    _day = (_day + 1) % kHubWeekDays;
+    _minutes = kHubDayStart;
+    _lastSavedMinute = _minutes.floor();
+    _publish();
+    if (persist) unawaited(save());
   }
 
   void set({int? day, int? hour, int? minute}) {

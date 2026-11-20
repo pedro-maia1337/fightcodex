@@ -196,6 +196,13 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'Opa! Eu sou o Guilherme. Entre uma aula e outra sempre dou uma revisada em árvores e grafos.',
     options: [DialogOption('Valeu, Guilherme!', DialogAction.close)],
   ),
+  'Hector': NpcDialogScript(
+    speaker: 'HECTOR',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/hector/hector_portrait.png',
+    text: 'Fala! Eu sou o Hector. Tô focado em dominar cada estrutura de dados antes das provas!',
+    options: [DialogOption('Boa, Hector!', DialogAction.close)],
+  ),
   'Izabel': NpcDialogScript(
     speaker: 'IZABEL',
     role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
@@ -240,12 +247,19 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'Opa! Sou o Mateus Procopio. A prova de grafos do Silvio é puxada, mas vale muito a pena!',
     options: [DialogOption('Valeu, Mateus!', DialogAction.close)],
   ),
-  'Pedro': NpcDialogScript(
-    speaker: 'PEDRO',
+  'Pedro Augusto': NpcDialogScript(
+    speaker: 'PEDRO AUGUSTO',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
-    portrait: 'assets/hub/npcs/pedro/pedro_portrait.png',
-    text: 'E aí! Eu sou o Pedro. Tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
-    options: [DialogOption('Até mais, Pedro!', DialogAction.close)],
+    portrait: 'assets/hub/npcs/pedro_augusto/pedro_augusto_portrait.png',
+    text: 'Opa! Pedro Augusto na área. Tô alternando entre o laboratório e a cantina hoje!',
+    options: [DialogOption('Valeu, Pedro Augusto!', DialogAction.close)],
+  ),
+  'Pedro Italo': NpcDialogScript(
+    speaker: 'PEDRO ITALO',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/pedro_italo/pedro_italo_portrait.png',
+    text: 'E aí! Eu sou o Pedro Italo. Tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
+    options: [DialogOption('Até mais, Pedro Italo!', DialogAction.close)],
   ),
   'Rafael': NpcDialogScript(
     speaker: 'RAFAEL',
