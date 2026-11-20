@@ -132,6 +132,31 @@ flutter:
     - assets/hub/npcs/theldo/
     - assets/hub/npcs/silvio/
     - assets/hub/npcs/ilo/
+    - assets/hub/npcs/ane/
+    - assets/hub/npcs/bruno/
+    - assets/hub/npcs/camila/
+    - assets/hub/npcs/daniel_alves/
+    - assets/hub/npcs/daniel_lacerda/
+    - assets/hub/npcs/felipe_guerzoni/
+    - assets/hub/npcs/gabriel_nogueira/
+    - assets/hub/npcs/guilherme/
+    - assets/hub/npcs/izabel/
+    - assets/hub/npcs/izadora/
+    - assets/hub/npcs/kaiky/
+    - assets/hub/npcs/kayky/
+    - assets/hub/npcs/marcos/
+    - assets/hub/npcs/mateus_procopio/
+    - assets/hub/npcs/pedro/
+    - assets/hub/npcs/rafael/
+    - assets/hub/npcs/vitin/
+    - assets/SpritesNPC/ane/
+    - assets/SpritesNPC/ane/spritesheets/
+    - assets/SpritesNPC/ane/individual/walk_right/
+    - assets/SpritesNPC/ane/individual/walk_left/
+    - assets/SpritesNPC/ane/individual/walk_down/
+    - assets/SpritesNPC/ane/individual/walk_up/
+    - assets/SpritesNPC/ane/individual/idle_down/
+    - assets/SpritesNPC/ane/individual/idle_up/
     - assets/hub/audio/
     - assets/database/migrations/
     - assets/achievements/

@@ -8,7 +8,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('todo professor tem aula com desenhos e perguntas válidas', () {
-    for (final name in kNpcDialogs.keys) {
+    for (final MapEntry(key: name, value: script) in kNpcDialogs.entries) {
+      if (!script.options.any((o) => o.action == DialogAction.learn)) continue;
       final lesson = kLessons[name];
       expect(lesson, isNotNull, reason: name);
       expect(lesson!.steps.first.board, isNotNull, reason: '$name: o primeiro passo precisa de desenho');

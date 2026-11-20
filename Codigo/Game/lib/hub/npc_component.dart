@@ -2,9 +2,13 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../shared/database/npc_repository.dart';
+import '../shared/graph/dijkstra.dart';
+import 'dialog/npc_context_dialog.dart';
 import 'hub_game.dart';
+import 'time/npc_schedule.dart';
 
 typedef SheetCell = (int, int);
 
@@ -103,7 +107,27 @@ const NpcSheet _kIloSheet = NpcSheet(
   footY: 104,
 );
 
-const Map<String, NpcSpriteDef> kNpcSprites = {
+NpcSpriteDef _studentSprite(String slug) {
+  final sheet = NpcSheet(
+    'npcs/$slug/${slug}_sheet.png',
+    frameW: 192,
+    frameH: 288,
+    bodyH: 262,
+    footY: 276,
+  );
+  return NpcSpriteDef(
+    front: NpcAnim(sheet, const [(0, 0), (0, 1), (0, 2)], stepTime: 0.45),
+    walkLeft: NpcAnim(sheet, const [(1, 0), (1, 1), (1, 2), (1, 1)], stepTime: 0.16),
+    standLeft: NpcAnim(sheet, const [(1, 0)]),
+    poses: [NpcAnim(sheet, const [(3, 0)])],
+    walkSpeed: 24,
+    restMin: 1.2,
+    restMax: 3.2,
+    heightScale: 0.95,
+  );
+}
+
+final Map<String, NpcSpriteDef> kNpcSprites = {
   'Max': NpcSpriteDef(
     front: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2)], stepTime: 0.45),
     walkLeft: NpcAnim(_kMaxSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.16),
@@ -152,8 +176,25 @@ const Map<String, NpcSpriteDef> kNpcSprites = {
       NpcAnim(_kIloSheet, [(2, 3)]),
       NpcAnim(_kIloSheet, [(3, 3)]),
     ],
-    wave: NpcAnim(_kIloSheet, [(0, 3)]),
+    wave: const NpcAnim(_kIloSheet, [(0, 3)]),
   ),
+  'Ane': _studentSprite('ane'),
+  'Bruno': _studentSprite('bruno'),
+  'Camila': _studentSprite('camila'),
+  'Daniel Alves': _studentSprite('daniel_alves'),
+  'Daniel Lacerda': _studentSprite('daniel_lacerda'),
+  'Felipe Guerzoni': _studentSprite('felipe_guerzoni'),
+  'Gabriel Nogueira': _studentSprite('gabriel_nogueira'),
+  'Guilherme': _studentSprite('guilherme'),
+  'Izabel': _studentSprite('izabel'),
+  'Izadora': _studentSprite('izadora'),
+  'Kaiky': _studentSprite('kaiky'),
+  'Kayky': _studentSprite('kayky'),
+  'Marcos': _studentSprite('marcos'),
+  'Mateus Procopio': _studentSprite('mateus_procopio'),
+  'Pedro': _studentSprite('pedro'),
+  'Rafael': _studentSprite('rafael'),
+  'Vitin': _studentSprite('vitin'),
 };
 
 const double kNpcBodyH = kPlayerDrawSize * 64 / kPlayerFrameSize;
@@ -163,7 +204,7 @@ const double kNpcFootH = 5;
 
 const double kNpcTouchMargin = 2;
 
-const double kNpcWanderRadius = 40;
+const double kNpcWanderRadius = 68;
 
 const double kNpcSpacing = 6;
 
@@ -171,6 +212,11 @@ const double kNpcNoticeRadius = 34;
 const double kNpcForgetRadius = 46;
 
 const double kNpcWaveCooldown = 12;
+
+/// Distância e duração do balão rápido flutuante acima da cabeça do NPC.
+const double kNpcBarkRadius = 56;
+const double kNpcBarkDuration = 3.4;
+const double kNpcBarkCooldown = 11;
 
 class _Clip {
   const _Clip(this.animation, this.sheet, {this.mirrored = false});
@@ -187,7 +233,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   final Random _rng = Random();
   late final NpcSpriteDef _def;
-  late final Vector2 _home;
+  late Vector2 _home;
+  late final Vector2 _dbHome;
+  NpcStop? _stop;
+  List<Vector2> _route = const [];
+  int _routeIndex = 0;
   _Clip? _clip;
   _Clip? _front;
   _Clip? _walkLeft;
@@ -208,6 +258,19 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   bool _attending = false;
   double _waveCooldown = 0;
 
+  String? _barkText;
+  double _barkTimer = 0;
+  double _barkCooldown = 0;
+  int _barkTurn = 0;
+  TextPainter? _barkPainter;
+  final Paint _barkBg = Paint()..isAntiAlias = false;
+  final Paint _barkBorder = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.8
+    ..isAntiAlias = false;
+
+  NpcStop? get currentStop => _stop;
+
   Rect get footRect => _footAt(position);
 
   Rect get touchRect => footRect.inflate(kNpcTouchMargin);
@@ -215,6 +278,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   Rect _footAt(Vector2 p) => Rect.fromLTWH(p.x - kNpcFootW / 2, p.y - kNpcFootH, kNpcFootW, kNpcFootH);
 
   bool get _canWalk => _walkLeft != null && _walkRight != null;
+
+  bool get _traveling => _routeIndex < _route.length;
+
+  NpcActivity get _activity => _stop?.state ?? NpcActivity.wander;
 
   _Clip? get _stand => _facingLeft ? _standLeft : _standRight;
 
@@ -225,6 +292,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       npc.x * data.tileWidth * kMapScale,
       npc.y * data.tileHeight * kMapScale,
     );
+    _dbHome = position.clone();
+    final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
+    if (first != null) position = _stopPosition(first);
+    _stop = first;
     _snapToFree();
     _home = position.clone();
 
@@ -249,7 +320,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     paint.filterQuality = FilterQuality.medium;
     _idle();
 
-    _restTimer = _between(1, 6);
+    _restTimer = _between(0.3, 2.0);
   }
 
   Future<_Clip?> _load(NpcAnim? anim, {bool mirrored = false}) async {
@@ -283,6 +354,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   void update(double dt) {
     super.update(dt);
     _updatePriority();
+    _followSchedule();
+    _tickBark(dt);
     if (!_canWalk) return;
 
     _waveCooldown -= dt;
@@ -300,14 +373,208 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
     if (_attending) {
       _attending = false;
-      _rest();
+      if (_traveling) {
+        _startRouteStep();
+      } else {
+        _rest();
+      }
     }
 
-    if (_target == null) {
+    if (_traveling) {
+      _tickRoute(dt);
+    } else if (_target == null) {
       _tickRest(dt);
     } else {
       _tickWalk(dt);
     }
+  }
+
+  Vector2 _stopPosition(NpcStop stop) {
+    final place = placeNamed(stop.place);
+    if (place == null) return _dbHome.clone();
+    final data = game.mapData!;
+    return Vector2(
+      (place.tileX + stop.dx) * data.tileWidth * kMapScale,
+      (place.tileY + stop.dy) * data.tileHeight * kMapScale,
+    );
+  }
+
+  /// Quando a agenda muda de ponto, o NPC sempre caminha pelo grafo do mapa
+  /// até o novo destino — nunca teleporta, esteja na tela ou fora dela.
+  void _followSchedule() {
+    final stop = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
+    if (stop == null || identical(stop, _stop)) return;
+    if (_attending || game.dialog.value != null) return;
+
+    final dest = _stopPosition(stop);
+    if (game.seals?.sealedAtWorld(dest.toOffset()) != null) return;
+
+    if (position.distanceTo(dest) < 12) {
+      _stop = stop;
+      _clearRoute();
+      _home = dest;
+      _target = null;
+      _rest();
+      return;
+    }
+
+    if (!_canWalk) return;
+    final route = _computeRoute(position, dest);
+    if (route.isEmpty) return;
+    _stop = stop;
+    _home = route.last;
+    _route = route;
+    _routeIndex = 0;
+    _target = null;
+    _startRouteStep();
+  }
+
+  List<Vector2> _computeRoute(Vector2 from, Vector2 to) {
+    final nav = game.hubMap.value?.nav;
+    if (nav == null) return const [];
+    final start = nav.nearestVertex(from.toOffset());
+    if (start == null) return const [];
+    final goal = nav.nearestVertex(to.toOffset(), inComponent: nav.component[start]);
+    if (goal == null || goal == start) return const [];
+    final tree = dijkstra(nav.graph, start, target: goal);
+    final vertices = tree.pathTo(goal);
+    if (vertices.length < 2) return const [];
+    return [
+      for (var i = 1; i < vertices.length; i++)
+        Vector2(nav.positionOf(vertices[i]).dx, nav.positionOf(vertices[i]).dy),
+    ];
+  }
+
+  void _startRouteStep() {
+    if (!_traveling) {
+      _finishRoute(snap: false);
+      return;
+    }
+    _poseTimer = 0;
+    final dx = _route[_routeIndex].x - position.x;
+    if (dx.abs() > 0.5) _facingLeft = dx < 0;
+    _play(_facingLeft ? _walkLeft! : _walkRight!);
+  }
+
+  void _tickRoute(double dt) {
+    final waypoint = _route[_routeIndex];
+    final delta = waypoint - position;
+    final dist = delta.length;
+    final speed = max(_def.walkSpeed, 28.0);
+    final step = speed * dt;
+    final arrived = dist <= step;
+    final next = arrived ? waypoint : position + delta * (step / dist);
+
+    if (delta.x.abs() > 0.5) {
+      final left = delta.x < 0;
+      if (left != _facingLeft) {
+        _facingLeft = left;
+        _play(_facingLeft ? _walkLeft! : _walkRight!);
+      }
+    }
+    position.setFrom(next);
+    if (arrived) {
+      _routeIndex++;
+      _startRouteStep();
+    }
+  }
+
+  void _finishRoute({required bool snap}) {
+    _clearRoute();
+    _home = position.clone();
+    _rest();
+  }
+
+  void _clearRoute() {
+    _route = const [];
+    _routeIndex = 0;
+  }
+
+  void _tickBark(double dt) {
+    if (_barkCooldown > 0) _barkCooldown -= dt;
+    if (_barkTimer > 0) {
+      _barkTimer -= dt;
+      if (_barkTimer <= 0 || game.inputLocked) {
+        _barkText = null;
+        _barkPainter = null;
+        _barkTimer = 0;
+      }
+      return;
+    }
+    if (game.inputLocked || _barkCooldown > 0) return;
+    if (_playerDistance() > kNpcBarkRadius) return;
+    final line = resolveNpcBark(
+      npcName: npc.nome,
+      time: game.time.value,
+      stop: _stop,
+      locked: game.lockedZoneForNpc(npc) != null,
+      turn: _barkTurn++,
+    );
+    if (line == null) return;
+    _barkText = line;
+    _barkTimer = kNpcBarkDuration;
+    _barkCooldown = kNpcBarkCooldown;
+    _barkPainter = TextPainter(
+      text: TextSpan(
+        text: line,
+        style: const TextStyle(
+          fontFamily: 'PressStart2P',
+          fontSize: 3.2,
+          height: 1.2,
+          color: Color(0xFFFFFFFF),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+    final painter = _barkPainter;
+    if (painter == null || _barkText == null || _barkTimer <= 0) return;
+
+    // Fade suave na entrada (0.25s) e saída (0.45s).
+    final elapsed = kNpcBarkDuration - _barkTimer;
+    final alpha = (elapsed < 0.25 ? elapsed / 0.25 : (_barkTimer < 0.45 ? _barkTimer / 0.45 : 1.0)).clamp(0.0, 1.0);
+
+    canvas.save();
+    if (scale.x < 0) {
+      canvas.translate(size.x / 2, 0);
+      canvas.scale(-1, 1);
+      canvas.translate(-size.x / 2, 0);
+    }
+
+    const padX = 3.5;
+    const padY = 2.4;
+    final boxW = painter.width + padX * 2;
+    final boxH = painter.height + padY * 2;
+    final cx = size.x / 2;
+    final bottom = -2.5;
+    final rect = Rect.fromLTWH(cx - boxW / 2, bottom - boxH, boxW, boxH);
+
+    _barkBg.color = const Color(0xE60A1736).withValues(alpha: 0.9 * alpha);
+    _barkBorder.color = const Color(0xFF9CF6FF).withValues(alpha: alpha);
+
+    canvas.drawRect(rect, _barkBg);
+    canvas.drawRect(rect, _barkBorder);
+
+    // Pontinha inferior do balão apontando para o NPC.
+    final tail = Path()
+      ..moveTo(cx - 2, bottom)
+      ..lineTo(cx + 2, bottom)
+      ..lineTo(cx, bottom + 2.4)
+      ..close();
+    canvas.drawPath(tail, _barkBg);
+
+    if (alpha < 0.99) {
+      canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(255, 255, 255, alpha));
+      painter.paint(canvas, Offset(rect.left + padX, rect.top + padY));
+      canvas.restore();
+    } else {
+      painter.paint(canvas, Offset(rect.left + padX, rect.top + padY));
+    }
+    canvas.restore();
   }
 
   void _updatePriority() {
@@ -342,8 +609,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   void _rest() {
     _target = null;
-    _restTimer = _between(_def.restMin, _def.restMax);
-    if (_poses.isNotEmpty && _rng.nextDouble() < 0.3) {
+    final activity = _activity;
+    _restTimer = _between(_def.restMin, _def.restMax) * activity.restScale;
+    if (_poses.isNotEmpty && _rng.nextDouble() < activity.poseChance) {
       _pose(_poses[_rng.nextInt(_poses.length)], _restTimer * _between(0.5, 0.9));
     } else if (_front != null && _stand != null) {
       _pose(_stand!, _between(0.6, 2));
@@ -384,11 +652,13 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   }
 
   Vector2? _pickTarget() {
-    for (var i = 0; i < 12; i++) {
-      final dx = _between(10, 32) * (_rng.nextBool() ? 1 : -1);
-      final dy = dx.abs() * _between(-0.6, 0.6);
-      final candidate = position + Vector2(dx, dy);
-      if (candidate.distanceTo(_home) > kNpcWanderRadius) continue;
+    final radius = kNpcWanderRadius * _activity.wanderScale;
+    if (radius <= 1) return null;
+    for (var i = 0; i < 16; i++) {
+      final angle = _rng.nextDouble() * 2 * pi;
+      final dist = _between(radius * 0.25, radius);
+      final candidate = _home + Vector2(cos(angle) * dist, sin(angle) * dist * 0.75);
+      if (candidate.distanceTo(position) < 12) continue;
       if (_pathFree(position, candidate)) return candidate;
     }
     return null;

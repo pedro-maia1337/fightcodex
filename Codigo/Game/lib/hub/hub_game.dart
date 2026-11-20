@@ -21,6 +21,7 @@ import '../shared/progression/progression_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
+import 'dialog/npc_context_dialog.dart';
 import 'dialog/npc_dialog.dart';
 import 'layer_renderer.dart';
 import 'lesson/lesson_controller.dart';
@@ -33,7 +34,8 @@ import 'npc_component.dart';
 import 'playable_fog.dart';
 import 'progression/hub_seals.dart';
 import 'progression/hub_zones.dart';
-import 'progression/sealed_fog.dart';
+import 'time/ambient_lighting.dart';
+import 'time/hub_time.dart';
 import 'progression/zone_unlock_cinematic.dart';
 import 'quiz/quiz_controller.dart';
 
@@ -95,6 +97,9 @@ class HubGame extends FlameGame
   /// Tempo de jogo em segundos. O mapa e o minimapa redesenham quando muda.
   final ValueNotifier<double> clock = ValueNotifier(0);
 
+  /// Horário do campus. Para enquanto o jogador está em diálogo, aula, prova ou mapa.
+  final HubClock time = HubClock();
+
   final ValueNotifier<bool> touchLocked = ValueNotifier(false);
 
   final ValueNotifier<ZoneUnlockCinematic?> cinematic = ValueNotifier(null);
@@ -110,6 +115,7 @@ class HubGame extends FlameGame
   GameAudio? _audio;
 
   NpcComponent? _touching;
+  final Map<String, int> _dialogTurns = {};
 
   MapData? mapData;
   CollisionMap? collision;
@@ -137,6 +143,7 @@ class HubGame extends FlameGame
     images.prefix = 'assets/hub/';
 
     final npcsFuture = const NpcRepository().findAll();
+    await time.load();
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
@@ -156,7 +163,9 @@ class HubGame extends FlameGame
 
     world.add(player..priority = kPlayerPriority);
 
+    final seenNpcs = <String>{};
     for (final npc in await npcsFuture) {
+      if (!seenNpcs.add(npc.nome.trim().toLowerCase())) continue;
       final component = NpcComponent(npc);
       npcs.add(component);
       world.add(component);
@@ -170,10 +179,11 @@ class HubGame extends FlameGame
     world.add(
       PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000,
     );
+    world.add(AmbientLightingComponent());
 
-    seals = HubSeals(tileWorld: data.tileWidth * kMapScale);
-    await _loadSeals();
-    world.add(SealedFogComponent());
+    // O campus fica livre para explorar; o progresso trava apenas a conversa
+    // com o próximo professor até o anterior ser concluído.
+    await progression.recarregar();
     progression.addListener(_onProgression);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
     unawaited(_audio!.load(sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1}));
@@ -189,25 +199,12 @@ class HubGame extends FlameGame
   @override
   void onRemove() {
     progression.removeListener(_onProgression);
+    unawaited(time.save());
     _audio?.dispose();
     super.onRemove();
   }
 
   void _onArrive(NavDestination _) => UiSounds.instance.play(UiSound.confirm);
-
-  Future<void> _loadSeals() async {
-    final seals = this.seals!;
-    await progression.recarregar();
-    final revealed = ProgressionService.desbloquearTudo
-        ? {for (final z in seals.zones) z.faseId}
-        : await progression.reveladas();
-    for (final zone in seals.zones) {
-      final open = progression.desbloqueada(zone.faseId);
-      if (!open || !revealed.contains(zone.faseId)) seals.seal(zone.faseId);
-      if (open && seals.isSealed(zone.faseId)) _revealQueue.add(zone);
-    }
-    if (_revealQueue.isEmpty) unawaited(_rememberRevealed());
-  }
 
   Future<void> _rememberRevealed() {
     final seals = this.seals;
@@ -251,6 +248,14 @@ class HubGame extends FlameGame
     return zone != null && (seals?.isSealed(zone.faseId) ?? false);
   }
 
+  /// Retorna a fase do professor se ele ainda estiver bloqueado pelo progresso.
+  HubZone? lockedZoneForNpc(Npc npc) {
+    final zone = hubZoneForNpc(npc.nome);
+    if (zone == null) return null;
+    if (ProgressionService.desbloquearTudo || progression.desbloqueada(zone.faseId)) return null;
+    return zone;
+  }
+
   void _startReveal() {
     final zone = _revealQueue.removeAt(0);
     keysPressed.clear();
@@ -291,6 +296,7 @@ class HubGame extends FlameGame
   void update(double dt) {
     super.update(dt);
     clock.value += dt;
+    if (!inputLocked) time.tick(dt);
     _sinceLoad += dt;
     if (_bumpCooldown > 0) _bumpCooldown -= dt;
     if (_noticeTimer > 0) {
@@ -388,8 +394,21 @@ class HubGame extends FlameGame
   }
 
   void _openDialog(NpcComponent npc) {
-    final script = kNpcDialogs[npc.npc.nome];
-    if (script == null || isNpcSealed(npc.npc)) return;
+    final base = kNpcDialogs[npc.npc.nome];
+    if (base == null || isNpcSealed(npc.npc)) return;
+    final locked = lockedZoneForNpc(npc.npc);
+    final turn = _dialogTurns[npc.npc.nome] ?? 0;
+    _dialogTurns[npc.npc.nome] = turn + 1;
+    final script = locked != null
+        ? lockedProfessorDialog(base, requirementFor(locked))
+        : resolveNpcDialog(
+            npcName: npc.npc.nome,
+            base: base,
+            time: time.value,
+            stop: npc.currentStop,
+            progression: progression,
+            turn: turn,
+          );
     UiSounds.instance.play(UiSound.open);
     dialog.value = NpcDialogController(
       script,
@@ -400,6 +419,8 @@ class HubGame extends FlameGame
             openLesson(npc.npc);
           case DialogAction.quiz:
             openQuiz(npc.npc);
+          case DialogAction.close:
+            break;
           default:
             onDialogAction?.call(option.action);
         }

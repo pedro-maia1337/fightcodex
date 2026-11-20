@@ -25,6 +25,14 @@ class NpcRepository {
     final db = await (_db ?? LocalDatabase.instance).database;
     if (db == null) return const [];
     final rows = await db.query('npc', orderBy: 'nome');
-    return rows.map(Npc.fromRow).toList();
+    final seen = <String>{};
+    final result = <Npc>[];
+    for (final row in rows) {
+      final npc = Npc.fromRow(row);
+      if (seen.add(npc.nome.trim().toLowerCase())) {
+        result.add(npc);
+      }
+    }
+    return result;
   }
 }

@@ -1,0 +1,16 @@
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000001-7d3b-4e91-8a52-6c0f9e2b4d01', 'Bruno', 13, -11);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000002-7d3b-4e91-8a52-6c0f9e2b4d02', 'Camila', 20, -16);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000003-7d3b-4e91-8a52-6c0f9e2b4d03', 'Daniel Alves', 35, -6);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000004-7d3b-4e91-8a52-6c0f9e2b4d04', 'Daniel Lacerda', 39, -6);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000005-7d3b-4e91-8a52-6c0f9e2b4d05', 'Felipe Guerzoni', 36, -9);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000006-7d3b-4e91-8a52-6c0f9e2b4d06', 'Gabriel Nogueira', 21, -43);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000007-7d3b-4e91-8a52-6c0f9e2b4d07', 'Guilherme', 25, -43);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000008-7d3b-4e91-8a52-6c0f9e2b4d08', 'Izabel', 42, -31);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000009-7d3b-4e91-8a52-6c0f9e2b4d09', 'Izadora', 46, -31);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000010-7d3b-4e91-8a52-6c0f9e2b4d10', 'Kaiky', -13, -5);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000011-7d3b-4e91-8a52-6c0f9e2b4d11', 'Kayky', -17, -5);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000012-7d3b-4e91-8a52-6c0f9e2b4d12', 'Marcos', -9, 13);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000013-7d3b-4e91-8a52-6c0f9e2b4d13', 'Mateus Procopio', -13, 15);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000014-7d3b-4e91-8a52-6c0f9e2b4d14', 'Pedro', -19, 31);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000015-7d3b-4e91-8a52-6c0f9e2b4d15', 'Rafael', -2, 30);
+INSERT INTO npc (id, nome, x, y) VALUES ('b1000016-7d3b-4e91-8a52-6c0f9e2b4d16', 'Vitin', -6, 30);

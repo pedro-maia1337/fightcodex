@@ -1,0 +1,132 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:linked_list_first_phase/hub/dialog/npc_context_dialog.dart';
+import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
+import 'package:linked_list_first_phase/hub/time/hub_time.dart';
+import 'package:linked_list_first_phase/hub/time/npc_schedule.dart';
+import 'package:linked_list_first_phase/phases/linked_list/linked_list_phase.dart';
+import 'package:linked_list_first_phase/phases/logica/logica_phase.dart';
+import 'package:linked_list_first_phase/shared/progression/progression_service.dart';
+
+void main() {
+  group('resolveNpcDialog', () {
+    test('Ane fala sobre o local atual quando está num prédio da rotina', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      final stop = kNpcSchedules['Ane']!.at(12 * 60); // Cantina
+      final script = resolveNpcDialog(
+        npcName: 'Ane',
+        base: kNpcDialogs['Ane']!,
+        time: const HubTime(day: 0, hour: 12, minute: 10),
+        stop: stop,
+        progression: progression,
+      );
+
+      expect(script.text.toLowerCase(), contains('cantina'));
+      expect(script.options.single.action, DialogAction.close);
+    });
+
+    test('Ane usa fala do período quando está no ponto inicial sem prédio', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      final stop = kNpcSchedules['Ane']!.at(7 * 60); // sem place
+      final script = resolveNpcDialog(
+        npcName: 'Ane',
+        base: kNpcDialogs['Ane']!,
+        time: const HubTime(day: 0, hour: 7, minute: 30),
+        stop: stop,
+        progression: progression,
+      );
+
+      expect(script.text.toLowerCase(), contains('bom dia'));
+    });
+
+    test('Ane reage ao progresso do jogador nas fases', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      progression.registrarConclusao(logicaPhase.faseId);
+      final afterLogic = resolveNpcDialog(
+        npcName: 'Ane',
+        base: kNpcDialogs['Ane']!,
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: kNpcSchedules['Ane']!.at(14 * 60),
+        progression: progression,
+      );
+      expect(afterLogic.text, contains('Sentinela'));
+
+      progression.registrarConclusao(linkedListPhase.faseId);
+      final afterList = resolveNpcDialog(
+        npcName: 'Ane',
+        base: kNpcDialogs['Ane']!,
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: kNpcSchedules['Ane']!.at(14 * 60),
+        progression: progression,
+      );
+      expect(afterList.text, contains('Vagoneiro'));
+    });
+
+    test('professores mantêm todas as opções originais intactas', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      final base = kNpcDialogs['Max']!;
+      final script = resolveNpcDialog(
+        npcName: 'Max',
+        base: base,
+        time: const HubTime(day: 0, hour: 12, minute: 15),
+        stop: kNpcSchedules['Max']!.at(12 * 60),
+        progression: progression,
+      );
+
+      expect(script.text, contains('DCE'));
+      expect(script.options, base.options);
+    });
+  });
+
+  group('resolveNpcBark', () {
+    test('professor bloqueado avisa para vencer a fase anterior', () {
+      final bark = resolveNpcBark(
+        npcName: 'Max',
+        time: const HubTime(day: 0, hour: 9, minute: 0),
+        stop: null,
+        locked: true,
+      );
+      expect(bark, 'Vença a fase anterior!');
+    });
+
+    test('Ane mostra bark do local quando está na biblioteca', () {
+      final bark = resolveNpcBark(
+        npcName: 'Ane',
+        time: const HubTime(day: 0, hour: 15, minute: 0),
+        stop: kNpcSchedules['Ane']!.at(15 * 60),
+        locked: false,
+      );
+      expect(bark, 'Psiu, revisando!');
+    });
+
+    test('professor almoçando mostra bark de almoço', () {
+      final bark = resolveNpcBark(
+        npcName: 'Ilo',
+        time: const HubTime(day: 0, hour: 12, minute: 30),
+        stop: kNpcSchedules['Ilo']!.at(12 * 60 + 30),
+        locked: false,
+      );
+      expect(bark, 'Hora do almoço!');
+    });
+
+    test('Kaiky bota medo sobre as matérias e os professores', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      final stop = kNpcSchedules['Kaiky']!.at(10 * 60); // Prédio 34
+      final script = resolveNpcDialog(
+        npcName: 'Kaiky',
+        base: kNpcDialogs['Kaiky']!,
+        time: const HubTime(day: 0, hour: 10, minute: 30),
+        stop: stop,
+        progression: progression,
+      );
+      expect(script.text, contains('Max'));
+
+      final bark = resolveNpcBark(
+        npcName: 'Kaiky',
+        time: const HubTime(day: 0, hour: 18, minute: 30),
+        stop: kNpcSchedules['Kaiky']!.at(18 * 60 + 30),
+        locked: false,
+      );
+      expect(bark, 'Medo do Silvio...');
+    });
+  });
+}

@@ -39,6 +39,8 @@ const List<String> kMigrations = [
   'V27__insert_conquista_lista_encadeada.sql',
   'V28__insert_fase_logica.sql',
   'V29__alter_fase_ordem.sql',
+  'V30__insert_npc_ane.sql',
+  'V31__insert_npcs_alunos.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

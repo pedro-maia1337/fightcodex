@@ -33,6 +33,7 @@ import 'map/minimap.dart';
 import 'progression/zone_unlock_overlay.dart';
 import 'quiz/quiz_controller.dart';
 import 'quiz/quiz_overlay.dart';
+import 'time/hub_clock_widget.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
@@ -67,6 +68,7 @@ class _HubScreenState extends State<HubScreen> {
         _openPhase(() => _newLogic());
       case DialogAction.learn:
       case DialogAction.quiz:
+      case DialogAction.close:
         break;
     }
   }
@@ -149,7 +151,14 @@ class _HubScreenState extends State<HubScreen> {
                       hub.mapView.value != null || hub.achievementsOpen.value || hub.cinematic.value != null
                           ? const SizedBox.shrink()
                           : child!,
-                  child: const HubCoins(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HubClockWidget(clock: hub.time),
+                      const SizedBox(width: 8),
+                      const HubCoins(),
+                    ],
+                  ),
                 ),
               ),
             ),

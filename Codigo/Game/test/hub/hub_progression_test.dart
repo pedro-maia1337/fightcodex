@@ -63,8 +63,9 @@ void main() {
     final component = nav.component[start];
     return {
       for (final MapEntry(key: name, value: at) in npcs.entries)
-        if (nav.nearestVertex(at, inComponent: component, maxRing: 400) case final v?)
-          if (reach.reaches(v) && (nav.positionOf(v) - at).distance / tile < 3) name,
+        if (const {'Theldo', 'Ilo', 'Max', 'Silvio'}.contains(name))
+          if (nav.nearestVertex(at, inComponent: component, maxRing: 400) case final v?)
+            if (reach.reaches(v) && (nav.positionOf(v) - at).distance / tile < 3) name,
     };
   }
 
