@@ -226,7 +226,7 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
   }
 }
 
-class _CharacterGrid extends StatelessWidget {
+class _CharacterGrid extends StatefulWidget {
   const _CharacterGrid({
     required this.selected,
     required this.s,
@@ -240,64 +240,217 @@ class _CharacterGrid extends StatelessWidget {
   final void Function(int) onDoubleTap;
 
   @override
+  State<_CharacterGrid> createState() => _CharacterGridState();
+}
+
+class _CharacterGridState extends State<_CharacterGrid> {
+  final ScrollController _scroll = ScrollController();
+  bool _canScrollUp = false;
+  bool _canScrollDown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_updateArrows);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToSelected(animate: false);
+      _updateArrows();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _CharacterGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected(animate: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_updateArrows);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _updateArrows() {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final up = pos.pixels > 4;
+    final down = pos.pixels < pos.maxScrollExtent - 4;
+    if (up != _canScrollUp || down != _canScrollDown) {
+      setState(() {
+        _canScrollUp = up;
+        _canScrollDown = down;
+      });
+    }
+  }
+
+  void _scrollToSelected({required bool animate}) {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final totalRows = (kPlayableCharacters.length / 5).ceil();
+    if (totalRows <= 1 || pos.maxScrollExtent <= 0) return;
+    final row = widget.selected ~/ 5;
+    final rowFraction = row / (totalRows - 1);
+    final target = (rowFraction * pos.maxScrollExtent).clamp(0.0, pos.maxScrollExtent);
+    if (animate) {
+      _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(target);
+    }
+  }
+
+  void _scrollBy(double delta) {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     return Container(
       padding: EdgeInsets.all(12 * s),
       decoration: BoxDecoration(
         color: const Color(0xCC060D1E),
         border: Border.all(color: SettingsColors.blockEdge, width: 2),
       ),
-      child: GridView.builder(
-        itemCount: kPlayableCharacters.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 5,
-          crossAxisSpacing: 10 * s,
-          mainAxisSpacing: 10 * s,
-          childAspectRatio: 0.86,
-        ),
-        itemBuilder: (context, index) {
-          final character = kPlayableCharacters[index];
-          final isSelected = index == selected;
-          return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => onSelect(index),
-              onDoubleTap: () => onDoubleTap(index),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PixelNineSlice(
-                    image: isSelected ? SobreAssets.avatarFrameSelected : SobreAssets.avatarFrame,
-                    centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
-                    spriteScale: 0.45 * s,
-                    fill: isSelected ? const Color(0xFF152749) : const Color(0xFF0A1426),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(8 * s, 8 * s, 8 * s, 6 * s),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: _CharacterPortrait(character: character, height: 76 * s),
-                        ),
-                        SizedBox(height: 4 * s),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            character.name.toUpperCase(),
-                            style: pixelText(
-                              math.max(7.5 * s, 6),
-                              isSelected ? const Color(0xFFFFD54F) : SettingsColors.text,
+      child: Stack(
+        children: [
+          Scrollbar(
+            controller: _scroll,
+            thumbVisibility: true,
+            thickness: 5 * s,
+            radius: const Radius.circular(2),
+            child: GridView.builder(
+              controller: _scroll,
+              padding: EdgeInsets.only(right: 10 * s, bottom: 8 * s),
+              physics: const BouncingScrollPhysics(),
+              itemCount: kPlayableCharacters.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                crossAxisSpacing: 10 * s,
+                mainAxisSpacing: 10 * s,
+                childAspectRatio: 0.86,
+              ),
+              itemBuilder: (context, index) {
+                final character = kPlayableCharacters[index];
+                final isSelected = index == widget.selected;
+                return MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () => widget.onSelect(index),
+                    onDoubleTap: () => widget.onDoubleTap(index),
+                    child: AnimatedScale(
+                      scale: isSelected ? 1.03 : 1.0,
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          PixelNineSlice(
+                            image: isSelected ? SobreAssets.avatarFrameSelected : SobreAssets.avatarFrame,
+                            centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
+                            spriteScale: 0.45 * s,
+                            fill: isSelected ? const Color(0xFF152749) : const Color(0xFF0A1426),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(8 * s, 8 * s, 8 * s, 6 * s),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: _CharacterPortrait(character: character, height: 76 * s),
+                                ),
+                                SizedBox(height: 4 * s),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    character.name.toUpperCase(),
+                                    style: pixelText(
+                                      math.max(7.5 * s, 6),
+                                      isSelected ? const Color(0xFFFFD54F) : SettingsColors.text,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                );
+              },
+            ),
+          ),
+          // Botão suave de deslize para cima
+          if (_canScrollUp)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 12 * s,
+              child: Center(
+                child: _ScrollPill(
+                  label: '▲ SUBIR',
+                  s: s,
+                  onTap: () => _scrollBy(-180 * s),
+                ),
               ),
             ),
-          );
-        },
+          // Botão suave de deslize para baixo
+          if (_canScrollDown)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 12 * s,
+              child: Center(
+                child: _ScrollPill(
+                  label: '▼ MAIS PERSONAGENS',
+                  s: s,
+                  onTap: () => _scrollBy(180 * s),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScrollPill extends StatelessWidget {
+  const _ScrollPill({required this.label, required this.s, required this.onTap});
+
+  final String label;
+  final double s;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 5 * s),
+          decoration: BoxDecoration(
+            color: const Color(0xE60A1426),
+            border: Border.all(color: const Color(0xFFFFD54F), width: 1.5),
+          ),
+          child: Text(
+            label,
+            style: pixelText(math.max(7.5 * s, 6), const Color(0xFFFFD54F)),
+          ),
+        ),
       ),
     );
   }
