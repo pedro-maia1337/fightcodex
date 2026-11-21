@@ -408,6 +408,7 @@ class LightPillar extends _TimedFx {
         const Color(0xFFFFFFFF).withValues(alpha: alpha * 0.6),
         const Color(0x00000000),
       ],
+      const [0, 0.5, 1],
     );
     canvas.drawRect(Rect.fromLTWH(-w * 0.12, -beamHeight, w * 0.24, beamHeight), _paint);
   }

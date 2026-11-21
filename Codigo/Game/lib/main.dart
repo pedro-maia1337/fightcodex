@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'hub/hub_screen.dart';
+import 'menu/character_select_screen.dart';
 import 'menu/menu_screen.dart';
 import 'phases/phase_registry.dart';
 import 'shared/audio/ui_sounds.dart';
+import 'shared/player/playable_character.dart';
 import 'shared/progression/progression_service.dart';
 import 'shared/settings/game_settings.dart';
 import 'shared/sync/sync_badge.dart';
@@ -14,6 +16,7 @@ import 'shared/sync/sync_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GameSettings.instance.load();
+  await SelectedCharacterService.instance.load();
   unawaited(UiSounds.instance.load());
   unawaited(ProgressionService.instance.start(campanhaPadrao));
   unawaited(SyncService.instance.start());
@@ -29,7 +32,10 @@ class FightCodexApp extends StatelessWidget {
       title: 'FightCodex',
       debugShowCheckedModeBanner: false,
       home: const MenuScreen(),
-      routes: {HubScreen.routeName: (_) => const HubScreen()},
+      routes: {
+        CharacterSelectScreen.routeName: (_) => const CharacterSelectScreen(),
+        HubScreen.routeName: (_) => const HubScreen(),
+      },
       builder: (context, child) => Stack(
         children: [
           ?child,

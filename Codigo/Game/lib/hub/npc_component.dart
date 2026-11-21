@@ -271,6 +271,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   double _waveCooldown = 0;
 
   String? _barkText;
+  bool _barkCelebration = false;
   double _barkTimer = 0;
   double _barkCooldown = 0;
   int _barkTurn = 0;
@@ -583,18 +584,32 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     _routeIndex = 0;
   }
 
-  void _showBark(String line, {double duration = kNpcBarkDuration}) {
+  /// Vira para o jogador, acena e exibe um balão dourado comemorando o progresso.
+  void celebrateProgress(Vector2 playerPos, String line) {
+    if (!isMounted || _leftCampus) return;
+    final dx = playerPos.x - position.x;
+    if (dx.abs() > 1) _facingLeft = dx < 0;
+    final wave = _wave;
+    if (wave != null && !_traveling) {
+      _play(wave);
+      _poseTimer = 1.4;
+    }
+    _showBark(line, duration: 4.2, celebration: true);
+  }
+
+  void _showBark(String line, {double duration = kNpcBarkDuration, bool celebration = false}) {
     _barkText = line;
+    _barkCelebration = celebration;
     _barkTimer = duration;
     _barkCooldown = kNpcBarkCooldown;
     _barkPainter = TextPainter(
       text: TextSpan(
         text: line,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'PressStart2P',
           fontSize: 3.2,
           height: 1.2,
-          color: Color(0xFFFFFFFF),
+          color: celebration ? const Color(0xFFFFD54F) : const Color(0xFFFFFFFF),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -631,15 +646,27 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
     if (game.inputLocked || _barkCooldown > 0 || _pairChatTimer > 0) return;
     if (_playerDistance() > kNpcBarkRadius) return;
+    final turn = _barkTurn++;
+    final completedQuests = game.quests.completed.length;
+    final progressBark = turn % 2 == 0
+        ? progressBarkFor(
+            npcName: npc.nome,
+            progression: game.progression,
+            completedQuests: completedQuests,
+            turn: turn ~/ 2,
+          )
+        : null;
     final line = resolveNpcBark(
       npcName: npc.nome,
       time: game.time.value,
       stop: _stop,
       locked: game.lockedZoneForNpc(npc) != null,
-      turn: _barkTurn++,
+      progression: game.progression,
+      completedQuests: completedQuests,
+      turn: turn,
     );
     if (line == null) return;
-    _showBark(line);
+    _showBark(line, celebration: progressBark != null && line == progressBark);
   }
 
   @override
@@ -672,7 +699,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final rect = Rect.fromLTWH(cx - boxW / 2, bottom - boxH, boxW, boxH);
 
     _barkBg.color = const Color(0xE60A1736).withValues(alpha: 0.9 * alpha);
-    _barkBorder.color = const Color(0xFF9CF6FF).withValues(alpha: alpha);
+    _barkBorder.color = (_barkCelebration ? const Color(0xFFFFD54F) : const Color(0xFF9CF6FF)).withValues(alpha: alpha);
 
     canvas.drawRect(rect, _barkBg);
     canvas.drawRect(rect, _barkBorder);

@@ -2,6 +2,7 @@
 
 import 'package:flame/components.dart';
 
+import '../../../hub/phone/hub_shop.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/player/player.dart';
@@ -84,7 +85,9 @@ class TreeSwordCombat {
   void _hitBoss() {
     final heavy = _finisher;
     final at = _contactPoint();
-    switch (health.hit(heavy ? treeFinisherDamage : treeSwingDamage)) {
+    final damage = (heavy ? treeFinisherDamage : treeSwingDamage) +
+        PlayerCombatBonuses.instance.bonusDamage;
+    switch (health.hit(damage)) {
       case BossHitResult.damaged:
         boss.flashHit(fromX: player.position.x, heavy: heavy);
         audio.bossHit(heavy: heavy);

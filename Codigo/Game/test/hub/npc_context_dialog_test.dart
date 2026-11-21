@@ -128,5 +128,31 @@ void main() {
       );
       expect(bark, 'Medo do Silvio...');
     });
+
+    test('alunos exibem barks de comemoração ao vencer fases ou concluir entregas', () {
+      final progression = ProgressionService(lembrarNoAparelho: false);
+
+      final questBark = resolveNpcBark(
+        npcName: 'Ane',
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: null,
+        locked: false,
+        progression: progression,
+        completedQuests: 5,
+        turn: 0,
+      );
+      expect(questBark, 'Salva-vidas do campus!');
+
+      progression.registrarConclusao(logicaPhase.faseId);
+      final kaikyShock = resolveNpcBark(
+        npcName: 'Kaiky',
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: null,
+        locked: false,
+        progression: progression,
+        turn: 0,
+      );
+      expect(kaikyShock, 'Passou do Theldo?!');
+    });
   });
 }

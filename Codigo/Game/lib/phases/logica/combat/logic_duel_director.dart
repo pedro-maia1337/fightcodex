@@ -266,17 +266,17 @@ class LogicDuelDirector extends Component {
 
   void _whileWindup(Vector2 at) {
     _whileActive = true;
-    _bannerRemaining = 1.2;
+    _bannerRemaining = 1.4;
     overlay
       ..mode = CinematicTextMode.banner
-      ..title = 'while (vivo)'
-      ..caption = 'pule as ondas!';
+      ..title = boss.codeShieldActive ? 'while (cristal_ativo)' : 'while (vivo)'
+      ..caption = boss.codeShieldActive ? 'quebre o cristal laranja com J!' : 'pule as ondas!';
     dim.target = 0.35;
     _frameDuel(logicWhileFrameZoom, weight: 0.55);
     world.add(GlowPulse(
       position: at,
-      color: logicCyan,
-      radius: 160,
+      color: boss.codeShieldActive ? logicAmber : logicCyan,
+      radius: 170,
       squash: 0.4,
       duration: 0.75,
       grow: 0.9,

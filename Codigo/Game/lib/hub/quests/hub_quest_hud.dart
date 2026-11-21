@@ -15,10 +15,22 @@ class HubQuestHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([game.quests, game.mapView, game.achievementsOpen, game.cinematic, game.sleeping]),
+      listenable: Listenable.merge([
+        game.quests,
+        game.mapView,
+        game.achievementsOpen,
+        game.inventoryOpen,
+        game.introCutscene,
+        game.graduationCutscene,
+        game.cinematic,
+        game.sleeping,
+      ]),
       builder: (context, _) {
         if (game.mapView.value != null ||
             game.achievementsOpen.value ||
+            game.inventoryOpen.value ||
+            game.introCutscene.value != null ||
+            game.graduationCutscene.value != null ||
             game.cinematic.value != null ||
             game.sleeping.value != null) {
           return const SizedBox.shrink();

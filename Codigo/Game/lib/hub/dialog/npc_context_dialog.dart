@@ -342,19 +342,77 @@ const Map<HubPeriod, String> _kGenericStudentBarksByPeriod = {
   HubPeriod.night: 'Turno da noite!',
 };
 
-/// Comentário curto sobre a fase mais recente que o jogador venceu.
-String? progressReactionFor(ProgressionService progression) {
+/// Comentário sobre a fase mais recente que o jogador venceu ou entregas no campus.
+String? progressReactionFor(
+  ProgressionService progression, {
+  String? npcName,
+  int completedQuests = 0,
+}) {
+  final isKaiky = npcName == 'Kaiky';
   if (progression.concluida(grafosPhase.faseId)) {
-    return 'Você derrotou o Cartógrafo dos Grafos?! Virou lenda aqui na PUC!';
+    return isKaiky
+        ? 'Você derrotou o Cartógrafo dos Grafos do Silvio?! Retiro tudo que eu disse, você é uma lenda!'
+        : 'Você derrotou o Cartógrafo dos Grafos?! Virou lenda aqui na PUC!';
   }
   if (progression.concluida(binaryTreePhase.faseId)) {
-    return 'Fiquei sabendo que você venceu a Árvore Binária do Max! Só falta Grafos agora.';
+    return isKaiky
+        ? 'NÃO ACREDITO que você sobreviveu à Árvore Binária do Max... você é de ferro?!'
+        : 'Fiquei sabendo que você venceu a Árvore Binária do Max! Só falta Grafos agora.';
   }
   if (progression.concluida(linkedListPhase.faseId)) {
-    return 'Mandou muito bem contra o Vagoneiro na Lista Encadeada! O Max já pode falar com você.';
+    return isKaiky
+        ? 'Você venceu o Vagoneiro do Ilo sem perder nenhum ponteiro?! Que medo de você!'
+        : 'Mandou muito bem contra o Vagoneiro na Lista Encadeada! O Max já pode falar com você.';
   }
   if (progression.concluida(logicaPhase.faseId)) {
-    return 'Soube que você passou pela Sentinela do Theldo! O Ilo já tá liberado pra você.';
+    return isKaiky
+        ? 'Passou pela Sentinela do Theldo de boa?! Calma que o Ilo ainda vai dar trabalho...'
+        : 'Soube que você passou pela Sentinela do Theldo! O Ilo já tá liberado pra você.';
+  }
+  if (completedQuests >= 3) {
+    return 'Aliás, todo mundo no campus tá comentando que você ajuda a turma inteira nas entregas!';
+  }
+  return null;
+}
+
+/// Balão flutuante curto reagindo às vitórias contra bosses ou entregas concluídas.
+String? progressBarkFor({
+  required String npcName,
+  required ProgressionService progression,
+  int completedQuests = 0,
+  int turn = 0,
+}) {
+  if (!kStudentContextLines.containsKey(npcName)) return null;
+  if (progression.concluida(grafosPhase.faseId)) {
+    if (npcName == 'Kaiky') return 'Sobreviveu ao Silvio?!';
+    if (npcName == 'Vitin') return 'Zerou o FightCodex!!';
+    if (npcName == 'Ane') return 'Lenda da PUC!';
+    const lines = ['Lenda dos Grafos!', 'Zerou o campus!', 'Mestre da PUC!'];
+    return lines[turn % lines.length];
+  }
+  if (progression.concluida(binaryTreePhase.faseId)) {
+    if (npcName == 'Kaiky') return 'Venceu o Max?! Chocado!';
+    if (npcName == 'Ane') return 'Mandou bem no Max!';
+    const lines = ['Venceu o Max!', 'Só falta Grafos!', 'Fera em AEDS II!'];
+    return lines[turn % lines.length];
+  }
+  if (progression.concluida(linkedListPhase.faseId)) {
+    if (npcName == 'Kaiky') return 'Venceu o Vagoneiro?!';
+    const lines = ['Mandou bem no Ilo!', 'Ponteiros dominados!', 'Bora pro Max!'];
+    return lines[turn % lines.length];
+  }
+  if (progression.concluida(logicaPhase.faseId)) {
+    if (npcName == 'Kaiky') return 'Passou do Theldo?!';
+    const lines = ['Boa no Theldo!', 'Ilo liberado!', 'Mandou bem!'];
+    return lines[turn % lines.length];
+  }
+  if (completedQuests >= 5) {
+    const lines = ['Salva-vidas do campus!', 'Entregador oficial!', 'Herói das entregas!'];
+    return lines[turn % lines.length];
+  }
+  if (completedQuests >= 2) {
+    const lines = ['Valeu pelas entregas!', 'Sempre ajudando!'];
+    return lines[turn % lines.length];
   }
   return null;
 }
@@ -368,6 +426,7 @@ NpcDialogScript resolveNpcDialog({
   required HubTime time,
   required NpcStop? stop,
   required ProgressionService progression,
+  int completedQuests = 0,
   int turn = 0,
 }) {
   final student = kStudentContextLines[npcName];
@@ -382,7 +441,11 @@ NpcDialogScript resolveNpcDialog({
       ...student.lines,
     ];
     final chosen = pool.isEmpty ? base.text : pool[turn % pool.length];
-    final reaction = progressReactionFor(progression);
+    final reaction = progressReactionFor(
+      progression,
+      npcName: npcName,
+      completedQuests: completedQuests,
+    );
     final fullText = reaction == null ? chosen : '$chosen $reaction';
     return NpcDialogScript(
       speaker: base.speaker,
@@ -396,7 +459,11 @@ NpcDialogScript resolveNpcDialog({
   if (_isStudent(base)) {
     final place = stop?.place;
     final placeLine = place == null ? null : _kGenericStudentByPlace[place];
-    final reaction = progressReactionFor(progression);
+    final reaction = progressReactionFor(
+      progression,
+      npcName: npcName,
+      completedQuests: completedQuests,
+    );
     final parts = [
       base.text,
       ?placeLine,
@@ -437,9 +504,21 @@ String? resolveNpcBark({
   required HubTime time,
   required NpcStop? stop,
   required bool locked,
+  ProgressionService? progression,
+  int completedQuests = 0,
   int turn = 0,
 }) {
   if (locked) return 'Vença a fase anterior!';
+
+  if (progression != null && turn % 2 == 0) {
+    final reaction = progressBarkFor(
+      npcName: npcName,
+      progression: progression,
+      completedQuests: completedQuests,
+      turn: turn ~/ 2,
+    );
+    if (reaction != null) return reaction;
+  }
 
   final student = kStudentContextLines[npcName];
   if (student != null) {

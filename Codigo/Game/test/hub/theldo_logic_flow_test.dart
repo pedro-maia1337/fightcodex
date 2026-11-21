@@ -88,14 +88,14 @@ void main() {
     expect(routes, isEmpty);
   });
 
-  test('provas de outros professores mantêm a saída para o hub', () async {
+  test('aprovação nos outros professores também libera o boss após nota >= 6', () async {
     final c = await exam('Max');
     await grade(c, 5);
-    expect(c.canContinue, isFalse);
+    expect(c.canContinue, isTrue);
     c.hover(1);
     c.interact();
     expect(hub.quiz.value, isNull);
-    expect(routes, isEmpty);
+    expect(routes, [DialogAction.fightBinaryTreeBoss]);
   });
 
   test(

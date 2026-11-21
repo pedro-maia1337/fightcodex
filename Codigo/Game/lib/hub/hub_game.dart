@@ -17,6 +17,7 @@ import '../shared/audio/ui_sounds.dart';
 import '../shared/database/npc_repository.dart';
 import '../shared/database/quiz_repository.dart';
 import '../shared/input/touch_input.dart';
+import '../shared/player/playable_character.dart';
 import '../shared/progression/progression_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
@@ -24,6 +25,8 @@ import 'collision_map.dart';
 import 'dialog/npc_context_dialog.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_pair_chat.dart';
+import 'intro/hub_graduation_cutscene.dart';
+import 'intro/hub_intro_cutscene.dart';
 import 'layer_renderer.dart';
 import 'lesson/lesson_controller.dart';
 import 'lesson/lessons.dart';
@@ -41,6 +44,7 @@ import 'time/npc_schedule.dart';
 import 'progression/zone_unlock_cinematic.dart';
 import 'quests/hub_quests.dart';
 import 'quests/quest_pickup_component.dart';
+import 'inventory/hub_inventory.dart';
 import 'quiz/quiz_controller.dart';
 
 const double kZoom = 2.5;
@@ -68,15 +72,21 @@ class HubGame extends FlameGame
     implements HeldKeysOwner, TouchActionTarget {
   HubGame({
     this.onDialogAction,
+    this.onReturnToMenu,
     this.quizRepository = const QuizRepository(),
     this.perfilRepository = const PerfilRepository(),
     ProgressionService? progression,
+    this.playIntroCutscene = false,
+    this.playGraduationCutscene = false,
   }) : progression = progression ?? ProgressionService.instance;
 
   final void Function(DialogAction action)? onDialogAction;
+  final VoidCallback? onReturnToMenu;
   final QuizRepository quizRepository;
   final PerfilRepository perfilRepository;
   final ProgressionService progression;
+  final bool playIntroCutscene;
+  final bool playGraduationCutscene;
   late final PlayerComponent player;
   final Set<LogicalKeyboardKey> keysPressed = {};
   final List<NpcComponent> npcs = [];
@@ -98,6 +108,18 @@ class HubGame extends FlameGame
   /// Mural de conquistas aberto.
   final ValueNotifier<bool> achievementsOpen = ValueNotifier(false);
 
+  /// Inventário de itens coletados aberto (tecla I).
+  final ValueNotifier<bool> inventoryOpen = ValueNotifier(false);
+
+  /// Celular interativo estilo GTA V aberto no canto inferior direito (tecla E).
+  final ValueNotifier<bool> phoneOpen = ValueNotifier(false);
+
+  /// Cutscene de abertura (briefing com o Theldo + entrada na faculdade).
+  final ValueNotifier<HubIntroCutsceneController?> introCutscene = ValueNotifier(null);
+
+  /// Cutscene final de formatura no teatro após zerar o FightCodex.
+  final ValueNotifier<HubGraduationController?> graduationCutscene = ValueNotifier(null);
+
   /// Tempo de jogo em segundos. O mapa e o minimapa redesenham quando muda.
   final ValueNotifier<double> clock = ValueNotifier(0);
 
@@ -106,6 +128,9 @@ class HubGame extends FlameGame
 
   /// Mini-missões dos alunos com recompensa em moedas.
   late final HubQuestService quests = HubQuestService(perfilRepository: perfilRepository);
+
+  /// Mochila de itens atualmente carregados (pronta para compras futuras).
+  final HubInventoryService inventory = HubInventoryService();
 
   /// Sprite do item de missão flutuando no campus quando a coleta é num local.
   final QuestPickupComponent questPickup = QuestPickupComponent();
@@ -130,6 +155,7 @@ class HubGame extends FlameGame
   NpcComponent? _touching;
   final Map<String, int> _dialogTurns = {};
   final Map<String, int> _pairChatTurns = {};
+  final Set<String> _celebratedPhases = {};
   double _pairChatCheckTimer = 1.5;
   double _rewardNoticeTimer = 0;
 
@@ -151,12 +177,16 @@ class HubGame extends FlameGame
 
   /// Diálogo, aula, prova, mapa ou mural aberto: o jogador não anda.
   bool get inputLocked =>
+      introCutscene.value != null ||
+      graduationCutscene.value != null ||
       dialog.value != null ||
       lesson.value != null ||
       quiz.value != null ||
       _quizLoading ||
       mapView.value != null ||
       achievementsOpen.value ||
+      inventoryOpen.value ||
+      phoneOpen.value ||
       cinematic.value != null ||
       sleeping.value != null;
 
@@ -175,6 +205,7 @@ class HubGame extends FlameGame
     final npcsFuture = const NpcRepository().findAll();
     await time.load();
     await quests.load();
+    await inventory.load();
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
@@ -195,8 +226,11 @@ class HubGame extends FlameGame
     world.add(player..priority = kPlayerPriority);
 
     final seenNpcs = <String>{};
+    final chosenNpc = SelectedCharacterService.instance.current.npcName?.trim().toLowerCase();
     for (final npc in await npcsFuture) {
-      if (!seenNpcs.add(npc.nome.trim().toLowerCase())) continue;
+      final normalized = npc.nome.trim().toLowerCase();
+      if (chosenNpc != null && normalized == chosenNpc) continue;
+      if (!seenNpcs.add(normalized)) continue;
       final component = NpcComponent(npc);
       npcs.add(component);
       world.add(component);
@@ -215,6 +249,9 @@ class HubGame extends FlameGame
     // O campus fica livre para explorar; o progresso trava apenas a conversa
     // com o próximo professor até o anterior ser concluído.
     await progression.recarregar();
+    for (final phaseId in progression.ordem) {
+      if (progression.concluida(phaseId)) _celebratedPhases.add(phaseId);
+    }
     progression.addListener(_onProgression);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
     unawaited(_audio!.load(sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1}));
@@ -232,6 +269,20 @@ class HubGame extends FlameGame
       npc.ensureReachable();
     }
     _trackActiveQuestRoute();
+    if (playGraduationCutscene) {
+      graduationCutscene.value = HubGraduationController(
+        character: SelectedCharacterService.instance.current,
+        onFinish: () {
+          graduationCutscene.value = null;
+          onReturnToMenu?.call();
+        },
+      );
+    } else if (playIntroCutscene) {
+      introCutscene.value = HubIntroCutsceneController(
+        character: SelectedCharacterService.instance.current,
+        onFinish: () => introCutscene.value = null,
+      );
+    }
   }
 
   @override
@@ -254,6 +305,14 @@ class HubGame extends FlameGame
   }
 
   void _onProgression() {
+    var newlyBeaten = false;
+    for (final phaseId in progression.ordem) {
+      if (progression.concluida(phaseId) && _celebratedPhases.add(phaseId)) {
+        newlyBeaten = true;
+      }
+    }
+    if (newlyBeaten) _celebrateNearbyNpcs();
+
     final seals = this.seals;
     if (seals == null) return;
     var relocked = false;
@@ -292,6 +351,25 @@ class HubGame extends FlameGame
     if (zone == null) return null;
     if (ProgressionService.desbloquearTudo || progression.desbloqueada(zone.faseId)) return null;
     return zone;
+  }
+
+  void _celebrateNearbyNpcs() {
+    if (!isLoaded) return;
+    final view = camera.visibleWorldRect.inflate(90);
+    var cheered = 0;
+    for (final npc in npcs) {
+      if (cheered >= 4) break;
+      if (!npc.isMounted || npc.hasLeftCampus || !view.contains(npc.position.toOffset())) continue;
+      final line = progressBarkFor(
+        npcName: npc.npc.nome,
+        progression: progression,
+        completedQuests: quests.completed.length,
+        turn: cheered,
+      );
+      if (line == null) continue;
+      npc.celebrateProgress(player.position, line);
+      cheered++;
+    }
   }
 
   void _startReveal() {
@@ -354,6 +432,8 @@ class HubGame extends FlameGame
     if (cinematic.value == null && _revealQueue.isNotEmpty && _sinceLoad >= kRevealDelay && !inputLocked) {
       _startReveal();
     }
+    introCutscene.value?.tick(dt);
+    graduationCutscene.value?.tick(dt);
     dialog.value?.tick(dt);
     lesson.value?.tick(dt);
     quiz.value?.tick(dt);
@@ -387,6 +467,32 @@ class HubGame extends FlameGame
     if (!achievementsOpen.value) return;
     UiSounds.instance.play(UiSound.close);
     achievementsOpen.value = false;
+  }
+
+  void openInventory() {
+    if (inputLocked || paused) return;
+    keysPressed.clear();
+    UiSounds.instance.play(UiSound.open);
+    inventoryOpen.value = true;
+  }
+
+  void closeInventory() {
+    if (!inventoryOpen.value) return;
+    UiSounds.instance.play(UiSound.close);
+    inventoryOpen.value = false;
+  }
+
+  void openPhone() {
+    if (inputLocked || paused) return;
+    keysPressed.clear();
+    UiSounds.instance.play(UiSound.open);
+    phoneOpen.value = true;
+  }
+
+  void closePhone() {
+    if (!phoneOpen.value) return;
+    UiSounds.instance.play(UiSound.close);
+    phoneOpen.value = false;
   }
 
   void clearRoute() {
@@ -592,6 +698,7 @@ class HubGame extends FlameGame
         time: time.value,
         stop: npc.currentStop,
         progression: progression,
+        completedQuests: quests.completed.length,
         turn: turn,
       );
     }
@@ -666,6 +773,13 @@ class HubGame extends FlameGame
       }
       final previous = await repository.lastScore(data.id);
       final student = await perfilRepository.nome();
+      final bossAction = switch (npc.nome) {
+        'Theldo' => DialogAction.fightLogicBoss,
+        'Ilo' => DialogAction.fightLinkedListBoss,
+        'Max' => DialogAction.fightBinaryTreeBoss,
+        'Silvio' => DialogAction.fightGraphsBoss,
+        _ => null,
+      };
       UiSounds.instance.play(UiSound.open);
       quiz.value = QuizController(
         data,
@@ -674,11 +788,11 @@ class HubGame extends FlameGame
         previousScore: previous,
         onGraded: (answers) => repository.saveAnswers(data, answers),
         onExit: () => quiz.value = null,
-        onContinue: npc.nome == 'Theldo'
+        onContinue: bossAction != null
             ? () {
                 quiz.value = null;
                 keysPressed.clear();
-                onDialogAction?.call(DialogAction.fightLogicBoss);
+                onDialogAction?.call(bossAction);
               }
             : null,
       );
@@ -818,6 +932,30 @@ class HubGame extends FlameGame
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    final grad = graduationCutscene.value;
+    if (grad != null) {
+      this.keysPressed.clear();
+      if (event is KeyDownEvent) {
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          grad.finish();
+        } else if (_isConfirm(event.logicalKey)) {
+          grad.advance();
+        }
+      }
+      return KeyEventResult.handled;
+    }
+    final intro = introCutscene.value;
+    if (intro != null) {
+      this.keysPressed.clear();
+      if (event is KeyDownEvent) {
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          intro.skipAll();
+        } else if (_isConfirm(event.logicalKey)) {
+          intro.advance();
+        }
+      }
+      return KeyEventResult.handled;
+    }
     final cine = cinematic.value;
     if (cine != null) {
       this.keysPressed.clear();
@@ -861,6 +999,24 @@ class HubGame extends FlameGame
       }
       return KeyEventResult.handled;
     }
+    if (inventoryOpen.value) {
+      this.keysPressed.clear();
+      final key = event.logicalKey;
+      if (event is KeyDownEvent &&
+          (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.keyI)) {
+        closeInventory();
+      }
+      return KeyEventResult.handled;
+    }
+    if (phoneOpen.value) {
+      this.keysPressed.clear();
+      final key = event.logicalKey;
+      if (event is KeyDownEvent &&
+          (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.keyE)) {
+        closePhone();
+      }
+      return KeyEventResult.handled;
+    }
     // O Esc sobe para a tela, que abre as configurações.
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
@@ -871,6 +1027,14 @@ class HubGame extends FlameGame
     }
     if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.achievements, event.logicalKey)) {
       openAchievements();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyI) {
+      openInventory();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyE) {
+      openPhone();
       return KeyEventResult.handled;
     }
     if (event is KeyDownEvent &&
@@ -906,9 +1070,12 @@ const Map<Facing, String> _kFacingFiles = {
 
 class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final Map<Facing, SpriteAnimationTicker> _animations = {};
+  final Set<Facing> _mirroredFacings = {};
   Facing _facing = Facing.down;
   bool _moving = false;
   bool _spawned = false;
+  bool _usesNpcSheet = false;
+  double _npcAspect = 192 / 288;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
@@ -917,6 +1084,13 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
   @override
   Future<void> onLoad() async {
+    final selected = SelectedCharacterService.instance.current;
+    final npcDef = selected.npcName == null ? null : kNpcSprites[selected.npcName!];
+    if (npcDef != null && await _loadFromNpcDef(npcDef)) {
+      _usesNpcSheet = true;
+      return;
+    }
+
     for (final entry in _kFacingFiles.entries) {
       try {
         final image = await game.images.load('$_kPlayerSheetDir${entry.value}');
@@ -929,6 +1103,50 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
           ),
         ).createTicker();
       } catch (_) {}
+    }
+  }
+
+  Future<bool> _loadFromNpcDef(NpcSpriteDef def) async {
+    Future<SpriteAnimationTicker?> build(NpcAnim? anim) async {
+      if (anim == null) return null;
+      final img = await game.images.load(anim.sheet.path);
+      _npcAspect = anim.sheet.frameW / anim.sheet.frameH;
+      final sprites = [
+        for (final (col, row) in anim.cells)
+          Sprite(
+            img,
+            srcPosition: Vector2(col * anim.sheet.frameW, row * anim.sheet.frameH),
+            srcSize: Vector2(anim.sheet.frameW, anim.sheet.frameH),
+          ),
+      ];
+      return SpriteAnimation.spriteList(sprites, stepTime: anim.stepTime).createTicker();
+    }
+
+    try {
+      final left = await build(def.walkLeft);
+      final right = await build(def.walkRight);
+      final up = await build(def.walkUp) ?? await build(def.front) ?? left;
+      final down = await build(def.walkDown) ?? await build(def.front) ?? left;
+      if (left == null && right == null) return false;
+
+      final walkL = left ?? right!;
+      final walkR = right ?? left!;
+      final mirrorL = left == null;
+      final mirrorR = right == null;
+
+      _animations[Facing.up] = up ?? walkL;
+      _animations[Facing.down] = down ?? walkL;
+      for (final f in [Facing.left, Facing.upLeft, Facing.downLeft]) {
+        _animations[f] = walkL;
+        if (mirrorL) _mirroredFacings.add(f);
+      }
+      for (final f in [Facing.right, Facing.upRight, Facing.downRight]) {
+        _animations[f] = walkR;
+        if (mirrorR) _mirroredFacings.add(f);
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -1049,6 +1267,23 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   void render(Canvas canvas) {
     final sprite = _animations[_facing]?.getSprite();
     if (sprite != null) {
+      if (_usesNpcSheet) {
+        const drawH = 26.0;
+        final drawW = drawH * _npcAspect;
+        final left = (kPlayerW - drawW) / 2;
+        final top = kPlayerH - drawH + 2;
+        if (_mirroredFacings.contains(_facing)) {
+          canvas.save();
+          canvas.translate(kPlayerW / 2, 0);
+          canvas.scale(-1, 1);
+          canvas.translate(-kPlayerW / 2, 0);
+          sprite.render(canvas, position: Vector2(left, top), size: Vector2(drawW, drawH), overridePaint: _paint);
+          canvas.restore();
+        } else {
+          sprite.render(canvas, position: Vector2(left, top), size: Vector2(drawW, drawH), overridePaint: _paint);
+        }
+        return;
+      }
       sprite.render(
         canvas,
         position: Vector2(-(kPlayerDrawSize - kPlayerW) / 2, kPlayerH - kPlayerDrawSize + 4),

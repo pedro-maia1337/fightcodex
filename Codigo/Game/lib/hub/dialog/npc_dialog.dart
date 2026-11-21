@@ -69,19 +69,16 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text:
         'Olá! Eu sou o Max, professor de AEDS II. Por aqui a gente '
         'aprende estruturas de dados na prática, e hoje o assunto é '
-        'árvore binária. O que você quer fazer?',
+        'árvore binária. Depois de passar na prova com nota 6, você enfrenta o boss. '
+        'O que você quer fazer?',
     options: [
       DialogOption(
         'Quero uma aula de árvores binárias',
         DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer a prova para ver se aprendi',
+        'Quero fazer a prova e enfrentar o boss da árvore',
         DialogAction.quiz,
-      ),
-      DialogOption(
-        'Quero enfrentar o boss da árvore binária',
-        DialogAction.fightBinaryTreeBoss,
       ),
     ],
   ),
@@ -111,19 +108,16 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     portrait: 'assets/hub/npcs/ilo/ilo_portrait.png',
     text:
         'Olá! Eu sou o Ilo. Hoje o assunto é lista encadeada: cada nó '
-        'guarda um valor e aponta para o próximo da fila. O que você quer fazer?',
+        'guarda um valor e aponta para o próximo da fila. Depois de passar '
+        'na prova com nota 6, você pode enfrentar o Vagoneiro. O que você quer fazer?',
     options: [
       DialogOption(
         'Quero uma aula de listas encadeadas',
         DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer a prova para ver se aprendi',
+        'Quero fazer a prova e enfrentar o Vagoneiro',
         DialogAction.quiz,
-      ),
-      DialogOption(
-        'Quero enfrentar o boss da lista encadeada',
-        DialogAction.fightLinkedListBoss,
       ),
     ],
   ),
@@ -133,19 +127,16 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     portrait: 'assets/hub/npcs/silvio/silvio_portrait.png',
     text:
         'Olá! Eu sou o Silvio, professor de grafos. Vértices ligados por '
-        'arestas modelam mapas, redes e até este campus. O que você quer fazer?',
+        'arestas modelam mapas, redes e até este campus. Depois de passar na '
+        'prova com nota 6, você enfrenta o boss dos grafos. O que você quer fazer?',
     options: [
       DialogOption(
         'Quero uma aula de grafos',
         DialogAction.learn,
       ),
       DialogOption(
-        'Quero fazer a prova para ver se aprendi',
+        'Quero fazer a prova e enfrentar o boss dos grafos',
         DialogAction.quiz,
-      ),
-      DialogOption(
-        'Quero enfrentar o boss dos grafos',
-        DialogAction.fightGraphsBoss,
       ),
     ],
   ),

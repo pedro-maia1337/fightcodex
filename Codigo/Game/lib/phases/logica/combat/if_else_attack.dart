@@ -2,9 +2,12 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/text.dart';
 
 import '../duel/flat_ground.dart';
+import '../duel/for_fireball.dart';
 import '../duel/logic_guardian.dart';
+import '../duel/while_ground_wave.dart';
 import '../fx/logic_fx.dart';
 import '../logica_fx_config.dart';
 import '../traversal/bridge_arena.dart';
@@ -19,7 +22,12 @@ class IfElseAttack extends Component {
     required this.center,
     required this.announce,
     this.tempo = 1,
-  }) : super(priority: logicPriorityProjectile - 1);
+  }) : super(priority: logicPriorityProjectile - 1) {
+    boss.codeAttackLabel = 'if (altura) { atacar(); } else { seguro(); }';
+    boss.codeVariableLabel = 'if / else';
+    announce(boss.codeAttackLabel!);
+    boss.emitEvent(GuardianEvent.ifElseWindup, boss.corePosition);
+  }
 
   static const scanDuration = 1.5;
   static const warningDuration = 0.9;
@@ -123,6 +131,10 @@ class IfElseAttack extends Component {
     boss.setIfElsePose(
       lowBranch! ? GuardianMotion.ifElseWindup : GuardianMotion.forWindup,
     );
+    boss.codeAttackLabel = lowBranch!
+        ? 'if (chão) { onda_rasteira(); } else { seguro(); }'
+        : 'if (alto) { rajada_aérea(); } else { seguro(); }';
+    announce(boss.codeAttackLabel!);
     state = IfElseState.warning;
     elapsed = 0;
     _markWarning();
@@ -161,19 +173,38 @@ class IfElseAttack extends Component {
     boss.setIfElsePose(
       lowBranch! ? GuardianMotion.ifElseStrike : GuardianMotion.forFiring,
     );
+    boss.emitEvent(
+      GuardianEvent.ifElseImpact,
+      Vector2(boss.position.x, logicFloorTop),
+    );
     if (lowBranch!) {
+      if (boss.whileBurstFrames.isNotEmpty) {
+        add(
+          WhileGroundBurst(
+            position: Vector2(boss.position.x, logicFloorTop),
+            frames: boss.whileBurstFrames,
+          ),
+        );
+      }
       add(
         GlowPulse(
           position: Vector2(boss.position.x, logicFloorTop),
           color: logicAmberHot,
-          radius: 110,
+          radius: 150,
         ),
       );
       add(
         ShockRing(
           position: Vector2(boss.position.x, logicFloorTop),
-          color: logicCyan,
-          width: 260,
+          color: logicAmberHot,
+          width: 340,
+        ),
+      );
+    } else if (boss.forReleaseFrames.isNotEmpty) {
+      add(
+        ForFireballRelease(
+          position: boss.corePosition,
+          frames: boss.forReleaseFrames,
         ),
       );
     }
@@ -294,9 +325,35 @@ class IfElseAttack extends Component {
           }
         }
         canvas.drawPath(path, _paint);
+        final tagX = boss.position.x + (index == 0 ? -190 : 190);
+        final tagY = lowBranch! ? logicFloorTop - 70 : boss.corePosition.y - 75;
+        final tag = danger ? _ifBadge : _elseBadge;
+        tag.render(
+          canvas,
+          danger ? 'IF (PERIGO)' : 'ELSE (SEGURO)',
+          Vector2(tagX, tagY),
+          anchor: Anchor.center,
+        );
       }
     }
   }
+
+  static final _ifBadge = TextPaint(
+    style: const TextStyle(
+      fontFamily: 'PressStart2P',
+      fontSize: 12,
+      color: logicAmberHot,
+      shadows: [Shadow(color: Color(0xFF07020D), offset: Offset(2, 2))],
+    ),
+  );
+  static final _elseBadge = TextPaint(
+    style: const TextStyle(
+      fontFamily: 'PressStart2P',
+      fontSize: 11,
+      color: Color(0xBB73D9E0),
+      shadows: [Shadow(color: Color(0xFF07020D), offset: Offset(2, 2))],
+    ),
+  );
 }
 
 class _BranchHazard extends PositionComponent {
@@ -325,6 +382,7 @@ class _BranchHazard extends PositionComponent {
   final double tempo;
   final Paint _paint = Paint();
   double _age = 0;
+  double _trailClock = 0;
   bool finished = false;
   late final Vector2 _velocity =
       (destination - position).normalized() * (480 * tempo);
@@ -338,6 +396,23 @@ class _BranchHazard extends PositionComponent {
       return;
     }
     _age += dt;
+    _trailClock -= dt;
+    if (dangerous && _trailClock <= 0) {
+      _trailClock = 0.055;
+      parent?.add(
+        SparkBurst(
+          position: position.clone(),
+          color: low ? logicAmber : logicMagma,
+          hotColor: logicAmberHot,
+          count: 2,
+          speed: 110,
+          spread: math.pi * 1.4,
+          gravity: low ? 520 : -40,
+          life: 0.32,
+          priority: logicPriorityProjectile - 1,
+        ),
+      );
+    }
     if (low) {
       position.x += (left ? -1 : 1) * 570 * tempo * dt;
       for (final platform in surfaces) {
@@ -368,8 +443,24 @@ class _BranchHazard extends PositionComponent {
         onHit();
         boss.player.stagger(direction: left ? -1 : 1);
       }
+      if (low && boss.whileHitFrames.isNotEmpty) {
+        parent?.add(
+          WhileGroundImpact(
+            position: position + Vector2(0, 24),
+            frames: boss.whileHitFrames,
+            direction: left ? -1 : 1,
+          ),
+        );
+      } else if (!low && boss.forImpactFrames.isNotEmpty) {
+        parent?.add(
+          ForFireballImpact(
+            position: position.clone(),
+            frames: boss.forImpactFrames,
+          ),
+        );
+      }
       parent?.add(
-        GlowPulse(position: position.clone(), color: logicAmberHot, radius: 65),
+        GlowPulse(position: position.clone(), color: logicAmberHot, radius: 90),
       );
       cancel();
     } else if (_age >= 3 ||
@@ -388,31 +479,69 @@ class _BranchHazard extends PositionComponent {
   void render(Canvas canvas) {
     if (finished) return;
     final color = dangerous ? logicAmberHot : logicCyan;
-    _paint
-      ..style = PaintingStyle.fill
-      ..color = color.withValues(alpha: dangerous ? 0.9 : 0.16);
     if (low) {
+      final waveFrames = boss.whileWaveFrames;
+      if (waveFrames.isNotEmpty) {
+        final frame = waveFrames[(_age / 0.06).floor() % waveFrames.length];
+        canvas.save();
+        if (!left) canvas.scale(-1, 1);
+        final spritePaint = Paint()
+          ..filterQuality = FilterQuality.none
+          ..color = Color.fromARGB(dangerous ? 255 : 55, 255, 255, 255);
+        if (dangerous) {
+          spritePaint.colorFilter = const ColorFilter.mode(
+            Color(0x99FF9436),
+            BlendMode.modulate,
+          );
+        }
+        frame.render(
+          canvas,
+          position: Vector2(-72, -56),
+          size: Vector2(144, 80),
+          overridePaint: spritePaint,
+        );
+        canvas.restore();
+        return;
+      }
+      _paint
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: dangerous ? 0.9 : 0.16);
       canvas.drawOval(const Rect.fromLTWH(-32, -20, 64, 44), _paint);
-      _paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3;
-      canvas.drawArc(
-        const Rect.fromLTWH(-38, -32, 76, 64),
-        math.pi,
-        math.pi,
-        false,
-        _paint,
-      );
     } else {
-      canvas.drawCircle(Offset.zero, 15, _paint);
+      final fireFrames = boss.forFireballFrames;
+      if (fireFrames.isNotEmpty) {
+        final trailFrames = boss.forFlameTrailFrames;
+        final alpha = dangerous ? 255 : 50;
+        if (trailFrames.isNotEmpty) {
+          canvas.save();
+          canvas.rotate(math.atan2(-_velocity.y, -_velocity.x));
+          trailFrames[(_age / 0.065).floor() % trailFrames.length].render(
+            canvas,
+            position: Vector2(-10, -40),
+            size: Vector2(130, 80),
+            overridePaint: Paint()
+              ..filterQuality = FilterQuality.none
+              ..color = Color.fromARGB(alpha, 255, 255, 255),
+          );
+          canvas.restore();
+        }
+        canvas.save();
+        if (!left) canvas.scale(-1, 1);
+        fireFrames[(_age / 0.07).floor() % fireFrames.length].render(
+          canvas,
+          position: Vector2(-36, -24),
+          size: Vector2(72, 48),
+          overridePaint: Paint()
+            ..filterQuality = FilterQuality.none
+            ..color = Color.fromARGB(alpha, 255, 255, 255),
+        );
+        canvas.restore();
+        return;
+      }
       _paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3;
-      canvas.drawLine(
-        Offset.zero,
-        Offset(-_velocity.x * 0.08, -_velocity.y * 0.08),
-        _paint,
-      );
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: dangerous ? 0.9 : 0.16);
+      canvas.drawCircle(Offset.zero, 15, _paint);
     }
   }
 }

@@ -2,12 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../hub/hub_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
 import '../sobre/sobre_screen.dart';
+import 'character_select_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
 import 'menu_pixel_text.dart';
@@ -39,7 +39,7 @@ class _MenuScreenState extends State<MenuScreen> {
       callback();
       return;
     }
-    Navigator.of(context).pushReplacementNamed(HubScreen.routeName);
+    Navigator.of(context).pushNamed(CharacterSelectScreen.routeName);
   }
 
   void _showHowToPlay(BuildContext context) {

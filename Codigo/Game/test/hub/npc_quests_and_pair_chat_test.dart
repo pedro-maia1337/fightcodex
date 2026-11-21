@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_pair_chat.dart';
+import 'package:linked_list_first_phase/hub/inventory/hub_inventory.dart';
+import 'package:linked_list_first_phase/hub/phone/hub_shop.dart';
 import 'package:linked_list_first_phase/hub/quests/hub_quests.dart';
 import 'package:linked_list_first_phase/hub/time/npc_schedule.dart';
+import 'package:linked_list_first_phase/shared/player/playable_character.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
 import 'package:linked_list_first_phase/shared/database/quiz_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,6 +69,7 @@ void main() {
       // 2) Coleta o item com o professor Silvio
       service.collectActiveItem();
       expect(service.hasItem, isTrue);
+      expect(service.collectedCounts[offer.itemIcon], 1);
       expect(service.pickupFor('Silvio'), isNull);
       expect(service.deliveryFor('Pedro Italo'), offer);
 
@@ -74,6 +78,7 @@ void main() {
       expect(reward, offer.reward);
       expect(service.active, isNull);
       expect(service.hasItem, isFalse);
+      expect(service.collectedCounts[offer.itemIcon], 1);
       expect(service.notice?.isReward, isTrue);
       expect(service.completed, contains(offer.id));
       final secondOffer = service.offerFor('Pedro Augusto');
@@ -102,6 +107,96 @@ void main() {
         expect(q.itemName, isNotEmpty, reason: q.id);
         expect(File(q.itemIcon).existsSync(), isTrue, reason: q.itemIcon);
       }
+    });
+  });
+
+  group('HubInventoryService', () {
+    test('guarda, empilha, remove e persiste itens na mochila', () async {
+      SharedPreferences.setMockInitialValues({});
+      final inv = HubInventoryService(persist: true);
+      expect(inv.items, isEmpty);
+
+      const cafe = InventoryItem(
+        id: 'shop_cafe',
+        name: 'Café Expresso',
+        icon: 'assets/hub/items/cafe.png',
+        description: 'Energia extra no campus.',
+      );
+      expect(inv.addItem(cafe), isTrue);
+      expect(inv.addItem(cafe), isTrue);
+      expect(inv.items.single.quantity, 2);
+
+      // Recarrega do SharedPreferences mantendo os itens na mochila
+      final reloaded = HubInventoryService(persist: true);
+      await reloaded.load();
+      expect(reloaded.items.single.id, 'shop_cafe');
+      expect(reloaded.items.single.quantity, 2);
+
+      // Remove 1 unidade e depois a última
+      expect(reloaded.removeItem('shop_cafe'), isTrue);
+      expect(reloaded.items.single.quantity, 1);
+      expect(reloaded.removeItem('shop_cafe'), isTrue);
+      expect(reloaded.items, isEmpty);
+    });
+
+    test('itens da loja só aplicam bônus ao equipar espada ou usar poção na mochila', () async {
+      SharedPreferences.setMockInitialValues({});
+      PlayerCombatBonuses.instance.reset();
+      addTearDown(PlayerCombatBonuses.instance.reset);
+      final inv = HubInventoryService(persist: true);
+
+      for (final item in kShopCatalog) {
+        expect(File(item.icon).existsSync(), isTrue, reason: item.icon);
+      }
+
+      inv.addItem(kShopCatalog.firstWhere((i) => i.id == 'shop_pocao_vida').toInventoryItem());
+      inv.addItem(kShopCatalog.firstWhere((i) => i.id == 'shop_espada_grafos').toInventoryItem());
+      // Só comprar não aplica bônus ainda: precisa usar/equipar na mochila.
+      expect(PlayerCombatBonuses.instance.bonusHp, 0);
+      expect(PlayerCombatBonuses.instance.bonusDamage, 0);
+
+      // Equipa a espada na mochila
+      final (eqOk, _) = inv.useOrEquip('shop_espada_grafos');
+      expect(eqOk, isTrue);
+      expect(inv.isEquipped('shop_espada_grafos'), isTrue);
+      expect(PlayerCombatBonuses.instance.bonusDamage, 2);
+
+      // Usa a poção na mochila (consome 1 e aplica +1 vida)
+      final (useOk, _) = inv.useOrEquip('shop_pocao_vida');
+      expect(useOk, isTrue);
+      expect(inv.items.any((e) => e.id == 'shop_pocao_vida'), isFalse);
+      expect(PlayerCombatBonuses.instance.bonusHp, 1);
+
+      // Recarrega do SharedPreferences mantendo espada equipada e vida extra
+      await Future<void>.delayed(Duration.zero);
+      PlayerCombatBonuses.instance.reset();
+      final reloaded = HubInventoryService(persist: true);
+      await reloaded.load();
+      expect(reloaded.isEquipped('shop_espada_grafos'), isTrue);
+      expect(PlayerCombatBonuses.instance.bonusDamage, 2);
+      expect(PlayerCombatBonuses.instance.bonusHp, 1);
+    });
+  });
+
+  group('SelectedCharacterService', () {
+    test('todos os personagens jogáveis têm retratos válidos e seleção persiste', () async {
+      SharedPreferences.setMockInitialValues({});
+      SelectedCharacterService.instance.reset();
+      addTearDown(SelectedCharacterService.instance.reset);
+
+      for (final c in kPlayableCharacters) {
+        if (c.portraitAsset != null) {
+          expect(File(c.portraitAsset!).existsSync(), isTrue, reason: c.portraitAsset);
+        }
+      }
+
+      final vitin = kPlayableCharacters.firstWhere((c) => c.id == 'vitin');
+      SelectedCharacterService.instance.select(vitin);
+      await Future<void>.delayed(Duration.zero);
+
+      SelectedCharacterService.instance.reset();
+      await SelectedCharacterService.instance.load();
+      expect(SelectedCharacterService.instance.current.id, 'vitin');
     });
   });
 }

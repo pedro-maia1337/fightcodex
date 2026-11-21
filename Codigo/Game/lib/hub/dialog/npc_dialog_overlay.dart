@@ -8,6 +8,7 @@ import 'package:flame/sprite.dart';
 import 'package:flame/widgets.dart';
 import 'package:flutter/material.dart';
 
+import '../../shared/player/playable_character.dart';
 import '../../shared/settings/game_settings.dart';
 import 'npc_dialog.dart';
 import 'speech_widgets.dart';
@@ -79,10 +80,22 @@ class _NpcDialogOverlayState extends State<NpcDialogOverlay> with SingleTickerPr
                     opacity: t,
                     child: ListenableBuilder(
                       listenable: controller,
-                      builder: (context, _) => Dimmed(
-                        dim: controller.typing,
-                        child: _PlayerIdlePortrait(height: playerTarget),
-                      ),
+                      builder: (context, _) {
+                        final selectedPortrait = SelectedCharacterService.instance.current.portraitAsset;
+                        return Dimmed(
+                          dim: controller.typing,
+                          child: selectedPortrait != null
+                              ? SizedBox(
+                                  height: figureH,
+                                  child: Image.asset(
+                                    selectedPortrait,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.medium,
+                                  ),
+                                )
+                              : _PlayerIdlePortrait(height: playerTarget),
+                        );
+                      },
                     ),
                   ),
                 ),

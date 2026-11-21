@@ -146,6 +146,15 @@ class LogicGuardian extends PositionComponent {
   late final List<Sprite> _whileBurstFrames;
   late final List<Sprite> _whileWaveFrames;
   late final List<Sprite> _whileHitFrames;
+  bool _spritesLoaded = false;
+
+  List<Sprite> get forFireballFrames => _spritesLoaded ? _forFireballFrames : const [];
+  List<Sprite> get forFlameTrailFrames => _spritesLoaded ? _forFlameTrailFrames : const [];
+  List<Sprite> get forReleaseFrames => _spritesLoaded ? _forReleaseFrames : const [];
+  List<Sprite> get forImpactFrames => _spritesLoaded ? _forImpactFrames : const [];
+  List<Sprite> get whileBurstFrames => _spritesLoaded ? _whileBurstFrames : const [];
+  List<Sprite> get whileWaveFrames => _spritesLoaded ? _whileWaveFrames : const [];
+  List<Sprite> get whileHitFrames => _spritesLoaded ? _whileHitFrames : const [];
   double _time = 0;
   double _walkClock = 0;
   double _hurtClock = 0;
@@ -240,6 +249,7 @@ class LogicGuardian extends PositionComponent {
     _whileHitFrames = whileAttackFrames(
       (await Sprite.load('phases/logica/boss/while-hit-splash-8frames.png')).image,
     );
+    _spritesLoaded = true;
     await add(RectangleHitbox(
       position: Vector2(120, 35),
       size: Vector2(180, 240),
@@ -302,6 +312,10 @@ class LogicGuardian extends PositionComponent {
       Vector2(position.x + _attackDirection * 148, position.y - 106);
 
   void _emit(GuardianEvent event, Vector2 at) => onEvent?.call(event, at);
+
+  /// Permite que ataques de código (`for`, `if/else`, `while`) disparem
+  /// câmera, hit-stop, tremores e efeitos do `LogicDuelDirector`.
+  void emitEvent(GuardianEvent event, Vector2 at) => _emit(event, at);
 
   double get _cooldown =>
       enraged ? ifElseCooldown * enragedCooldownFactor : ifElseCooldown;

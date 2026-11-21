@@ -103,7 +103,9 @@ class ForOrbCombat {
         if (litCount == repetitions) state = ForOrbState.detonating;
         if (explodedCount < repetitions &&
             elapsed >= firstExplosionAt + explodedCount * beatInterval) {
-          orbs[explodedCount].explode();
+          final orb = orbs[explodedCount];
+          orb.explode();
+          boss.emitEvent(GuardianEvent.forImpact, orb.position.clone());
           if (state == ForOrbState.stopped) return;
           explodedCount++;
           if (explodedCount == repetitions) {
@@ -218,6 +220,17 @@ class ForOrbCombat {
     selector.record(ReactiveAttack.forLoop);
     _clearOrbs();
     boss.prepareOrbSequence();
+    boss.codeAttackLabel = 'for (i = 0; i < $repetitions; i++) { explodir(i); }';
+    boss.codeVariableLabel = 'i=0';
+    announce(boss.codeAttackLabel!);
+    boss.emitEvent(GuardianEvent.forWindup, boss.corePosition);
+    boss.parent?.add(
+      CodeGlyph(
+        position: boss.position + Vector2(0, -305),
+        text: 'for (i < $repetitions)',
+        color: logicCyanHot,
+      ),
+    );
     elapsed = 0;
     litCount = explodedCount = 0;
     final left = _pickBridge(1, 1);
@@ -262,11 +275,18 @@ class ForOrbCombat {
     orbs.add(orb);
     boss.parent?.add(orb);
     boss.parent?.add(
+      CodeGlyph(
+        position: orb.position + Vector2(0, -56),
+        text: 'i=$litCount',
+        color: logicAmberHot,
+      ),
+    );
+    boss.parent?.add(
       GlowPulse(
         position: boss.corePosition,
         color: logicCyan,
-        radius: 52,
-        duration: 0.22,
+        radius: 68,
+        duration: 0.24,
       ),
     );
     litCount++;
@@ -377,19 +397,33 @@ class ForEnergyOrb extends PositionComponent {
     }
     parent
       ?..add(
+        LightPillar(
+          position: position + Vector2(0, 36),
+          color: logicAmberHot,
+        ),
+      )
+      ..add(
         GlowPulse(
           position: position.clone(),
           color: logicAmberHot,
-          radius: blastRadius,
+          radius: blastRadius * 1.25,
           duration: 0.45,
         ),
       )
       ..add(
         ShockRing(
           position: position + Vector2(0, 36),
-          color: logicCyan,
-          width: blastRadius * 2,
-          height: 40,
+          color: logicCyanHot,
+          width: blastRadius * 2.4,
+          height: 46,
+        ),
+      )
+      ..add(
+        DebrisBurst(
+          position: position + Vector2(0, 32),
+          groundY: position.y + 36,
+          count: 8,
+          speed: 310,
         ),
       )
       ..add(
@@ -397,9 +431,9 @@ class ForEnergyOrb extends PositionComponent {
           position: position.clone(),
           color: logicCyan,
           hotColor: logicAmberHot,
-          count: 18,
-          speed: 280,
-          life: 0.45,
+          count: 24,
+          speed: 340,
+          life: 0.48,
         ),
       );
     removeFromParent();
@@ -475,7 +509,24 @@ class ForEnergyOrb extends PositionComponent {
       ..shader = null
       ..style = PaintingStyle.fill
       ..color = const Color(0xEE171626);
-    canvas.drawCircle(const Offset(0, -36), 15, _paint);
-    _number.render(canvas, '$ordinal', Vector2(0, -36), anchor: Anchor.center);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-26, -50, 52, 24),
+        const Radius.circular(4),
+      ),
+      _paint,
+    );
+    _paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = urgent ? logicAmberHot : logicCyan;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-26, -50, 52, 24),
+        const Radius.circular(4),
+      ),
+      _paint,
+    );
+    _number.render(canvas, 'i=${ordinal - 1}', Vector2(0, -38), anchor: Anchor.center);
   }
 }

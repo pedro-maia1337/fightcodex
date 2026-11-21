@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../duel/flat_ground.dart';
+import '../duel/for_fireball.dart';
 import '../duel/logic_guardian.dart';
 import '../fx/logic_fx.dart';
 import '../logica_fx_config.dart';
@@ -28,8 +29,11 @@ class WhileAttack extends Component {
   }) : super(priority: logicPriorityProjectile - 1) {
     boss.prepareOrbSequence();
     boss.codeShieldActive = true;
+    boss.codeAttackLabel = 'while (cristal_laranja) { disparar(); }';
+    boss.codeVariableLabel = 'while';
     _beginWarning();
-    announce('ESCUDO ATIVO: golpeie o cristal laranja com J');
+    boss.emitEvent(GuardianEvent.whileWindup, boss.corePosition);
+    announce('while (cristal_laranja): golpeie o cristal laranja com J!');
   }
 
   static const minimumWarning = 0.4;
@@ -139,12 +143,22 @@ class WhileAttack extends Component {
     );
     _projectiles.add(shot);
     add(shot);
+    boss.codeVariableLabel = 'loop #${shotsFired + 1}';
+    boss.emitEvent(GuardianEvent.forShot, _origin.clone());
+    if (boss.forReleaseFrames.isNotEmpty) {
+      add(
+        ForFireballRelease(
+          position: _origin.clone(),
+          frames: boss.forReleaseFrames,
+        ),
+      );
+    }
     add(
       GlowPulse(
         position: _origin.clone(),
         color: logicAmberHot,
-        radius: 55,
-        duration: 0.2,
+        radius: 75,
+        duration: 0.22,
       ),
     );
     shotsFired++;
@@ -158,13 +172,22 @@ class WhileAttack extends Component {
     _clearShots();
     boss.codeShieldActive = false;
     boss.prepareOrbSequence();
+    boss.emitEvent(GuardianEvent.attackEnd, boss.corePosition);
+    boss.emitEvent(GuardianEvent.whilePulse, boss.position.clone());
     state = WhileState.breaking;
     _remaining = breakDuration;
+    add(
+      CodeGlyph(
+        position: boss.corePosition + Vector2(0, -110),
+        text: 'break;',
+        color: logicCyanHot,
+      ),
+    );
     add(
       GlowPulse(
         position: boss.corePosition,
         color: logicCyanHot,
-        radius: 220,
+        radius: 240,
         duration: breakDuration,
       ),
     );
@@ -172,8 +195,8 @@ class WhileAttack extends Component {
       ShockRing(
         position: boss.position.clone(),
         color: logicCyanHot,
-        width: 390,
-        height: 65,
+        width: 420,
+        height: 68,
       ),
     );
     add(
@@ -181,12 +204,12 @@ class WhileAttack extends Component {
         position: boss.corePosition,
         color: logicAmber,
         hotColor: logicCyanHot,
-        count: 22,
-        speed: 300,
-        life: 0.4,
+        count: 28,
+        speed: 340,
+        life: 0.45,
       ),
     );
-    announce('ESCUDO QUEBRADO');
+    announce('break; — ESCUDO QUEBRADO!');
   }
 
   void _clearWarning() {
@@ -318,6 +341,7 @@ class WhileProjectile extends PositionComponent {
   final Vector2 velocity;
   bool finished = false;
   double _age = 0;
+  double _emberClock = 0;
   final Paint _paint = Paint();
 
   @override
@@ -329,6 +353,23 @@ class WhileProjectile extends PositionComponent {
       return;
     }
     _age += dt;
+    _emberClock -= dt;
+    if (_emberClock <= 0) {
+      _emberClock = 0.05;
+      parent?.add(
+        SparkBurst(
+          position: position.clone(),
+          color: logicMagma,
+          hotColor: logicAmberHot,
+          count: 2,
+          speed: 80,
+          spread: math.pi * 2,
+          gravity: -50,
+          life: 0.35,
+          priority: logicPriorityProjectile - 1,
+        ),
+      );
+    }
     position += velocity * dt;
     final player = boss.player;
     final body = Rect.fromLTWH(
@@ -343,8 +384,16 @@ class WhileProjectile extends PositionComponent {
       if (player.takeCombatDamage(1, reason: 'disparo contínuo')) {
         player.stagger(direction: velocity.x >= 0 ? 1 : -1);
       }
+      if (boss.forImpactFrames.isNotEmpty) {
+        parent?.add(
+          ForFireballImpact(
+            position: position.clone(),
+            frames: boss.forImpactFrames,
+          ),
+        );
+      }
       parent?.add(
-        GlowPulse(position: position.clone(), color: logicAmberHot, radius: 55),
+        GlowPulse(position: position.clone(), color: logicAmberHot, radius: 85),
       );
       cancel();
     } else if (_age >= 3.4 ||
@@ -366,11 +415,36 @@ class WhileProjectile extends PositionComponent {
     if (finished) return;
     _paint
       ..style = PaintingStyle.fill
-      ..shader = Gradient.radial(Offset.zero, 32, [
-        logicAmber.withValues(alpha: 0.6),
+      ..shader = Gradient.radial(Offset.zero, 42, [
+        logicAmber.withValues(alpha: 0.55),
         logicAmber.withValues(alpha: 0),
       ]);
-    canvas.drawCircle(Offset.zero, 32, _paint);
+    canvas.drawCircle(Offset.zero, 42, _paint);
+    final fireFrames = boss.forFireballFrames;
+    if (fireFrames.isNotEmpty) {
+      final trailFrames = boss.forFlameTrailFrames;
+      if (trailFrames.isNotEmpty) {
+        canvas.save();
+        canvas.rotate(math.atan2(-velocity.y, -velocity.x));
+        trailFrames[(_age / 0.065).floor() % trailFrames.length].render(
+          canvas,
+          position: Vector2(-12, -44),
+          size: Vector2(142, 88),
+          overridePaint: Paint()..filterQuality = FilterQuality.none,
+        );
+        canvas.restore();
+      }
+      canvas.save();
+      if (velocity.x > 0) canvas.scale(-1, 1);
+      fireFrames[(_age / 0.07).floor() % fireFrames.length].render(
+        canvas,
+        position: Vector2(-38, -26),
+        size: Vector2(76, 52),
+        overridePaint: Paint()..filterQuality = FilterQuality.none,
+      );
+      canvas.restore();
+      return;
+    }
     _paint
       ..shader = null
       ..color = logicAmberHot;

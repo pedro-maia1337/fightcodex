@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/database/quiz_repository.dart';
+import '../../shared/player/playable_character.dart';
 
 class HubQuest {
   const HubQuest({
@@ -521,6 +522,21 @@ class HubQuestService extends ChangeNotifier {
   HubQuestNotice? get notice => _notice;
   String? get rewardNotice => _notice?.text;
 
+  /// Mapa `itemIcon -> quantidade coletada` (missões concluídas + item em mãos).
+  Map<String, int> get collectedCounts {
+    final counts = <String, int>{};
+    for (final q in kHubQuests) {
+      if (_completed.contains(q.id)) {
+        counts[q.itemIcon] = (counts[q.itemIcon] ?? 0) + 1;
+      }
+    }
+    final current = _active;
+    if (current != null && _hasItem) {
+      counts[current.itemIcon] = (counts[current.itemIcon] ?? 0) + 1;
+    }
+    return counts;
+  }
+
   Future<void> load() async {
     if (!persist) return;
     try {
@@ -531,7 +547,10 @@ class HubQuestService extends ChangeNotifier {
       final activeId = prefs.getString(_activeKey);
       _active = activeId == null ? null : _byId(activeId);
       _hasItem = prefs.getBool(_hasItemKey) ?? false;
-      if (_active == null || _completed.contains(_active!.id)) {
+      final chosenNpc = SelectedCharacterService.instance.current.npcName;
+      if (_active == null ||
+          _completed.contains(_active!.id) ||
+          (chosenNpc != null && (_active!.giver == chosenNpc || _active!.target == chosenNpc))) {
         _active = null;
         _hasItem = false;
       }
@@ -540,9 +559,12 @@ class HubQuestService extends ChangeNotifier {
   }
 
   /// Missão disponível que [npcName] pode oferecer agora (só 1 ativa por vez).
+  /// Ignora missões cujo remetente ou destinatário seja o personagem escolhido pelo jogador.
   HubQuest? offerFor(String npcName) {
     if (_active != null) return null;
+    final chosenNpc = SelectedCharacterService.instance.current.npcName;
     for (final q in kHubQuests) {
+      if (chosenNpc != null && (q.giver == chosenNpc || q.target == chosenNpc)) continue;
       if (q.giver == npcName && !_completed.contains(q.id)) return q;
     }
     return null;

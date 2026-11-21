@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flame/effects.dart';
 
+import '../../hub/phone/hub_shop.dart';
 import '../fx/contact_shadow.dart';
 import '../fx/fx_config.dart';
 import '../fx/game_curves.dart';
@@ -273,7 +274,9 @@ class Player extends PositionComponent with CollisionCallbacks {
   // Módulo 14 — combat state
   // ---------------------------------------------------------------------------
 
-  int hp = playerMaxHp;
+  int get maxHp => playerMaxHp + PlayerCombatBonuses.instance.bonusHp;
+
+  int hp = playerMaxHp + PlayerCombatBonuses.instance.bonusHp;
 
   bool get isDefeated => hp <= 0;
 

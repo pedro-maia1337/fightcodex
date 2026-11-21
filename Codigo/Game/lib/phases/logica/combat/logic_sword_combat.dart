@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 
+import '../../../hub/phone/hub_shop.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/cinematic/cinematic_overlay.dart';
 import '../../../shared/fx/cinematic/cinematic_time.dart';
@@ -43,7 +44,8 @@ class LogicSwordCombat {
       return;
     }
     final heavy = _finisher;
-    final damage = heavy ? logicFinisherDamage : logicSwingDamage;
+    final damage = (heavy ? logicFinisherDamage : logicSwingDamage) +
+        PlayerCombatBonuses.instance.bonusDamage;
     if (!boss.receiveSwordHit(damage, direction: _facingDir, heavy: heavy)) {
       return;
     }

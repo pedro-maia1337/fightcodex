@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../menu/menu_screen.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../phases/binary_tree/binary_tree_phase.dart';
 import '../phases/grafos/grafos_game.dart';
@@ -26,6 +27,10 @@ import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_coins.dart';
 import 'hub_game.dart';
+import 'intro/hub_graduation_cutscene.dart';
+import 'intro/hub_intro_cutscene.dart';
+import 'inventory/hub_inventory_overlay.dart';
+import 'phone/hub_phone_overlay.dart';
 import 'lesson/lesson_controller.dart';
 import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
@@ -47,7 +52,7 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  late FlameGame _game = _newHub();
+  late FlameGame _game = _newHub(playIntro: true);
 
   @override
   void initState() {
@@ -55,7 +60,22 @@ class _HubScreenState extends State<HubScreen> {
     unawaited(SyncService.instance.sincronizar());
   }
 
-  HubGame _newHub() => HubGame(onDialogAction: _onDialogAction);
+  HubGame _newHub({bool playIntro = false, bool playGraduation = false}) => HubGame(
+        onDialogAction: _onDialogAction,
+        onReturnToMenu: _returnToMenu,
+        playIntroCutscene: playIntro,
+        playGraduationCutscene: playGraduation,
+      );
+
+  void _returnToMenu() {
+    if (!mounted) return;
+    _game.pauseEngine();
+    TouchInput.instance.releaseAll();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const MenuScreen()),
+      (_) => false,
+    );
+  }
 
   void _onDialogAction(DialogAction action) {
     final campanha = ProgressionService.instance;
@@ -118,9 +138,12 @@ class _HubScreenState extends State<HubScreen> {
 
   void _backToHub() {
     if (_game is HubGame) return;
+    final beatFinalBoss = _game is PhaseGame &&
+        (_game as PhaseGame).isCompleted &&
+        (_game as PhaseGame).definition.faseId == grafosPhase.faseId;
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
-    setState(() => _game = _newHub());
+    setState(() => _game = _newHub(playGraduation: beatFinalBoss));
     unawaited(SyncService.instance.sincronizar());
   }
 
@@ -151,9 +174,21 @@ class _HubScreenState extends State<HubScreen> {
               right: 68,
               child: SafeArea(
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([hub.mapView, hub.achievementsOpen, hub.cinematic]),
+                  listenable: Listenable.merge([
+                    hub.mapView,
+                    hub.achievementsOpen,
+                    hub.inventoryOpen,
+                    hub.introCutscene,
+                    hub.graduationCutscene,
+                    hub.cinematic,
+                  ]),
                   builder: (context, child) =>
-                      hub.mapView.value != null || hub.achievementsOpen.value || hub.cinematic.value != null
+                      hub.mapView.value != null ||
+                              hub.achievementsOpen.value ||
+                              hub.inventoryOpen.value ||
+                              hub.introCutscene.value != null ||
+                              hub.graduationCutscene.value != null ||
+                              hub.cinematic.value != null
                           ? const SizedBox.shrink()
                           : child!,
                   child: Row(
@@ -201,6 +236,8 @@ class _HubScreenState extends State<HubScreen> {
               child: SafeArea(child: Center(child: SealNoticeToast(game: hub))),
             ),
           if (_game case final HubGame hub) Positioned.fill(child: HubAchievementWall(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: HubInventoryOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: HubPhoneOverlay(game: hub)),
           if (_game case final HubGame hub)
             Positioned.fill(
               child: ValueListenableBuilder<LessonController?>(
@@ -226,6 +263,8 @@ class _HubScreenState extends State<HubScreen> {
             ),
           if (_game case final HubGame hub) Positioned.fill(child: ZoneUnlockOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: HubIntroCutsceneOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: HubGraduationCutsceneOverlay(game: hub)),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
         ],
@@ -233,9 +272,13 @@ class _HubScreenState extends State<HubScreen> {
     );
   }
 
-  Widget _hideDuringCinematic(HubGame hub, Widget child) => ValueListenableBuilder(
-        valueListenable: hub.cinematic,
-        builder: (context, cine, child) => cine == null ? child! : const SizedBox.shrink(),
+  Widget _hideDuringCinematic(HubGame hub, Widget child) => ListenableBuilder(
+        listenable: Listenable.merge([hub.cinematic, hub.introCutscene, hub.graduationCutscene]),
+        builder: (context, child) => hub.cinematic.value == null &&
+                hub.introCutscene.value == null &&
+                hub.graduationCutscene.value == null
+            ? child!
+            : const SizedBox.shrink(),
         child: child,
       );
 }

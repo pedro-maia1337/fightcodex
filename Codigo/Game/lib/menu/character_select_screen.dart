@@ -1,0 +1,442 @@
+// Tela de escolha de personagem exibida após clicar em JOGAR e antes de
+// carregar o Hub da PUC.
+
+import 'dart:math' as math;
+
+import 'package:flame/cache.dart' show Images;
+import 'package:flame/components.dart' show Vector2;
+import 'package:flame/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../hub/hub_screen.dart';
+import '../settings/settings_widgets.dart';
+import '../shared/audio/ui_sounds.dart';
+import '../shared/player/playable_character.dart';
+import '../sobre/sobre_assets.dart';
+import 'menu_assets.dart';
+
+class CharacterSelectScreen extends StatefulWidget {
+  const CharacterSelectScreen({super.key});
+
+  static const String routeName = '/character-select';
+
+  @override
+  State<CharacterSelectScreen> createState() => _CharacterSelectScreenState();
+}
+
+class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
+  static const int _columns = 5;
+  final FocusNode _focus = FocusNode(debugLabel: 'character-select');
+  late int _selected = _initialIndex();
+
+  int _initialIndex() {
+    final currentId = SelectedCharacterService.instance.current.id;
+    final idx = kPlayableCharacters.indexWhere((c) => c.id == currentId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) {
+    final clamped = index.clamp(0, kPlayableCharacters.length - 1);
+    if (clamped == _selected) return;
+    UiSounds.instance.play(UiSound.move);
+    setState(() => _selected = clamped);
+  }
+
+  void _confirm() {
+    final chosen = kPlayableCharacters[_selected];
+    SelectedCharacterService.instance.select(chosen);
+    UiSounds.instance.play(UiSound.confirm);
+    Navigator.of(context).pushReplacementNamed(HubScreen.routeName);
+  }
+
+  void _back() {
+    UiSounds.instance.play(UiSound.close);
+    Navigator.of(context).pop();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (event is KeyDownEvent) _back();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space) {
+      if (event is KeyDownEvent) _confirm();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.keyD) {
+      _select(_selected + 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
+      _select(_selected - 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyS) {
+      _select(_selected + _columns);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
+      _select(_selected - _columns);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = kPlayableCharacters[_selected];
+    return Focus(
+      focusNode: _focus,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF071A2F),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final layer in MenuAssets.layers)
+              Image.asset(layer, fit: BoxFit.cover, filterQuality: FilterQuality.none),
+            const ColoredBox(color: Color(0xCC050B18)),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final s = math.min(box.maxWidth / 1280, box.maxHeight / 720).clamp(0.65, 1.15);
+                  return Center(
+                    child: SizedBox(
+                      width: math.min(box.maxWidth * 0.94, 1120 * s),
+                      height: math.min(box.maxHeight * 0.92, 640 * s),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: PixelNineSlice(
+                              image: SobreAssets.panel,
+                              centerSlice: const Rect.fromLTWH(32, 32, 128, 128),
+                              spriteScale: 1.05 * s,
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(32 * s, 26 * s, 32 * s, 22 * s),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _header(s),
+                                SizedBox(height: 16 * s),
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        flex: 7,
+                                        child: _CharacterGrid(
+                                          selected: _selected,
+                                          s: s,
+                                          onSelect: _select,
+                                          onDoubleTap: (i) {
+                                            setState(() => _selected = i);
+                                            _confirm();
+                                          },
+                                        ),
+                                      ),
+                                      SizedBox(width: 20 * s),
+                                      Expanded(
+                                        flex: 4,
+                                        child: _PreviewPanel(
+                                          character: chosen,
+                                          s: s,
+                                          onConfirm: _confirm,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(height: 12 * s),
+                                _footer(s),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(double s) {
+    return Row(
+      children: [
+        Text(
+          'ESCOLHA SEU PERSONAGEM',
+          style: pixelText(math.max(17 * s, 11), SettingsColors.accent),
+        ),
+        const Spacer(),
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: _back,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 7 * s),
+              decoration: BoxDecoration(
+                color: SettingsColors.capFill,
+                border: Border.all(color: SettingsColors.blockEdge, width: 2),
+              ),
+              child: Text('ESC VOLTAR', style: pixelText(math.max(9 * s, 7), SettingsColors.text)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _footer(double s) {
+    final style = pixelText(math.max(8.5 * s, 7), SettingsColors.muted);
+    return Row(
+      children: [
+        Text('WASD / SETAS ESCOLHER   ENTER / CLIQUE JOGAR', style: style),
+        const Spacer(),
+        Text('${_selected + 1} / ${kPlayableCharacters.length}', style: style.copyWith(color: SettingsColors.accent)),
+      ],
+    );
+  }
+}
+
+class _CharacterGrid extends StatelessWidget {
+  const _CharacterGrid({
+    required this.selected,
+    required this.s,
+    required this.onSelect,
+    required this.onDoubleTap,
+  });
+
+  final int selected;
+  final double s;
+  final void Function(int) onSelect;
+  final void Function(int) onDoubleTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(12 * s),
+      decoration: BoxDecoration(
+        color: const Color(0xCC060D1E),
+        border: Border.all(color: SettingsColors.blockEdge, width: 2),
+      ),
+      child: GridView.builder(
+        itemCount: kPlayableCharacters.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          crossAxisSpacing: 10 * s,
+          mainAxisSpacing: 10 * s,
+          childAspectRatio: 0.86,
+        ),
+        itemBuilder: (context, index) {
+          final character = kPlayableCharacters[index];
+          final isSelected = index == selected;
+          return MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => onSelect(index),
+              onDoubleTap: () => onDoubleTap(index),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PixelNineSlice(
+                    image: isSelected ? SobreAssets.avatarFrameSelected : SobreAssets.avatarFrame,
+                    centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
+                    spriteScale: 0.45 * s,
+                    fill: isSelected ? const Color(0xFF152749) : const Color(0xFF0A1426),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(8 * s, 8 * s, 8 * s, 6 * s),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: _CharacterPortrait(character: character, height: 76 * s),
+                        ),
+                        SizedBox(height: 4 * s),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            character.name.toUpperCase(),
+                            style: pixelText(
+                              math.max(7.5 * s, 6),
+                              isSelected ? const Color(0xFFFFD54F) : SettingsColors.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PreviewPanel extends StatelessWidget {
+  const _PreviewPanel({
+    required this.character,
+    required this.s,
+    required this.onConfirm,
+  });
+
+  final PlayableCharacter character;
+  final double s;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(18 * s),
+      decoration: BoxDecoration(
+        color: SettingsColors.capFill,
+        border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.all(12 * s),
+              decoration: BoxDecoration(
+                color: const Color(0xFF071124),
+                border: Border.all(color: SettingsColors.blockEdge, width: 1.5),
+              ),
+              child: Center(
+                child: _CharacterPortrait(character: character, height: 190 * s),
+              ),
+            ),
+          ),
+          SizedBox(height: 14 * s),
+          Text(
+            character.name.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: pixelText(math.max(14 * s, 10), const Color(0xFFFFD54F)),
+          ),
+          SizedBox(height: 6 * s),
+          Text(
+            character.role,
+            textAlign: TextAlign.center,
+            style: pixelText(math.max(7.5 * s, 6), SettingsColors.accent),
+          ),
+          SizedBox(height: 12 * s),
+          Text(
+            character.tagline,
+            textAlign: TextAlign.center,
+            style: pixelText(math.max(8 * s, 6.5), SettingsColors.text, height: 1.55),
+          ),
+          SizedBox(height: 16 * s),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: const Key('character-select-play'),
+              onTap: onConfirm,
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: 12 * s),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D),
+                  border: Border.all(color: const Color(0xFFA7F070), width: 2.5),
+                ),
+                child: Text(
+                  'JOGAR COM ${character.name.split(' ').first.toUpperCase()}',
+                  textAlign: TextAlign.center,
+                  style: pixelText(math.max(10 * s, 8), Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CharacterPortrait extends StatelessWidget {
+  const _CharacterPortrait({required this.character, required this.height});
+
+  final PlayableCharacter character;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = character.portraitAsset;
+    if (asset != null) {
+      return Image.asset(
+        asset,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+      );
+    }
+    return _HeroSpritePreview(height: height);
+  }
+}
+
+class _HeroSpritePreview extends StatefulWidget {
+  const _HeroSpritePreview({required this.height});
+
+  final double height;
+
+  @override
+  State<_HeroSpritePreview> createState() => _HeroSpritePreviewState();
+}
+
+class _HeroSpritePreviewState extends State<_HeroSpritePreview> {
+  static final Images _images = Images(prefix: 'assets/shared/player/spritesheets/');
+  Sprite? _sprite;
+
+  @override
+  void initState() {
+    super.initState();
+    _images.load('idle_east.png').then((img) {
+      if (!mounted) return;
+      setState(() {
+        _sprite = Sprite(img, srcPosition: Vector2(98, 107), srcSize: Vector2(60, 93));
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sprite = _sprite;
+    if (sprite == null) return SizedBox(height: widget.height);
+    return SizedBox(
+      height: widget.height,
+      width: widget.height * (60 / 93),
+      child: SpriteWidget(
+        sprite: sprite,
+        paint: Paint()..filterQuality = FilterQuality.none,
+      ),
+    );
+  }
+}
