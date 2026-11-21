@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../menu/menu_screen.dart';
+import '../settings/settings_widgets.dart';
+import '../shared/audio/ui_sounds.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../phases/binary_tree/binary_tree_phase.dart';
 import '../phases/grafos/grafos_game.dart';
@@ -53,11 +56,54 @@ class HubScreen extends StatefulWidget {
 
 class _HubScreenState extends State<HubScreen> {
   late FlameGame _game = _newHub(playIntro: true);
+  final ValueNotifier<bool> _phaseInventoryOpen = ValueNotifier(false);
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onPhaseKey);
     unawaited(SyncService.instance.sincronizar());
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onPhaseKey);
+    _phaseInventoryOpen.dispose();
+    super.dispose();
+  }
+
+  bool _onPhaseKey(KeyEvent event) {
+    if (event is! KeyDownEvent || _game is! PhaseGame) return false;
+    final phase = _game as PhaseGame;
+    if (phase.resultado.value != null || phase.unlockedAchievement.value != null) return false;
+    if (event.logicalKey == LogicalKeyboardKey.keyI) {
+      if (_phaseInventoryOpen.value) {
+        _closePhaseInventory();
+      } else {
+        _openPhaseInventory();
+      }
+      return true;
+    }
+    if (_phaseInventoryOpen.value && event.logicalKey == LogicalKeyboardKey.escape) {
+      _closePhaseInventory();
+      return true;
+    }
+    return false;
+  }
+
+  void _openPhaseInventory() {
+    if (_game is! PhaseGame || _phaseInventoryOpen.value) return;
+    _game.pauseEngine();
+    TouchInput.instance.releaseAll();
+    UiSounds.instance.play(UiSound.open);
+    _phaseInventoryOpen.value = true;
+  }
+
+  void _closePhaseInventory() {
+    if (!_phaseInventoryOpen.value) return;
+    _phaseInventoryOpen.value = false;
+    UiSounds.instance.play(UiSound.close);
+    if (_game is PhaseGame) _game.resumeEngine();
   }
 
   HubGame _newHub({bool playIntro = false, bool playGraduation = false}) => HubGame(
@@ -138,6 +184,7 @@ class _HubScreenState extends State<HubScreen> {
 
   void _backToHub() {
     if (_game is HubGame) return;
+    _phaseInventoryOpen.value = false;
     final beatFinalBoss = _game is PhaseGame &&
         (_game as PhaseGame).isCompleted &&
         (_game as PhaseGame).definition.faseId == grafosPhase.faseId;
@@ -265,6 +312,40 @@ class _HubScreenState extends State<HubScreen> {
           if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubIntroCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubGraduationCutsceneOverlay(game: hub)),
+          if (_game is PhaseGame)
+            Positioned(
+              top: 68,
+              right: 12,
+              child: SafeArea(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _phaseInventoryOpen,
+                  builder: (context, open, _) => open
+                      ? const SizedBox.shrink()
+                      : MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: _openPhaseInventory,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: const Color(0xDD0A1426),
+                                border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+                              ),
+                              child: Text('I  MOCHILA', style: pixelText(8.5, const Color(0xFFFFD54F))),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          if (_game case final PhaseGame phase)
+            Positioned.fill(
+              child: PhaseInventoryOverlay(
+                phase: phase,
+                open: _phaseInventoryOpen,
+                onClose: _closePhaseInventory,
+              ),
+            ),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
         ],

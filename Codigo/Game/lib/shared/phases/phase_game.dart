@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../database/conquista_repository.dart';
 import '../database/progresso_repository.dart';
+import '../player/player.dart';
 import '../progression/progression_service.dart';
 import 'phase_definition.dart';
 
@@ -26,6 +27,9 @@ abstract class PhaseGame extends FlameGame {
 
   /// The phase's victory condition — for a boss phase, the boss is defeated.
   bool get isCompleted;
+
+  /// Jogador ativo dentro da arena do boss (usado pela mochila para curar).
+  Player? get activePlayer => world.children.whereType<Player>().firstOrNull;
 
   /// Conquista ganha agora, na primeira vez que a fase foi concluída. A tela
   /// mostra a animação de desbloqueio enquanto não for null.

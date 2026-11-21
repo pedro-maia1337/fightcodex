@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 
 import 'package:flame/components.dart';
 
+import '../../../hub/phone/hub_shop.dart';
 import '../../../shared/fx/combat_flash.dart';
 import '../../../shared/hud/combat_hud.dart';
 import '../../../shared/player/player.dart';
@@ -1011,7 +1012,9 @@ class AttackDirector extends Component with GameTimeWaits {
     final blowSign = boss.position.x >= player.position.x ? 1.0 : -1.0;
     // Golpe 2 do combo é o finalizador, como na Árvore.
     final heavy = player.attack.swing == SwordSwing.second;
-    if (boss.takeDamage(heavy ? bossFinisherDamage : bossSwingDamage)) {
+    final damage = (heavy ? bossFinisherDamage : bossSwingDamage) +
+        PlayerCombatBonuses.instance.bonusDamage;
+    if (boss.takeDamage(damage)) {
       boss.hitReact();
       final at = Vector2(boss.position.x, boss.visibleFootY - 80);
       _spawnFlash(CombatFlash.hit(at));

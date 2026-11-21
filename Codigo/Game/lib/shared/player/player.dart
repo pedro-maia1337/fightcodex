@@ -280,6 +280,15 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   bool get isDefeated => hp <= 0;
 
+  /// Recupera até [amount] pontos de vida sem ultrapassar [maxHp].
+  /// Retorna quantos pontos foram efetivamente restaurados.
+  int heal(int amount) {
+    if (isDefeated || amount <= 0 || hp >= maxHp) return 0;
+    final before = hp;
+    hp = math.min(maxHp, hp + amount);
+    return hp - before;
+  }
+
   double _invulnerableRemaining = 0;
   bool get isInvulnerable => _invulnerableRemaining > 0;
 

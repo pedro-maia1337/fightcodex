@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 
 import '../../settings/settings_widgets.dart';
 import '../../shared/audio/ui_sounds.dart';
+import '../../shared/phases/phase_game.dart';
 import '../../shared/player/player_combat_config.dart';
 import '../hub_game.dart';
 import '../phone/hub_shop.dart';
+import '../quests/hub_quests.dart';
 import 'hub_inventory.dart';
 
 // Paleta da mochila em pixel art (lona azul-marinho + couro marrom + fivelas douradas).
@@ -35,15 +37,62 @@ class HubInventoryOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: game.inventoryOpen,
-      builder: (context, open, _) => open ? _BackpackScreen(game: game) : const SizedBox.shrink(),
+      builder: (context, open, _) => open
+          ? _BackpackScreen(
+              inventory: game.inventory,
+              quests: game.quests,
+              onClose: game.closeInventory,
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Mesma mochila aberta durante uma luta contra boss (tecla I ou botão MOCHILA).
+class PhaseInventoryOverlay extends StatelessWidget {
+  const PhaseInventoryOverlay({
+    super.key,
+    required this.phase,
+    required this.open,
+    required this.onClose,
+  });
+
+  final PhaseGame phase;
+  final ValueNotifier<bool> open;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: open,
+      builder: (context, isOpen, _) {
+        if (!isOpen) return const SizedBox.shrink();
+        final player = phase.activePlayer;
+        return _BackpackScreen(
+          inventory: HubInventoryService.instance,
+          onClose: onClose,
+          onHealInBattle: player?.heal,
+          battleHp: player == null ? null : () => (player.hp, player.maxHp),
+        );
+      },
     );
   }
 }
 
 class _BackpackScreen extends StatefulWidget {
-  const _BackpackScreen({required this.game});
+  const _BackpackScreen({
+    required this.inventory,
+    required this.onClose,
+    this.quests,
+    this.onHealInBattle,
+    this.battleHp,
+  });
 
-  final HubGame game;
+  final HubInventoryService inventory;
+  final HubQuestService? quests;
+  final VoidCallback onClose;
+  final int Function(int amount)? onHealInBattle;
+  final (int, int) Function()? battleHp;
 
   @override
   State<_BackpackScreen> createState() => _BackpackScreenState();
@@ -66,7 +115,10 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
   }
 
   void _useSelected(InventoryItem item) {
-    final (ok, msg) = widget.game.inventory.useOrEquip(item.id);
+    final (ok, msg) = widget.inventory.useOrEquip(
+      item.id,
+      onHealInBattle: widget.onHealInBattle,
+    );
     UiSounds.instance.play(ok ? UiSound.confirm : UiSound.error);
     setState(() {
       _feedback = msg;
@@ -76,8 +128,9 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
 
   List<InventoryItem> _currentItems() {
     final result = <InventoryItem>[];
-    final active = widget.game.quests.active;
-    if (active != null && widget.game.quests.hasItem) {
+    final quests = widget.quests;
+    final active = quests?.active;
+    if (quests != null && active != null && quests.hasItem) {
       result.add(
         InventoryItem(
           id: 'quest:${active.id}',
@@ -88,19 +141,20 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
         ),
       );
     }
-    result.addAll(widget.game.inventory.items);
+    result.addAll(widget.inventory.items);
     return result;
   }
 
   @override
   Widget build(BuildContext context) {
-    final game = widget.game;
+    final listenables = <Listenable>[widget.inventory, ?widget.quests];
     return ListenableBuilder(
-      listenable: Listenable.merge([game.quests, game.inventory]),
+      listenable: Listenable.merge(listenables),
       builder: (context, _) {
         final heldItems = _currentItems();
         const totalSlots = HubInventoryService.kBackpackCapacity;
         final selected = _selectedSlot < heldItems.length ? heldItems[_selectedSlot] : null;
+        final hpPair = widget.battleHp?.call();
 
         return LayoutBuilder(
           builder: (context, box) {
@@ -117,7 +171,7 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
                   children: [
                     Positioned.fill(
                       child: GestureDetector(
-                        onTap: game.closeInventory,
+                        onTap: widget.onClose,
                         child: Opacity(
                           opacity: fade,
                           child: const ColoredBox(color: SettingsColors.dim),
@@ -194,7 +248,7 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
                                               final item = index < heldItems.length ? heldItems[index] : null;
                                               return _BackpackSlot(
                                                 item: item,
-                                                equipped: item != null && game.inventory.isEquipped(item.id),
+                                                equipped: item != null && widget.inventory.isEquipped(item.id),
                                                 selected: index == _selectedSlot,
                                                 s: s,
                                                 onTap: () => setState(() {
@@ -221,7 +275,7 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
                                         SizedBox(height: 8 * s),
                                         _ItemDetailPocket(
                                           item: selected,
-                                          equipped: selected != null && game.inventory.isEquipped(selected.id),
+                                          equipped: selected != null && widget.inventory.isEquipped(selected.id),
                                           isEmptyBag: heldItems.isEmpty,
                                           s: s,
                                           onAction: selected == null ? null : () => _useSelected(selected),
@@ -233,8 +287,10 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
                                 SizedBox(height: 10 * s),
                                 _BackpackFooter(
                                   bonusDamage: PlayerCombatBonuses.instance.bonusDamage,
-                                  totalHp: playerMaxHp + PlayerCombatBonuses.instance.bonusHp,
-                                  onClose: game.closeInventory,
+                                  hpLabel: hpPair != null
+                                      ? '${hpPair.$1}/${hpPair.$2}'
+                                      : '${playerMaxHp + PlayerCombatBonuses.instance.bonusHp}',
+                                  onClose: widget.onClose,
                                   s: s,
                                 ),
                               ],
@@ -597,13 +653,13 @@ class _ItemDetailPocket extends StatelessWidget {
 class _BackpackFooter extends StatelessWidget {
   const _BackpackFooter({
     required this.bonusDamage,
-    required this.totalHp,
+    required this.hpLabel,
     required this.onClose,
     required this.s,
   });
 
   final int bonusDamage;
-  final int totalHp;
+  final String hpLabel;
   final VoidCallback onClose;
   final double s;
 
@@ -613,7 +669,7 @@ class _BackpackFooter extends StatelessWidget {
     return Row(
       children: [
         Text(
-          'DANO +$bonusDamage  •  VIDA $totalHp',
+          'DANO +$bonusDamage  •  VIDA $hpLabel',
           style: style.copyWith(color: const Color(0xFFA7F070)),
         ),
         const Spacer(),

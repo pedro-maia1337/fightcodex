@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'hub/hub_screen.dart';
+import 'hub/inventory/hub_inventory.dart';
 import 'menu/character_select_screen.dart';
 import 'menu/menu_screen.dart';
 import 'phases/phase_registry.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GameSettings.instance.load();
   await SelectedCharacterService.instance.load();
+  await HubInventoryService.instance.load();
   unawaited(UiSounds.instance.load());
   unawaited(ProgressionService.instance.start(campanhaPadrao));
   unawaited(SyncService.instance.start());

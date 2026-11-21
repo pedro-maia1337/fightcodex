@@ -129,8 +129,8 @@ class HubGame extends FlameGame
   /// Mini-missões dos alunos com recompensa em moedas.
   late final HubQuestService quests = HubQuestService(perfilRepository: perfilRepository);
 
-  /// Mochila de itens atualmente carregados (pronta para compras futuras).
-  final HubInventoryService inventory = HubInventoryService();
+  /// Mochila de itens atualmente carregados (compartilhada com as lutas contra bosses).
+  HubInventoryService get inventory => HubInventoryService.instance;
 
   /// Sprite do item de missão flutuando no campus quando a coleta é num local.
   final QuestPickupComponent questPickup = QuestPickupComponent();

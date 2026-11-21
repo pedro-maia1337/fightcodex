@@ -175,6 +175,22 @@ void main() {
       expect(reloaded.isEquipped('shop_espada_grafos'), isTrue);
       expect(PlayerCombatBonuses.instance.bonusDamage, 2);
       expect(PlayerCombatBonuses.instance.bonusHp, 1);
+
+      // Uso de poção durante uma luta contra boss cura a vida atual imediatamente
+      reloaded.addItem(kShopCatalog.firstWhere((i) => i.id == 'shop_elixir_vida').toInventoryItem());
+      var battleHp = 3;
+      const battleMaxHp = 6;
+      final (healedOk, _) = reloaded.useOrEquip(
+        'shop_elixir_vida',
+        onHealInBattle: (amount) {
+          final before = battleHp;
+          battleHp = (battleHp + amount).clamp(0, battleMaxHp);
+          return battleHp - before;
+        },
+      );
+      expect(healedOk, isTrue);
+      expect(battleHp, 5);
+      expect(reloaded.items.any((e) => e.id == 'shop_elixir_vida'), isFalse);
     });
   });
 

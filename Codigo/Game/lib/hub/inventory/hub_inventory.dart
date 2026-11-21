@@ -67,6 +67,8 @@ class InventoryItem {
 class HubInventoryService extends ChangeNotifier {
   HubInventoryService({this.persist = true});
 
+  static final HubInventoryService instance = HubInventoryService();
+
   static const int kBackpackCapacity = 12;
   static const int kMaxBonusHp = 5;
   static const String _storageKey = 'hub.inventory.items';
@@ -129,8 +131,13 @@ class HubInventoryService extends ChangeNotifier {
   }
 
   /// Equipa/desequipa uma espada ou consome uma poção da mochila.
+  /// Quando [onHealInBattle] é informado (durante uma luta contra boss), a poção
+  /// cura a vida atual imediatamente; se já estiver cheia, aumenta a vida máxima.
   /// Retorna `(ok, mensagem)` para feedback imediato na UI.
-  (bool, String) useOrEquip(String id) {
+  (bool, String) useOrEquip(
+    String id, {
+    int Function(int amount)? onHealInBattle,
+  }) {
     final idx = _items.indexWhere((e) => e.id == id);
     if (idx < 0) return (false, 'ITEM NÃO ENCONTRADO.');
     final shop = shopItemById(id);
@@ -151,7 +158,25 @@ class HubInventoryService extends ChangeNotifier {
       return (true, '${shop.name.toUpperCase()} EQUIPADA (${shop.statBadge})!');
     }
 
-    // Poção consumível: aumenta vida máxima até o limite.
+    // Poção consumível em combate: cura a vida atual primeiro!
+    if (onHealInBattle != null) {
+      final healed = onHealInBattle(shop.hpBonus);
+      if (healed > 0) {
+        removeItem(id, quantity: 1);
+        return (true, '+$healed VIDA RECUPERADA!');
+      }
+      if (_consumedHpBonus >= kMaxBonusHp) {
+        return (false, 'VIDA JÁ ESTÁ NO MÁXIMO!');
+      }
+      final nextHp = (_consumedHpBonus + shop.hpBonus).clamp(0, kMaxBonusHp);
+      final gained = nextHp - _consumedHpBonus;
+      _consumedHpBonus = nextHp;
+      removeItem(id, quantity: 1);
+      onHealInBattle(gained);
+      return (true, '+$gained VIDA MÁXIMA APLICADA!');
+    }
+
+    // Poção consumível no hub: aumenta vida máxima até o limite.
     if (_consumedHpBonus >= kMaxBonusHp) {
       return (false, 'VIDA MÁXIMA JÁ ESTÁ NO LIMITE (+$kMaxBonusHp)!');
     }

@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 
+import '../../../hub/phone/hub_shop.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/cinematic/arena_dim.dart';
 import '../../../shared/fx/cinematic/cinematic_overlay.dart';
@@ -890,7 +891,8 @@ class CartographerDirector extends Component {
     }
     final heavy = player.attack.swing == SwordSwing.second;
     final critical = _critical;
-    var damage = heavy ? cartographerFinisherDamage : cartographerSwingDamage;
+    var damage = (heavy ? cartographerFinisherDamage : cartographerSwingDamage) +
+        PlayerCombatBonuses.instance.bonusDamage;
     if (critical) {
       damage *= criticalMultiplier;
       _critical = false;
