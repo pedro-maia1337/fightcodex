@@ -103,16 +103,29 @@ class _NpcDialogOverlayState extends State<NpcDialogOverlay> with SingleTickerPr
                   left: margin,
                   right: margin,
                   bottom: margin + boxH + 18 * s,
-                  child: ListenableBuilder(
-                    listenable: controller,
-                    builder: (context, _) => AnimatedOpacity(
-                      opacity: controller.typing ? 0 : 1,
-                      duration: const Duration(milliseconds: 180),
-                      child: IgnorePointer(
-                        ignoring: controller.typing,
-                        child: Center(child: _Options(controller: controller, s: s)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.script.itemIcon != null) ...[
+                        _QuestItemBadge(
+                          iconPath: controller.script.itemIcon!,
+                          label: controller.script.itemLabel ?? '',
+                          s: s,
+                        ),
+                        SizedBox(height: 12 * s),
+                      ],
+                      ListenableBuilder(
+                        listenable: controller,
+                        builder: (context, _) => AnimatedOpacity(
+                          opacity: controller.typing ? 0 : 1,
+                          duration: const Duration(milliseconds: 180),
+                          child: IgnorePointer(
+                            ignoring: controller.typing,
+                            child: Center(child: _Options(controller: controller, s: s)),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 Positioned(
@@ -257,6 +270,67 @@ class _PlayerIdlePortraitState extends State<_PlayerIdlePortrait> {
         animation: animation,
         animationTicker: _ticker!,
         paint: Paint()..filterQuality = FilterQuality.none,
+      ),
+    );
+  }
+}
+
+class _QuestItemBadge extends StatelessWidget {
+  const _QuestItemBadge({
+    required this.iconPath,
+    required this.label,
+    required this.s,
+  });
+
+  final String iconPath;
+  final String label;
+  final double s;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 16 * s, vertical: 10 * s),
+      decoration: BoxDecoration(
+        color: const Color(0xEB0A1426),
+        border: Border.all(color: const Color(0xFFFFD54F), width: 2 * s),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0x88000000),
+            blurRadius: 12 * s,
+            offset: Offset(0, 4 * s),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48 * s,
+            height: 48 * s,
+            padding: EdgeInsets.all(4 * s),
+            decoration: BoxDecoration(
+              color: const Color(0xFF050B18),
+              border: Border.all(color: const Color(0xFF3E5A82), width: 1.5 * s),
+            ),
+            child: Image.asset(
+              iconPath,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.none,
+            ),
+          ),
+          if (label.isNotEmpty) ...[
+            SizedBox(width: 12 * s),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'PressStart2P',
+                fontSize: 11 * s,
+                color: const Color(0xFFFFD54F),
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

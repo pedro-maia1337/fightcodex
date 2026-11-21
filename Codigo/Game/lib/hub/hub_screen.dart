@@ -31,6 +31,7 @@ import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
 import 'progression/zone_unlock_overlay.dart';
+import 'quests/hub_quest_hud.dart';
 import 'quiz/quiz_controller.dart';
 import 'quiz/quiz_overlay.dart';
 import 'time/hub_clock_widget.dart';
@@ -69,6 +70,9 @@ class _HubScreenState extends State<HubScreen> {
         _openPhase(() => _newLogic());
       case DialogAction.learn:
       case DialogAction.quiz:
+      case DialogAction.acceptQuest:
+      case DialogAction.collectQuestItem:
+      case DialogAction.completeQuest:
       case DialogAction.close:
         break;
     }
@@ -213,6 +217,12 @@ class _HubScreenState extends State<HubScreen> {
                 builder: (context, quiz, _) =>
                     quiz == null ? const SizedBox.shrink() : QuizOverlay(key: ObjectKey(quiz), controller: quiz),
               ),
+            ),
+          if (_game case final HubGame hub)
+            Positioned(
+              bottom: 16,
+              left: 16,
+              child: SafeArea(child: HubQuestHud(game: hub)),
             ),
           if (_game case final HubGame hub) Positioned.fill(child: ZoneUnlockOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),

@@ -99,7 +99,7 @@ class HubMapPainter extends CustomPainter {
 
     final goal = nav.goal;
     final dest = nav.destination;
-    if (goal != null && dest != null && dest.kind != DestinationKind.professor) {
+    if (goal != null && dest != null && dest.kind != DestinationKind.professor && dest.kind != DestinationKind.quest) {
       _pin(canvas, t, goal, frame, time, kGoalColor, markerScale);
     }
     if (c != null && c.hover != null) {
@@ -119,6 +119,20 @@ class HubMapPainter extends CustomPainter {
       final targeted = dest?.npc == npc;
       final selected = c != null && c.hover == null && c.entries.isNotEmpty && c.entries[c.selected].npc == npc;
       _professor(canvas, t, feet, face, image, frame, time, markerScale, highlight: targeted || selected);
+    }
+
+    final questObj = game.questMapObjective;
+    if (questObj != null) {
+      _questObjective(
+        canvas,
+        t,
+        questObj.position,
+        questObj.label,
+        questObj.isPickup,
+        frame,
+        time,
+        markerScale,
+      );
     }
 
     _player(canvas, t, time);
@@ -263,6 +277,66 @@ class HubMapPainter extends CustomPainter {
     canvas.drawCircle(head, r + 1.5 * k, Paint()..color = kRouteOutline);
     canvas.drawCircle(head, r, Paint()..color = color.withValues(alpha: ghost ? 0.7 : 1));
     canvas.drawCircle(head, r * 0.38, Paint()..color = kRouteOutline);
+  }
+
+  void _questObjective(
+    Canvas canvas,
+    MapTransform t,
+    Offset world,
+    String label,
+    bool isPickup,
+    Rect frame,
+    double time,
+    double k,
+  ) {
+    final color = isPickup ? kRouteColor : kPreviewColor;
+    final raw = t.toCanvas(world);
+    final r = (_full ? 10.0 : 8.0);
+    final (p, clamped) = _clampToFrame(raw, frame, r + 6);
+    final pulse = (time * 1.4) % 1;
+
+    if (!clamped) {
+      canvas.drawCircle(
+        p,
+        r + 3 + 12 * pulse,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2 * k
+          ..color = color.withValues(alpha: 1 - pulse),
+      );
+    } else {
+      final dir = (raw - p).direction;
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(dir);
+      final arrow = Path()
+        ..moveTo(r + 7, 0)
+        ..lineTo(r + 1, -4.5)
+        ..lineTo(r + 1, 4.5)
+        ..close();
+      canvas.drawPath(arrow, Paint()..color = color);
+      canvas.restore();
+    }
+
+    final diamond = Path()
+      ..moveTo(p.dx, p.dy - r)
+      ..lineTo(p.dx + r, p.dy)
+      ..lineTo(p.dx, p.dy + r)
+      ..lineTo(p.dx - r, p.dy)
+      ..close();
+    canvas.drawPath(diamond, Paint()..color = kRouteOutline);
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..color = color,
+    );
+    canvas.drawCircle(p, r * 0.35, Paint()..color = color);
+
+    if (_full) {
+      _label(canvas, p + Offset(0, r + 8), label, color, 9);
+    }
   }
 
   void _professor(

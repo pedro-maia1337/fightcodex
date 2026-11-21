@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'local_database.dart';
 import 'sync_pendente_repository.dart';
 
@@ -126,6 +128,9 @@ class QuizRepository {
 class PerfilRepository {
   const PerfilRepository([this._db]);
 
+  /// Notifica o HUD de moedas sempre que o saldo local é alterado (ex.: mini-missões).
+  static final ValueNotifier<int> saldoAtualizado = ValueNotifier(0);
+
   final LocalDatabase? _db;
 
   Future<String?> nome() async {
@@ -140,5 +145,14 @@ class PerfilRepository {
     if (db == null) return 0;
     final rows = await db.query('perfil', columns: ['saldo'], limit: 1);
     return rows.isEmpty ? 0 : (rows.first['saldo'] as int? ?? 0);
+  }
+
+  Future<int> adicionarSaldo(int valor) async {
+    if (valor <= 0) return saldo();
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return 0;
+    await db.rawUpdate('UPDATE perfil SET saldo = saldo + ?', [valor]);
+    saldoAtualizado.value++;
+    return saldo();
   }
 }

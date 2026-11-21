@@ -160,6 +160,7 @@ flutter:
     - assets/SpritesNPC/ane/individual/idle_down/
     - assets/SpritesNPC/ane/individual/idle_up/
     - assets/hub/audio/
+    - assets/hub/items/
     - assets/database/migrations/
     - assets/achievements/
     - assets/hub/assetsPuc/

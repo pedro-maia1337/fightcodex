@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../shared/audio/ui_sounds.dart';
+import '../quests/hub_quests.dart';
 import '../time/hub_time.dart';
 import 'typewriter.dart';
 
@@ -16,6 +17,15 @@ enum DialogAction {
   fightLinkedListBoss,
   fightGraphsBoss,
   fightLogicBoss,
+
+  /// Aceita uma mini-missão oferecida por um aluno.
+  acceptQuest,
+
+  /// Coleta o item de uma mini-missão com o NPC responsável (ex.: professor Silvio).
+  collectQuestItem,
+
+  /// Conclui a entrega de uma mini-missão e recebe moedas.
+  completeQuest,
 
   /// Apenas encerra a conversa (NPCs alunos ou professor ainda bloqueado).
   close,
@@ -37,6 +47,8 @@ class NpcDialogScript {
     required this.portrait,
     required this.text,
     required this.options,
+    this.itemIcon,
+    this.itemLabel,
   });
 
   final String speaker;
@@ -45,6 +57,8 @@ class NpcDialogScript {
   final String portrait;
   final String text;
   final List<DialogOption> options;
+  final String? itemIcon;
+  final String? itemLabel;
 }
 
 const Map<String, NpcDialogScript> kNpcDialogs = {
@@ -317,6 +331,52 @@ NpcDialogScript lockedProfessorDialog(NpcDialogScript teacher, String requiremen
         'primeiro em $requirement. Volte aqui assim que concluir!',
     options: const [
       DialogOption('Entendi, vou lá primeiro!', DialogAction.close),
+    ],
+  );
+}
+
+/// Oferta de mini-missão por um aluno do campus.
+NpcDialogScript questOfferDialog(NpcDialogScript base, HubQuest quest) {
+  return NpcDialogScript(
+    speaker: base.speaker,
+    role: '${base.role} • MISSÃO',
+    portrait: base.portrait,
+    text: quest.offerText,
+    itemIcon: quest.itemIcon,
+    itemLabel: 'ITEM: ${quest.itemName.toUpperCase()}',
+    options: [
+      DialogOption(quest.acceptLabel, DialogAction.acceptQuest),
+      const DialogOption('Agora não', DialogAction.close),
+    ],
+  );
+}
+
+/// Coleta do item de mini-missão com um NPC do campus (ex.: Silvio).
+NpcDialogScript questPickupDialog(NpcDialogScript base, HubQuest quest) {
+  return NpcDialogScript(
+    speaker: base.speaker,
+    role: '${base.role} • MISSÃO',
+    portrait: base.portrait,
+    text: quest.pickupText ?? 'Aqui está o item ${quest.itemName}. Pode levar para ${quest.target}!',
+    itemIcon: quest.itemIcon,
+    itemLabel: 'PEGAR: ${quest.itemName.toUpperCase()}',
+    options: [
+      DialogOption(quest.pickupLabel ?? 'Pegar ${quest.itemName}', DialogAction.collectQuestItem),
+    ],
+  );
+}
+
+/// Entrega de mini-missão com recompensa em moedas.
+NpcDialogScript questDeliveryDialog(NpcDialogScript base, HubQuest quest) {
+  return NpcDialogScript(
+    speaker: base.speaker,
+    role: '${base.role} • MISSÃO',
+    portrait: base.portrait,
+    text: quest.deliveryText,
+    itemIcon: quest.itemIcon,
+    itemLabel: 'ENTREGAR: ${quest.itemName.toUpperCase()}',
+    options: [
+      DialogOption(quest.deliverLabel, DialogAction.completeQuest),
     ],
   );
 }

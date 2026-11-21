@@ -26,12 +26,14 @@ class _HubCoinsState extends State<HubCoins> {
   void initState() {
     super.initState();
     _sync.addListener(_carregar);
+    PerfilRepository.saldoAtualizado.addListener(_carregar);
     _carregar();
   }
 
   @override
   void dispose() {
     _sync.removeListener(_carregar);
+    PerfilRepository.saldoAtualizado.removeListener(_carregar);
     super.dispose();
   }
 

@@ -21,7 +21,7 @@ const double kRetargetInterval = 0.6;
 
 const double kArrivalNoticeSeconds = 3;
 
-enum DestinationKind { professor, place, point }
+enum DestinationKind { professor, place, point, quest }
 
 class NavDestination {
   NavDestination.place(HubPlace this.place, Offset position)
@@ -44,6 +44,12 @@ class NavDestination {
         npc = null,
         face = null,
         _position = position;
+
+  NavDestination.quest(this.label, {this.npc, Offset? position})
+      : kind = DestinationKind.quest,
+        place = null,
+        face = null,
+        _position = position ?? Offset.zero;
 
   final DestinationKind kind;
   final String label;

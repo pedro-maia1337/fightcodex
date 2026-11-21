@@ -23,6 +23,7 @@ import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
 import 'dialog/npc_context_dialog.dart';
 import 'dialog/npc_dialog.dart';
+import 'dialog/npc_pair_chat.dart';
 import 'layer_renderer.dart';
 import 'lesson/lesson_controller.dart';
 import 'lesson/lessons.dart';
@@ -36,7 +37,10 @@ import 'progression/hub_seals.dart';
 import 'progression/hub_zones.dart';
 import 'time/ambient_lighting.dart';
 import 'time/hub_time.dart';
+import 'time/npc_schedule.dart';
 import 'progression/zone_unlock_cinematic.dart';
+import 'quests/hub_quests.dart';
+import 'quests/quest_pickup_component.dart';
 import 'quiz/quiz_controller.dart';
 
 const double kZoom = 2.5;
@@ -100,6 +104,12 @@ class HubGame extends FlameGame
   /// Horário do campus. Para enquanto o jogador está em diálogo, aula, prova ou mapa.
   final HubClock time = HubClock();
 
+  /// Mini-missões dos alunos com recompensa em moedas.
+  late final HubQuestService quests = HubQuestService(perfilRepository: perfilRepository);
+
+  /// Sprite do item de missão flutuando no campus quando a coleta é num local.
+  final QuestPickupComponent questPickup = QuestPickupComponent();
+
   final ValueNotifier<bool> touchLocked = ValueNotifier(false);
 
   final ValueNotifier<ZoneUnlockCinematic?> cinematic = ValueNotifier(null);
@@ -119,6 +129,9 @@ class HubGame extends FlameGame
 
   NpcComponent? _touching;
   final Map<String, int> _dialogTurns = {};
+  final Map<String, int> _pairChatTurns = {};
+  double _pairChatCheckTimer = 1.5;
+  double _rewardNoticeTimer = 0;
 
   MapData? mapData;
   CollisionMap? collision;
@@ -161,6 +174,7 @@ class HubGame extends FlameGame
 
     final npcsFuture = const NpcRepository().findAll();
     await time.load();
+    await quests.load();
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
@@ -210,12 +224,14 @@ class HubGame extends FlameGame
 
     final map = await HubMap.build(this, onArrive: _onArrive);
     world.add(RouteTrailComponent()..priority = 1);
+    world.add(questPickup);
     hubMap.value = map;
     final startV = map.nav.nearestVertex(playerFeet);
     _playerNavComponent = startV == null ? null : map.nav.component[startV];
     for (final npc in npcs) {
       npc.ensureReachable();
     }
+    _trackActiveQuestRoute();
   }
 
   @override
@@ -330,6 +346,11 @@ class HubGame extends FlameGame
       _noticeTimer -= dt;
       if (_noticeTimer <= 0) sealNotice.value = null;
     }
+    if (_rewardNoticeTimer > 0) {
+      _rewardNoticeTimer -= dt;
+      if (_rewardNoticeTimer <= 0) quests.clearRewardNotice();
+    }
+    _tickPairChats(dt);
     if (cinematic.value == null && _revealQueue.isNotEmpty && _sinceLoad >= kRevealDelay && !inputLocked) {
       _startReveal();
     }
@@ -441,22 +462,139 @@ class HubGame extends FlameGame
     _touching = touching;
   }
 
+  void _tickPairChats(double dt) {
+    if (inputLocked || npcs.length < 2) return;
+    _pairChatCheckTimer -= dt;
+    if (_pairChatCheckTimer > 0) return;
+    _pairChatCheckTimer = 1.4;
+
+    final view = camera.visibleWorldRect.inflate(40);
+    for (var i = 0; i < npcs.length; i++) {
+      final a = npcs[i];
+      if (!a.canPairChat || !view.contains(a.position.toOffset())) continue;
+      for (var j = i + 1; j < npcs.length; j++) {
+        final b = npcs[j];
+        if (!b.canPairChat || !view.contains(b.position.toOffset())) continue;
+        if (a.position.distanceTo(b.position) > 46) continue;
+        final key = a.npc.nome.compareTo(b.npc.nome) <= 0 ? '${a.npc.nome}|${b.npc.nome}' : '${b.npc.nome}|${a.npc.nome}';
+        final turn = _pairChatTurns[key] ?? 0;
+        _pairChatTurns[key] = turn + 1;
+        final (lineA, lineB) = resolvePairChat(a.npc.nome, b.npc.nome, turn: turn);
+        a.startPairChat(b.position, lineA, delay: 0);
+        b.startPairChat(a.position, lineB, delay: 2.1);
+        return;
+      }
+    }
+  }
+
+  NpcComponent? _npcNamed(String name) {
+    for (final npc in npcs) {
+      if (npc.npc.nome == name && npc.isMounted) return npc;
+    }
+    return null;
+  }
+
+  /// Posição e rótulo do objetivo atual da mini-missão para exibir no mapa e minimapa.
+  ({Offset position, String label, bool isPickup})? get questMapObjective {
+    final active = quests.active;
+    if (active == null) return null;
+    if (!quests.hasItem) {
+      if (active.pickupNpc != null) {
+        final npc = _npcNamed(active.pickupNpc!);
+        if (npc == null) return null;
+        return (
+          position: Offset(npc.position.x, npc.position.y - kNpcFootH / 2),
+          label: 'PEGAR: ${active.itemName.toUpperCase()} (${active.pickupNpc!.toUpperCase()})',
+          isPickup: true,
+        );
+      }
+      final spot = questPickup.worldCenter ?? _placeWorldOffset(active.pickupPlace);
+      if (spot == null) return null;
+      return (
+        position: spot,
+        label: 'PEGAR: ${active.itemName.toUpperCase()} (${active.pickupPlace!})',
+        isPickup: true,
+      );
+    }
+    final target = _npcNamed(active.target);
+    if (target == null) return null;
+    return (
+      position: Offset(target.position.x, target.position.y - kNpcFootH / 2),
+      label: 'ENTREGAR: ${active.target.toUpperCase()}',
+      isPickup: false,
+    );
+  }
+
+  Offset? _placeWorldOffset(String? placeName) {
+    final place = placeNamed(placeName);
+    final data = mapData;
+    if (place == null || data == null) return null;
+    final snapped = snapToReachable(
+      Vector2(place.tileX * data.tileWidth * kMapScale, place.tileY * data.tileHeight * kMapScale),
+    );
+    return Offset(snapped.x, snapped.y);
+  }
+
+  void _trackActiveQuestRoute() {
+    final nav = hubMap.value?.navigator;
+    final active = quests.active;
+    if (nav == null || active == null) return;
+    if (!quests.hasItem) {
+      if (active.pickupNpc != null) {
+        final npc = _npcNamed(active.pickupNpc!);
+        if (npc != null) {
+          nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupNpc!.toUpperCase()}', npc: npc), playerFeet);
+        }
+        return;
+      }
+      final spot = questPickup.worldCenter ?? _placeWorldOffset(active.pickupPlace);
+      if (spot != null) {
+        nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupPlace!}', position: spot), playerFeet);
+      }
+      return;
+    }
+    final target = _npcNamed(active.target);
+    if (target != null) {
+      nav.navigateTo(NavDestination.quest('ENTREGAR: ${active.target.toUpperCase()}', npc: target), playerFeet);
+    }
+  }
+
+  void collectQuestItem() {
+    if (quests.active == null || quests.hasItem) return;
+    _rewardNoticeTimer = 3.2;
+    quests.collectActiveItem();
+    _trackActiveQuestRoute();
+  }
+
   void _openDialog(NpcComponent npc) {
     final base = kNpcDialogs[npc.npc.nome];
     if (base == null || isNpcSealed(npc.npc)) return;
     final locked = lockedZoneForNpc(npc.npc);
-    final turn = _dialogTurns[npc.npc.nome] ?? 0;
-    _dialogTurns[npc.npc.nome] = turn + 1;
-    final script = locked != null
-        ? lockedProfessorDialog(base, requirementFor(locked))
-        : resolveNpcDialog(
-            npcName: npc.npc.nome,
-            base: base,
-            time: time.value,
-            stop: npc.currentStop,
-            progression: progression,
-            turn: turn,
-          );
+    final pickup = quests.pickupFor(npc.npc.nome);
+    final delivery = locked == null && pickup == null ? quests.deliveryFor(npc.npc.nome) : null;
+    final offer = locked == null && pickup == null && delivery == null ? quests.offerFor(npc.npc.nome) : null;
+
+    final NpcDialogScript script;
+    if (pickup != null) {
+      script = questPickupDialog(base, pickup);
+    } else if (locked != null) {
+      script = lockedProfessorDialog(base, requirementFor(locked));
+    } else if (delivery != null) {
+      script = questDeliveryDialog(base, delivery);
+    } else if (offer != null) {
+      script = questOfferDialog(base, offer);
+    } else {
+      final turn = _dialogTurns[npc.npc.nome] ?? 0;
+      _dialogTurns[npc.npc.nome] = turn + 1;
+      script = resolveNpcDialog(
+        npcName: npc.npc.nome,
+        base: base,
+        time: time.value,
+        stop: npc.currentStop,
+        progression: progression,
+        turn: turn,
+      );
+    }
     UiSounds.instance.play(UiSound.open);
     dialog.value = NpcDialogController(
       script,
@@ -467,6 +605,22 @@ class HubGame extends FlameGame
             openLesson(npc.npc);
           case DialogAction.quiz:
             openQuiz(npc.npc);
+          case DialogAction.acceptQuest:
+            if (offer != null) {
+              _rewardNoticeTimer = 3.2;
+              quests.accept(offer);
+              _trackActiveQuestRoute();
+            }
+          case DialogAction.collectQuestItem:
+            if (pickup != null) collectQuestItem();
+          case DialogAction.completeQuest:
+            if (delivery != null) {
+              _rewardNoticeTimer = 3.8;
+              if (hubMap.value?.navigator.destination?.kind == DestinationKind.quest) {
+                hubMap.value?.navigator.clear();
+              }
+              unawaited(quests.completeActive());
+            }
           case DialogAction.close:
             break;
           default:

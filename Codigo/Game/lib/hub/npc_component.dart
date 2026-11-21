@@ -274,6 +274,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   double _barkTimer = 0;
   double _barkCooldown = 0;
   int _barkTurn = 0;
+  String? _pendingBark;
+  double _pendingBarkDelay = 0;
+  double _pairChatTimer = 0;
+  double _pairChatCooldown = 0;
+  double _markerPhase = 0;
   TextPainter? _barkPainter;
   final Paint _barkBg = Paint()..isAntiAlias = false;
   final Paint _barkBorder = Paint()
@@ -284,6 +289,34 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   NpcStop? get currentStop => _stop;
 
   bool get hasLeftCampus => _leftCampus;
+
+  /// Verdadeiro se este NPC aluno pode iniciar uma conversa em dupla agora.
+  bool get canPairChat =>
+      isMounted &&
+      !_leftCampus &&
+      !_attending &&
+      !_traveling &&
+      _pairChatTimer <= 0 &&
+      _pairChatCooldown <= 0 &&
+      _barkTimer <= 0 &&
+      _pendingBark == null &&
+      kStudentContextLines.containsKey(npc.nome);
+
+  /// Pausa brevemente o NPC, vira para o colega e agenda o balão da conversa em dupla.
+  void startPairChat(Vector2 partnerPos, String line, {double delay = 0}) {
+    _target = null;
+    _pairChatTimer = delay + 3.2;
+    _pairChatCooldown = 22;
+    final dx = partnerPos.x - position.x;
+    if (dx.abs() > 1) _facingLeft = dx < 0;
+    _idle();
+    if (delay <= 0) {
+      _showBark(line, duration: 3.0);
+    } else {
+      _pendingBark = line;
+      _pendingBarkDelay = delay;
+    }
+  }
 
   Rect get footRect => _footAt(position);
 
@@ -397,6 +430,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       } else {
         _rest();
       }
+    }
+
+    if (_pairChatTimer > 0) {
+      _pairChatTimer -= dt;
+      return;
     }
 
     if (_traveling) {
@@ -545,29 +583,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     _routeIndex = 0;
   }
 
-  void _tickBark(double dt) {
-    if (_barkCooldown > 0) _barkCooldown -= dt;
-    if (_barkTimer > 0) {
-      _barkTimer -= dt;
-      if (_barkTimer <= 0 || game.inputLocked) {
-        _barkText = null;
-        _barkPainter = null;
-        _barkTimer = 0;
-      }
-      return;
-    }
-    if (game.inputLocked || _barkCooldown > 0) return;
-    if (_playerDistance() > kNpcBarkRadius) return;
-    final line = resolveNpcBark(
-      npcName: npc.nome,
-      time: game.time.value,
-      stop: _stop,
-      locked: game.lockedZoneForNpc(npc) != null,
-      turn: _barkTurn++,
-    );
-    if (line == null) return;
+  void _showBark(String line, {double duration = kNpcBarkDuration}) {
     _barkText = line;
-    _barkTimer = kNpcBarkDuration;
+    _barkTimer = duration;
     _barkCooldown = kNpcBarkCooldown;
     _barkPainter = TextPainter(
       text: TextSpan(
@@ -583,11 +601,56 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     )..layout();
   }
 
+  void _tickBark(double dt) {
+    _markerPhase += dt * 4.5;
+    if (_pairChatCooldown > 0) _pairChatCooldown -= dt;
+    if (_barkCooldown > 0) _barkCooldown -= dt;
+
+    if (_pendingBark != null) {
+      if (game.inputLocked) {
+        _pendingBark = null;
+        _pendingBarkDelay = 0;
+      } else {
+        _pendingBarkDelay -= dt;
+        if (_pendingBarkDelay <= 0) {
+          final line = _pendingBark!;
+          _pendingBark = null;
+          _showBark(line, duration: 3.0);
+        }
+      }
+    }
+
+    if (_barkTimer > 0) {
+      _barkTimer -= dt;
+      if (_barkTimer <= 0 || game.inputLocked) {
+        _barkText = null;
+        _barkPainter = null;
+        _barkTimer = 0;
+      }
+      return;
+    }
+    if (game.inputLocked || _barkCooldown > 0 || _pairChatTimer > 0) return;
+    if (_playerDistance() > kNpcBarkRadius) return;
+    final line = resolveNpcBark(
+      npcName: npc.nome,
+      time: game.time.value,
+      stop: _stop,
+      locked: game.lockedZoneForNpc(npc) != null,
+      turn: _barkTurn++,
+    );
+    if (line == null) return;
+    _showBark(line);
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
+    if (_leftCampus) return;
     final painter = _barkPainter;
-    if (painter == null || _barkText == null || _barkTimer <= 0) return;
+    if (painter == null || _barkText == null || _barkTimer <= 0) {
+      _renderQuestMarker(canvas);
+      return;
+    }
 
     // Fade suave na entrada (0.25s) e saída (0.45s).
     final elapsed = kNpcBarkDuration - _barkTimer;
@@ -629,6 +692,45 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     } else {
       painter.paint(canvas, Offset(rect.left + padX, rect.top + padY));
     }
+    canvas.restore();
+  }
+
+  /// Desenha '!' dourado (missão disponível) ou '?' ciano (coleta/entrega ativa) sobre o NPC.
+  void _renderQuestMarker(Canvas canvas) {
+    final hasPickup = game.quests.pickupFor(npc.nome) != null;
+    final hasDelivery = !hasPickup && game.quests.deliveryFor(npc.nome) != null;
+    final hasOffer = !hasPickup && !hasDelivery && game.quests.offerFor(npc.nome) != null;
+    if (!hasPickup && !hasDelivery && !hasOffer) return;
+
+    final symbol = hasOffer ? '!' : '?';
+    final color = hasPickup
+        ? const Color(0xFFFFD54F)
+        : (hasDelivery ? const Color(0xFF9CF6FF) : const Color(0xFFFFD54F));
+    final bob = sin(_markerPhase) * 1.4;
+
+    canvas.save();
+    if (scale.x < 0) {
+      canvas.translate(size.x / 2, 0);
+      canvas.scale(-1, 1);
+      canvas.translate(-size.x / 2, 0);
+    }
+
+    final cx = size.x / 2;
+    final bottom = -3.5 + bob;
+    final rect = Rect.fromLTWH(cx - 4.2, bottom - 8.2, 8.4, 8.2);
+    _barkBg.color = const Color(0xE60A1736);
+    _barkBorder.color = color;
+    canvas.drawRect(rect, _barkBg);
+    canvas.drawRect(rect, _barkBorder);
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: symbol,
+        style: TextStyle(fontFamily: 'PressStart2P', fontSize: 4.5, color: color),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(cx - tp.width / 2, rect.top + (rect.height - tp.height) / 2 + 0.3));
     canvas.restore();
   }
 
