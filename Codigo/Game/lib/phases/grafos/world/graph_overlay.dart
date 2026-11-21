@@ -5,9 +5,12 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
 import 'package:flame/text.dart';
 
 import '../config/grafos_layout_config.dart';
+import '../fx/grafos_clips.dart';
+import '../grafos_assets.dart';
 import '../grafos_fx_config.dart';
 import '../graph/archipelago_graph.dart';
 import '../graph/graph_search.dart';
@@ -43,9 +46,6 @@ class GraphPresentation {
   /// Debug (M): mostra o grau de todos os vértices.
   bool showDegrees = false;
 
-  /// Vértice marcado pela Mancha de Grau.
-  int? stained;
-
   // --- Guia da perseguição ---------------------------------------------
 
   /// Próximo salto da rota: ganha um arco tracejado.
@@ -69,7 +69,8 @@ class GraphPresentation {
 
   // --- Golpes ----------------------------------------------------------
 
-  /// Marcas do golpe em cada ilha ("d2", "#3", "c4") e a cor.
+  /// Marcas em cada ilha ("d2", o "!" de onde ele vai reaparecer ou
+  /// mergulhar) e a cor.
   Map<int, (String, Color)> strikeTags = {};
 
   /// Ilhas por onde o golpe já passou (seguras de novo).
@@ -171,6 +172,19 @@ class GraphEdgeLayer extends Component {
   final Map<Edge, double> _alpha = {};
   double _clock = 0;
   final Paint _fill = Paint();
+
+  /// Faixa de luz das arestas e a cabeça do rio de tinta (uma linha por
+  /// busca). Sem as imagens (carregando), ficam só os traços.
+  Image? _edgeTexture;
+  Image? _riverHead;
+  final Paint _imagePaint = Paint()..filterQuality = FilterQuality.low;
+  final Paint _headPaint = Paint()..filterQuality = FilterQuality.none;
+
+  @override
+  Future<void> onLoad() async {
+    _edgeTexture = await Flame.images.load(grafosEdgeTextureAssetPath);
+    _riverHead = await Flame.images.load(grafosRiverHeadAssetPath);
+  }
   final Paint _paint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
@@ -219,23 +233,29 @@ class GraphEdgeLayer extends Component {
       final b = islands[edge.$2].bodyCenter.toOffset();
       final storm = presentation.storms[edge];
       if (storm != null) _renderStorm(canvas, a, b, alpha);
+      // Arestas grossas: com a câmera na ação elas precisam se ler de longe.
       if (lesson.contains(edge)) {
-        _stroke(canvas, a, b, grafosEdgePath, 0.4 * alpha, 14);
-        _stroke(canvas, a, b, grafosEdgePath, blink * alpha, 5);
+        _stroke(canvas, a, b, grafosEdgePath, 0.4 * alpha, 18);
+        _stroke(canvas, a, b, grafosEdgePath, blink * alpha, 7);
       } else if (strike.contains(edge)) {
-        _stroke(canvas, a, b, presentation.strikeColor, 0.35 * alpha, 12);
-        _stroke(canvas, a, b, presentation.strikeColor, 0.95 * alpha, 4);
+        _stroke(canvas, a, b, presentation.strikeColor, 0.35 * alpha, 16);
+        _stroke(canvas, a, b, presentation.strikeColor, 0.95 * alpha, 6);
       } else if (path.contains(edge)) {
-        _stroke(canvas, a, b, grafosEdgePath, (0.35 + 0.5 * flash) * alpha, 12 + 10 * flash);
-        _stroke(canvas, a, b, grafosEdgePath, alpha * pulse, 5);
+        _stroke(canvas, a, b, grafosEdgePath, (0.35 + 0.5 * flash) * alpha, 16 + 10 * flash);
+        _stroke(canvas, a, b, grafosEdgePath, alpha * pulse, 7);
       } else if (trail.contains(edge)) {
-        _stroke(canvas, a, b, grafosEdgeTrail, 0.9 * alpha, 4);
+        _stroke(canvas, a, b, grafosEdgeTrail, 0.9 * alpha, 6);
       } else if (tree.contains(edge)) {
-        _stroke(canvas, a, b, searchColor, 0.25 * alpha, 9);
-        _stroke(canvas, a, b, searchColor, 0.85 * alpha, 3);
+        _stroke(canvas, a, b, searchColor, 0.25 * alpha, 13);
+        _stroke(canvas, a, b, searchColor, 0.9 * alpha, 5);
       } else {
-        _stroke(canvas, a, b, grafosEdgeIdle, 0.12 * alpha, 7);
-        _stroke(canvas, a, b, grafosEdgeIdle, 0.6 * alpha, 2);
+        _stroke(canvas, a, b, grafosEdgeIdle, 0.15 * alpha, 11);
+        if (_edgeTexture == null) {
+          _stroke(canvas, a, b, grafosEdgeIdle, 0.7 * alpha, 3.5);
+        } else {
+          _stroke(canvas, a, b, grafosEdgeIdle, 0.35 * alpha, 2);
+          _textured(canvas, a, b, 0.85 * alpha);
+        }
       }
       switch (graph.flowOf(edge)) {
         case EdgeFlow.forward:
@@ -299,15 +319,21 @@ class GraphEdgeLayer extends Component {
       final a = islands[f.from].bodyCenter.toOffset();
       final b = islands[f.to].bodyCenter.toOffset();
       final head = Offset.lerp(a, b, k)!;
-      _stroke(canvas, a, head, color, 0.35, 16);
-      _stroke(canvas, a, head, color, 0.95, 7);
-      _stroke(canvas, a, head, light, 0.5, 2);
+      _stroke(canvas, a, head, color, 0.35, 24);
+      _stroke(canvas, a, head, color, 0.95, 10);
+      _stroke(canvas, a, head, light, 0.6, 3);
       if (k < 1) {
-        final wobble = math.sin(_clock * 20) * 2;
-        _fill.color = color;
-        canvas.drawCircle(head, 9 + wobble, _fill);
-        _fill.color = light;
-        canvas.drawCircle(head + const Offset(-2, -2), 3, _fill);
+        final wobble = math.sin(_clock * 20) * 2.5;
+        _fill.color = color.withValues(alpha: 0.3);
+        canvas.drawCircle(head, 22 + wobble, _fill);
+        if (_riverHead == null) {
+          _fill.color = color;
+          canvas.drawCircle(head, 13 + wobble, _fill);
+          _fill.color = light;
+          canvas.drawCircle(head + const Offset(-3, -3), 4.5, _fill);
+        } else {
+          _renderRiverHead(canvas, head, b - a, color);
+        }
       }
       // Bolhas descendo o rio.
       for (var i = 0; i < 3; i++) {
@@ -316,6 +342,70 @@ class GraphEdgeLayer extends Component {
         canvas.drawCircle(Offset.lerp(a, b, t)!, 2.2, _fill);
       }
     }
+  }
+
+  /// Cabeça do rio: a arte animada virada para onde o rio corre, na linha
+  /// da cor da busca.
+  void _renderRiverHead(Canvas canvas, Offset at, Offset dir, Color color) {
+    final image = _riverHead!;
+    const clip = GrafosClip.riverHead;
+    final row = color == grafosEdgeBfs
+        ? 0
+        : color == grafosEdgeDfs
+        ? 1
+        : 2;
+    final frame = (_clock / clip.step).floor() % clip.frames;
+    final src = Rect.fromLTWH(
+      frame * clip.srcWidth,
+      row * clip.srcHeight,
+      clip.srcWidth,
+      clip.srcHeight,
+    );
+    const scale = 1.7;
+    final w = clip.width * scale;
+    final h = clip.height * scale;
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate(math.atan2(dir.dy, dir.dx));
+    // A ponta da arte fica na cabeça do rio; o rastro, para trás.
+    canvas.drawImageRect(
+      image,
+      src,
+      Rect.fromLTWH(-w * 0.75, -h / 2, w, h),
+      _headPaint,
+    );
+    canvas.restore();
+  }
+
+  /// A faixa de luz correndo ao longo da aresta [a]→[b], repetida.
+  void _textured(Canvas canvas, Offset a, Offset b, double alpha) {
+    final image = _edgeTexture!;
+    final d = b - a;
+    final length = d.distance;
+    if (length < 1 || alpha < 0.02) return;
+    const height = 14.0;
+    final tile = image.width * height / image.height;
+    final shift = (_clock * 30) % tile;
+    _imagePaint.color = Color.fromRGBO(255, 255, 255, alpha.clamp(0.0, 1.0));
+    canvas.save();
+    canvas.translate(a.dx, a.dy);
+    canvas.rotate(math.atan2(d.dy, d.dx));
+    canvas.clipRect(Rect.fromLTWH(0, -height / 2, length, height));
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    for (var x = -shift; x < length; x += tile) {
+      canvas.drawImageRect(
+        image,
+        src,
+        Rect.fromLTWH(x, -height / 2, tile, height),
+        _imagePaint,
+      );
+    }
+    canvas.restore();
   }
 
   /// Bolinhas de luz correndo do pai para o filho na árvore da busca.
@@ -375,7 +465,7 @@ class GraphEdgeLayer extends Component {
     // A seta anda um pouco, como o vento.
     final slide = ((_clock * 0.6) % 1) * 0.2 - 0.1;
     final tip = Offset.lerp(from, to, 0.55 + slide)!;
-    const size = 11.0;
+    const size = 14.0;
     final path = Path()
       ..moveTo(tip.dx, tip.dy)
       ..lineTo(
@@ -403,7 +493,7 @@ class GraphEdgeLayer extends Component {
     _fill.color = (heavy ? grafosStorm : grafosVertexFill).withValues(
       alpha: 0.9 * alpha,
     );
-    canvas.drawCircle(at, heavy ? 11 : 8, _fill);
+    canvas.drawCircle(at, heavy ? 14 : 11, _fill);
     (heavy ? _heavyText : _lightText).render(
       canvas,
       '$weight',
@@ -415,14 +505,14 @@ class GraphEdgeLayer extends Component {
   final TextPaint _heavyText = TextPaint(
     style: const TextStyle(
       fontFamily: 'PressStart2P',
-      fontSize: 10,
+      fontSize: grafosStormWeightFont,
       color: grafosLightning,
     ),
   );
   final TextPaint _lightText = TextPaint(
     style: const TextStyle(
       fontFamily: 'PressStart2P',
-      fontSize: 7,
+      fontSize: grafosWeightFont,
       color: grafosVertexText,
     ),
   );
@@ -512,7 +602,7 @@ class GraphVertexLayer extends Component {
         _ringAt(canvas, at, r + 8, grafosVertexPlayer, 2, 0.8);
       }
 
-      _style(grafosVertexText, 10).render(
+      _style(grafosVertexText, grafosVertexFont).render(
         canvas,
         GrafosLayoutConfig.vertexLabel(i),
         Vector2(at.dx + 1, at.dy + 1),
@@ -523,9 +613,9 @@ class GraphVertexLayer extends Component {
         final bounce = math.sin(_clock * 6).abs() * 6;
         _bubble(canvas, Offset(at.dx, at.dy - r - 22 - bounce), '?');
       }
-      if (p.showDegrees || p.stained == i) {
+      if (p.showDegrees) {
         final degree = archipelago.graph.degree(i);
-        _style(p.stained == i ? grafosVertexTarget : grafosVertexText, 7)
+        _style(grafosVertexText, grafosTagFont)
             .render(
               canvas,
               'g$degree',
@@ -539,7 +629,7 @@ class GraphVertexLayer extends Component {
         final done = p.strikeDone.contains(i);
         _pill(
           canvas,
-          Offset(at.dx, island.position.y - 64),
+          Offset(at.dx, island.position.y - 74),
           done ? 'ok' : strikeTag.$1,
           done ? grafosVertexPlayer : strikeTag.$2,
           big: !done,
@@ -568,12 +658,12 @@ class GraphVertexLayer extends Component {
       };
       if (tag != null) {
         final tagAt = Vector2(at.dx + r + 4, at.dy - r - 2);
-        final style = _style(searchColor, 8);
+        final style = _style(searchColor, grafosTagFont);
         final width = style.getLineMetrics(tag).width;
         _fill.color = grafosVertexFill.withValues(alpha: 0.85);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(tagAt.x - 3, tagAt.y - 3, width + 6, 14),
+            Rect.fromLTWH(tagAt.x - 3, tagAt.y - 3, width + 6, grafosTagFont + 7),
             const Radius.circular(3),
           ),
           _fill,
@@ -591,9 +681,12 @@ class GraphVertexLayer extends Component {
     Color color, {
     bool big = false,
   }) {
-    final style = _style(big ? grafosVertexFill : grafosVertexText, big ? 11 : 9);
+    final style = _style(
+      big ? grafosVertexFill : grafosVertexText,
+      big ? grafosVertexFont : grafosTagFont,
+    );
     final width = style.getLineMetrics(text).width;
-    final h = big ? 20.0 : 16.0;
+    final h = big ? grafosVertexFont + 11 : grafosTagFont + 9;
     _fill.color = color.withValues(alpha: big ? 0.95 : 0.8);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -612,8 +705,8 @@ class GraphVertexLayer extends Component {
 
   void _bubble(Canvas canvas, Offset at, String text) {
     _fill.color = grafosVertexFrontier;
-    canvas.drawCircle(at, 11, _fill);
-    _style(grafosVertexFill, 11).render(
+    canvas.drawCircle(at, 15, _fill);
+    _style(grafosVertexFill, grafosVertexFont).render(
       canvas,
       text,
       Vector2(at.dx + 1, at.dy + 1),

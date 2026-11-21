@@ -31,6 +31,29 @@ const String grafosBossDiveAssetPath = '${grafosAssetRoot}boss/mergulho.png';
 /// Derrota (cai e vira uma pilha de capa): 4 frames de 113×87.
 const String grafosBossDefeatAssetPath = '${grafosAssetRoot}boss/derrotado.png';
 
+/// Caçada: some na tinta (e, tocada ao contrário, reaparece), corte com o
+/// compasso, feitiço com o mapa e tonto. Geradas de `source/boss_*.png`
+/// por `tools/grafos/process_boss_sheets.py`.
+const String grafosBossWarpAssetPath = '${grafosAssetRoot}boss/teleporte.png';
+const String grafosBossSlashAssetPath = '${grafosAssetRoot}boss/golpe.png';
+const String grafosBossCastAssetPath = '${grafosAssetRoot}boss/conjurar.png';
+const String grafosBossDazedAssetPath = '${grafosAssetRoot}boss/atordoado.png';
+
 /// Vinheta da tela (cantos azul-escuros), gerada por
 /// `tools/grafos/gen_vignette.py`.
 const String grafosVignetteAssetPath = '${grafosAssetRoot}vignette/vignette.png';
+
+/// Traçado (ergue o mapa, ele arde e despeja o rio), fúria (troca de ato) e
+/// dano (recua com o golpe). Geradas de `source/boss_*.png` por
+/// `tools/grafos/process_boss_sheets.py`.
+const String grafosBossTraceAssetPath = '${grafosAssetRoot}boss/tracado.png';
+const String grafosBossFuryAssetPath = '${grafosAssetRoot}boss/furia.png';
+const String grafosBossHurtAssetPath = '${grafosAssetRoot}boss/dano.png';
+
+/// Faixa de luz que se repete ao longo das arestas.
+const String grafosEdgeTextureAssetPath =
+    '${grafosAssetRoot}effects/edge_bridge.png';
+
+/// Cabeça do rio de tinta: 8 frames, uma linha por busca.
+const String grafosRiverHeadAssetPath =
+    '${grafosAssetRoot}effects/ink_river_head.png';
