@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -171,15 +170,9 @@ class _HubScreenState extends State<HubScreen> {
     }
   }
 
-  void _releaseSceneMemory() {
-    Flame.images.clearCache();
-    PaintingBinding.instance.imageCache.clear();
-  }
-
   void _openPhase(PhaseGame Function() create) {
     if (_game is! HubGame) return;
     _game.pauseEngine();
-    _releaseSceneMemory();
     setState(() => _game = create());
   }
 
@@ -217,7 +210,6 @@ class _HubScreenState extends State<HubScreen> {
     final beatFinalBoss = completedPeriod == 4;
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
-    _releaseSceneMemory();
     setState(() => _game = _newHub(playGraduation: beatFinalBoss, completedPeriod: completedPeriod));
     unawaited(SyncService.instance.sincronizar());
   }

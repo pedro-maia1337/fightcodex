@@ -762,7 +762,12 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final hasDelivery = !hasPickup && game.quests.deliveryFor(npc.nome) != null;
     final hasOffer = !hasPickup &&
         !hasDelivery &&
-        game.quests.offerFor(npc.nome, unlockedTier: game.beatenPhaseCount) != null;
+        game.quests.offerFor(
+              npc.nome,
+              unlockedTier: game.beatenPhaseCount,
+              isNpcAvailable: game.isNpcAvailableForQuest,
+            ) !=
+            null;
     if (!hasPickup && !hasDelivery && !hasOffer) return;
 
     final symbol = hasOffer ? '!' : '?';

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_pair_chat.dart';
 import 'package:linked_list_first_phase/hub/inventory/hub_inventory.dart';
+import 'package:linked_list_first_phase/hub/npc_component.dart';
 import 'package:linked_list_first_phase/hub/phone/hub_shop.dart';
 import 'package:linked_list_first_phase/hub/quests/hub_quests.dart';
 import 'package:linked_list_first_phase/hub/time/npc_schedule.dart';
@@ -73,15 +74,17 @@ void main() {
       expect(service.pickupFor('Silvio'), isNull);
       expect(service.deliveryFor('Pedro Italo'), offer);
 
-      // 3) Entrega no Pedro Italo e recebe moedas (e desbloqueia a 2ª missão do Pedro Augusto)
-      final reward = await service.completeActive();
+      // 3) Entrega no Pedro Italo e recebe moedas (não repete tarefa no mesmo período;
+      // só libera a 2ª missão do Pedro Augusto após derrotar outro boss)
+      final reward = await service.completeActive(unlockedTier: 3);
       expect(reward, offer.reward);
       expect(service.active, isNull);
       expect(service.hasItem, isFalse);
       expect(service.collectedCounts[offer.itemIcon], 1);
       expect(service.notice?.isReward, isTrue);
       expect(service.completed, contains(offer.id));
-      final secondOffer = service.offerFor('Pedro Augusto');
+      expect(service.offerFor('Pedro Augusto', unlockedTier: 3), isNull);
+      final secondOffer = service.offerFor('Pedro Augusto', unlockedTier: 4);
       expect(secondOffer, isNotNull);
       expect(secondOffer!.id, isNot(offer.id));
       expect(await perfil.saldo(), before + offer.reward);
@@ -93,14 +96,27 @@ void main() {
     });
 
     test('todo giver, coleta, target, prêmio reduzido e sprite de item das missões existe', () {
+      const professorTier = {'Theldo': 0, 'Ilo': 1, 'Max': 2, 'Silvio': 3};
+      int effectiveTier(String name) => professorTier[name] ?? npcUnlockTier(name);
+
       final ids = <String>{};
       for (final q in kHubQuests) {
         expect(ids.add(q.id), isTrue, reason: 'ID duplicado: ${q.id}');
         expect(q.reward, inInclusiveRange(3, 8), reason: q.id);
         expect(kNpcDialogs[q.giver], isNotNull, reason: q.giver);
         expect(kNpcDialogs[q.target], isNotNull, reason: q.target);
+        expect(
+          effectiveTier(q.target),
+          lessThanOrEqualTo(effectiveTier(q.giver)),
+          reason: '${q.id}: target ${q.target} desbloqueia depois de ${q.giver}',
+        );
         if (q.pickupNpc != null) {
           expect(kNpcDialogs[q.pickupNpc], isNotNull, reason: q.pickupNpc);
+          expect(
+            effectiveTier(q.pickupNpc!),
+            lessThanOrEqualTo(effectiveTier(q.giver)),
+            reason: '${q.id}: pickupNpc ${q.pickupNpc} desbloqueia depois de ${q.giver}',
+          );
         } else {
           expect(placeNamed(q.pickupPlace), isNotNull, reason: q.pickupPlace);
         }

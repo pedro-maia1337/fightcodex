@@ -366,7 +366,6 @@ class HubGame extends FlameGame
     progression.removeListener(_onProgression);
     unawaited(time.save());
     _audio?.dispose();
-    images.clearCache();
     super.onRemove();
   }
 
@@ -379,6 +378,13 @@ class HubGame extends FlameGame
       for (final zone in seals.zones)
         if (!seals.isSealed(zone.faseId)) zone.faseId,
     });
+  }
+
+  /// Verifica se um NPC está atualmente presente e acessível (não selado) no campus.
+  bool isNpcAvailableForQuest(String npcName) {
+    final comp = _npcNamed(npcName);
+    if (comp == null) return false;
+    return !isNpcSealed(comp.npc);
   }
 
   void _syncUnlockedNpcs() {
@@ -395,6 +401,10 @@ class HubGame extends FlameGame
       world.add(component);
       if (hubMap.value != null) component.ensureReachable();
     }
+    quests.dropUnavailableActive(
+      unlockedTier: tier,
+      isNpcAvailable: isNpcAvailableForQuest,
+    );
   }
 
   void _onProgression() {
@@ -773,7 +783,11 @@ class HubGame extends FlameGame
     final pickup = quests.pickupFor(npc.npc.nome);
     final delivery = locked == null && pickup == null ? quests.deliveryFor(npc.npc.nome) : null;
     final offer = locked == null && pickup == null && delivery == null
-        ? quests.offerFor(npc.npc.nome, unlockedTier: beatenPhaseCount)
+        ? quests.offerFor(
+            npc.npc.nome,
+            unlockedTier: beatenPhaseCount,
+            isNpcAvailable: isNpcAvailableForQuest,
+          )
         : null;
 
     final NpcDialogScript script;
@@ -822,7 +836,7 @@ class HubGame extends FlameGame
               if (hubMap.value?.navigator.destination?.kind == DestinationKind.quest) {
                 hubMap.value?.navigator.clear();
               }
-              unawaited(quests.completeActive());
+              unawaited(quests.completeActive(unlockedTier: beatenPhaseCount));
             }
           case DialogAction.close:
             break;

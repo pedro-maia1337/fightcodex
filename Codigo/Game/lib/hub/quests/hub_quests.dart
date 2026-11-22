@@ -96,10 +96,10 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/cafe.png',
     giver: 'Bruno',
     pickupPlace: 'CANTINA',
-    target: 'Izadora',
+    target: 'Ane',
     reward: 4,
     offerText:
-        'A Izadora tá quase dormindo antes da aula e pediu um café urgente! '
+        'A Ane tá quase dormindo antes da aula e pediu um café urgente! '
         'Passa na Cantina, pega o café quentinho que deixei pago e leva pra ela? '
         'Vale 4 moedas!',
     acceptLabel: 'Aceitar missão (+4 moedas)',
@@ -153,10 +153,10 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/salgado.png',
     giver: 'Felipe Guerzoni',
     pickupPlace: 'CANTINA',
-    target: 'Hector',
+    target: 'Gabriel Nogueira',
     reward: 4,
     offerText:
-        'Reservei um salgado extra na Cantina pro Hector, mas fiquei preso '
+        'Reservei um salgado extra na Cantina pro Gabriel Nogueira, mas fiquei preso '
         'caçando um bug! Passa lá na Cantina, pega o salgado e leva pra ele? '
         'Te dou 4 moedas!',
     acceptLabel: 'Aceitar missão (+4 moedas)',
@@ -195,11 +195,11 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/carregador.png',
     giver: 'Camila',
     pickupPlace: 'PRÉDIO 41',
-    target: 'Izabel',
+    target: 'Felipe Guerzoni',
     reward: 5,
     offerText:
-        'O notebook da Izabel tá com 5% de bateria e o carregador ficou no '
-        'Prédio 41! Consegue buscar lá e entregar pra ela antes que desligue? '
+        'O notebook do Felipe Guerzoni tá com 5% de bateria e o carregador ficou no '
+        'Prédio 41! Consegue buscar lá e entregar pra ele antes que desligue? '
         'Te dou 5 moedas!',
     acceptLabel: 'Aceitar missão (+5 moedas)',
     deliveryText:
@@ -214,11 +214,11 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/fone.png',
     giver: 'Guilherme',
     pickupPlace: 'DCE',
-    target: 'Vitin',
+    target: 'Izadora',
     reward: 4,
     offerText:
-        'O Vitin esqueceu o fone de ouvido lá no DCE e não consegue codar sem '
-        'música! Busca lá e entrega pra ele? Vale 4 moedas!',
+        'A Izadora esqueceu o fone de ouvido lá no DCE e não consegue codar sem '
+        'música! Busca lá e entrega pra ela? Vale 4 moedas!',
     acceptLabel: 'Aceitar missão (+4 moedas)',
     deliveryText:
         'Aí sim!! Sem meu fone o código nem compila direito. Valeu demais por '
@@ -232,10 +232,10 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/garrafa.png',
     giver: 'Izadora',
     pickupPlace: 'SABOR',
-    target: 'Marcos',
+    target: 'Daniel Alves',
     reward: 4,
     offerText:
-        'O Marcos deixou a garrafa de água dele lá no Sabor depois do almoço. '
+        'O Daniel Alves deixou a garrafa de água dele lá no Sabor depois do almoço. '
         'Pode buscar lá e levar pra ele? Te pago 4 moedas!',
     acceptLabel: 'Aceitar missão (+4 moedas)',
     deliveryText:
@@ -249,21 +249,21 @@ const List<HubQuest> kHubQuests = [
     itemName: 'Chave do Lab',
     itemIcon: 'assets/hub/items/chave.png',
     giver: 'Rafael',
-    pickupNpc: 'Ilo',
+    pickupNpc: 'Theldo',
     pickupText:
-        'Ah, a chave do laboratório! Pode levar pro Mateus Procopio, mas fala '
-        'pra ele não esquecer nenhum ponteiro solto por lá!',
+        'Ah, a chave do laboratório! Pode levar pro Bruno, mas fala '
+        'pra ele testar todos os casos-base antes de entregar o código!',
     pickupLabel: 'Pegar chave do lab',
-    target: 'Mateus Procopio',
+    target: 'Bruno',
     reward: 7,
     offerText:
-        'O professor Ilo ficou com a chave do laboratório que o Mateus Procopio '
-        'precisa pra testar os códigos! Busca com o Ilo e entrega pro Mateus? '
+        'O professor Theldo ficou com a chave do laboratório que o Bruno '
+        'precisa pra testar os códigos! Busca com o Theldo e entrega pro Bruno? '
         'Te pago 7 moedas!',
     acceptLabel: 'Aceitar missão (+7 moedas)',
     deliveryText:
         'Boa!! Finalmente vou conseguir abrir o laboratório e rodar os testes. '
-        'Valeu por ir falar com o Ilo — toma essas 7 moedas!',
+        'Valeu por ir falar com o Theldo — toma essas 7 moedas!',
     deliverLabel: 'Entregar chave (+7 moedas)',
   ),
   HubQuest(
@@ -426,10 +426,10 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/apostila.png',
     giver: 'Kayky',
     pickupPlace: 'BIBLIOTECA',
-    target: 'Pedro Augusto',
+    target: 'Marcos',
     reward: 4,
     offerText:
-        'Deixei uma apostila reservada na Biblioteca pro Pedro Augusto! '
+        'Deixei uma apostila reservada na Biblioteca pro Marcos! '
         'Consegue pegar lá e entregar pra ele? Te pago 4 moedas!',
     acceptLabel: 'Aceitar missão (+4 moedas)',
     deliveryText:
@@ -440,23 +440,23 @@ const List<HubQuest> kHubQuests = [
   // Segundas missões para NPCs que já tiveram a primeira concluída:
   HubQuest(
     id: 'quest_livro_ane_2',
-    title: 'LIVRO COM O MAX',
+    title: 'LIVRO COM O THELDO',
     itemName: 'Livro de AEDS II',
     itemIcon: 'assets/hub/items/livro.png',
     giver: 'Ane',
-    pickupNpc: 'Max',
+    pickupNpc: 'Theldo',
     pickupText:
-        'Ah, a Ane mandou buscar o livro de exercícios extras? Pode levar pro '
-        'Pedro Augusto — ótimo ver o pessoal estudando antes da prova!',
-    pickupLabel: 'Pegar livro com o Max',
-    target: 'Pedro Augusto',
+        'Ah, a Ane mandou buscar o livro de exercícios extras? Pode levar pra '
+        'Camila — ótimo ver o pessoal estudando antes da prova!',
+    pickupLabel: 'Pegar livro com o Theldo',
+    target: 'Camila',
     reward: 6,
     offerText:
-        'Oi de novo! O professor Max emprestou um livro de exercícios extras pro '
-        'Pedro Augusto. Busca com o Max e leva pra ele? Te dou 6 moedas!',
+        'Oi de novo! O professor Theldo emprestou um livro de exercícios extras pra '
+        'Camila. Busca com o Theldo e leva pra ela? Te dou 6 moedas!',
     acceptLabel: 'Aceitar missão (+6 moedas)',
     deliveryText:
-        'Opa, a Ane lembrou mesmo de pedir o livro pro Max! Muito obrigado por '
+        'Opa, a Ane lembrou mesmo de pedir o livro pro Theldo! Muito obrigada por '
         'trazer — toma essas 6 moedas!',
     deliverLabel: 'Entregar livro (+6 moedas)',
   ),
@@ -545,11 +545,13 @@ class HubQuestService extends ChangeNotifier {
   static const String _completedKey = 'hub.quests.completed';
   static const String _activeKey = 'hub.quests.active';
   static const String _hasItemKey = 'hub.quests.has_item';
+  static const String _giverLastTierKey = 'hub.quests.giver_tiers';
 
   final PerfilRepository perfilRepository;
   final bool persist;
 
   final Set<String> _completed = {};
+  final Map<String, int> _giverLastTier = {};
   HubQuest? _active;
   bool _hasItem = false;
   HubQuestNotice? _notice;
@@ -582,6 +584,15 @@ class HubQuestService extends ChangeNotifier {
       _completed
         ..clear()
         ..addAll(prefs.getStringList(_completedKey) ?? const []);
+      _giverLastTier.clear();
+      for (final entry in prefs.getStringList(_giverLastTierKey) ?? const <String>[]) {
+        final sep = entry.lastIndexOf(':');
+        if (sep <= 0) continue;
+        final tier = int.tryParse(entry.substring(sep + 1));
+        if (tier != null) {
+          _giverLastTier[entry.substring(0, sep)] = tier;
+        }
+      }
       final activeId = prefs.getString(_activeKey);
       _active = activeId == null ? null : _byId(activeId);
       _hasItem = prefs.getBool(_hasItemKey) ?? false;
@@ -596,17 +607,50 @@ class HubQuestService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Cancela uma missão ativa de save antigo caso o destinatário ou NPC de
+  /// coleta ainda não esteja desbloqueado/disponível no campus.
+  void dropUnavailableActive({
+    int? unlockedTier,
+    bool Function(String npcName)? isNpcAvailable,
+  }) {
+    final current = _active;
+    if (current == null) return;
+    final targetLocked =
+        (unlockedTier != null && npcUnlockTier(current.target) > unlockedTier) ||
+        (isNpcAvailable != null && !isNpcAvailable(current.target));
+    final pickupLocked = current.pickupNpc != null &&
+        ((unlockedTier != null && npcUnlockTier(current.pickupNpc!) > unlockedTier) ||
+            (isNpcAvailable != null && !isNpcAvailable(current.pickupNpc!)));
+    if (targetLocked || pickupLocked) {
+      _active = null;
+      _hasItem = false;
+      notifyListeners();
+      unawaited(_save());
+    }
+  }
+
   /// Missão disponível que [npcName] pode oferecer agora (só 1 ativa por vez).
   /// Ignora missões cujo remetente ou destinatário seja o personagem escolhido pelo jogador,
   /// ou cujo destinatário/coleta ainda não tenha sido desbloqueado no campus.
-  HubQuest? offerFor(String npcName, {int? unlockedTier}) {
+  HubQuest? offerFor(
+    String npcName, {
+    int? unlockedTier,
+    bool Function(String npcName)? isNpcAvailable,
+  }) {
     if (_active != null) return null;
+    if (unlockedTier != null && _giverLastTier[npcName] == unlockedTier) {
+      return null;
+    }
     final chosenNpc = SelectedCharacterService.instance.current.npcName;
     for (final q in kHubQuests) {
       if (chosenNpc != null && (q.giver == chosenNpc || q.target == chosenNpc)) continue;
       if (unlockedTier != null) {
         if (npcUnlockTier(q.target) > unlockedTier) continue;
         if (q.pickupNpc != null && npcUnlockTier(q.pickupNpc!) > unlockedTier) continue;
+      }
+      if (isNpcAvailable != null) {
+        if (!isNpcAvailable(q.target)) continue;
+        if (q.pickupNpc != null && !isNpcAvailable(q.pickupNpc!)) continue;
       }
       if (q.giver == npcName && !_completed.contains(q.id)) return q;
     }
@@ -651,12 +695,15 @@ class HubQuestService extends ChangeNotifier {
     unawaited(_save());
   }
 
-  Future<int> completeActive() async {
+  Future<int> completeActive({int? unlockedTier}) async {
     final quest = _active;
     if (quest == null || !_hasItem) return 0;
     _active = null;
     _hasItem = false;
     _completed.add(quest.id);
+    if (unlockedTier != null) {
+      _giverLastTier[quest.giver] = unlockedTier;
+    }
     _notice = HubQuestNotice(
       icon: quest.itemIcon,
       text: '+${quest.reward} MOEDAS • ${quest.itemName.toUpperCase()} ENTREGUE',
@@ -683,6 +730,7 @@ class HubQuestService extends ChangeNotifier {
 
   Future<void> clearAll() async {
     _completed.clear();
+    _giverLastTier.clear();
     _active = null;
     _hasItem = false;
     _notice = null;
@@ -693,6 +741,7 @@ class HubQuestService extends ChangeNotifier {
       await prefs.remove(_completedKey);
       await prefs.remove(_activeKey);
       await prefs.remove(_hasItemKey);
+      await prefs.remove(_giverLastTierKey);
     } catch (_) {}
   }
 
@@ -701,6 +750,10 @@ class HubQuestService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_completedKey, _completed.toList()..sort());
+      await prefs.setStringList(
+        _giverLastTierKey,
+        [for (final e in _giverLastTier.entries) '${e.key}:${e.value}']..sort(),
+      );
       if (_active == null) {
         await prefs.remove(_activeKey);
         await prefs.remove(_hasItemKey);

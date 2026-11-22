@@ -393,7 +393,11 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   @override
   void update(double dt) {
-    super.update(dt);
+    // Limita o passo de física para evitar que picos de lag no mobile façam
+    // o jogador atravessar plataformas finas (como os vagões) sem colidir.
+    final step = math.min(dt, 1 / 45);
+    super.update(step);
+    dt = step;
 
     // Caiu: fica fora de cena até o delay acabar, então renasce.
     if (_respawnPending > 0) {

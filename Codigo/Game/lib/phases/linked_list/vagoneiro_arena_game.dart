@@ -492,7 +492,7 @@ class VagoneiroArenaGame extends PhaseGame
     // After the victory the fight is over: the player stays put until they
     // confirm the "fase concluída" screen and go back to the hub.
     player.controlsLocked = cinematics.introPlaying || boss.isDefeated;
-    super.update(cinematicTime.scale(dt));
+    super.update(cinematicTime.scale(math.min(dt, 1 / 30)));
   }
 
   Future<void> _addCinematics() async {
@@ -547,7 +547,6 @@ class VagoneiroArenaGame extends PhaseGame
   @override
   void onRemove() {
     audio.dispose();
-    images.clearCache();
     super.onRemove();
   }
 
