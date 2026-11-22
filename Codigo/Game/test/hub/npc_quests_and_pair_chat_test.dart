@@ -202,6 +202,8 @@ void main() {
 
       expect(kPlayableCharacters.length, 3);
       for (final c in kPlayableCharacters) {
+        expect(c.portraitAsset, isNotNull);
+        expect(File(c.portraitAsset!).existsSync(), isTrue, reason: c.portraitAsset);
         expect(
           File('assets/${c.combatSpritesheetDir}/idle_east.png').existsSync(),
           isTrue,

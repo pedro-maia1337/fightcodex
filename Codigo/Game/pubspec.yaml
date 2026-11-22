@@ -79,6 +79,7 @@ flutter:
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
     - assets/shared/effects/particles/
+    - assets/shared/player/portraits/
     - assets/shared/player/spritesheets/
     - assets/shared/player_cavaleiro/spritesheets/
     - assets/shared/player_guardia/spritesheets/

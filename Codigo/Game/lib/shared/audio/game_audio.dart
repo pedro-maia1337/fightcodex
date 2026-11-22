@@ -20,6 +20,34 @@ class GameAudio {
     _settings.addListener(_applyGains);
   }
 
+  static bool _platformConfigured = false;
+
+  static final AudioContext _gameAudioContext = AudioContext(
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.ambient,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.music,
+      usageType: AndroidUsageType.game,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+  );
+
+  /// Configura o contexto global de áudio para que músicas, efeitos sonoros e
+  /// sons de interface toquem juntos no Android/iOS sem um roubar foco do outro.
+  static Future<void> configurePlatformAudio() async {
+    if (_platformConfigured || _runningUnderFlutterTest || kIsWeb) return;
+    _platformConfigured = true;
+    try {
+      await AudioPlayer.global.setAudioContext(_gameAudioContext);
+    } catch (error) {
+      developer.log('falha ao configurar AudioContext: $error', name: 'GameAudio');
+    }
+  }
+
   final String prefix;
   final GameSettings _settings;
   bool _enabled;
@@ -49,6 +77,7 @@ class GameAudio {
     if (!isEnabled) {
       return;
     }
+    await configurePlatformAudio();
     await _guard(() => _cache.loadAll([...sfx.keys, ...streams]));
     unawaited(_createPools(sfx, preloadVoices));
   }
@@ -107,21 +136,25 @@ class GameAudio {
     if (!isEnabled) {
       return;
     }
+    await configurePlatformAudio();
     final ch = _channels.putIfAbsent(channel, _Channel.new)..music = music;
     await _guard(() async {
-      final player = await ch.ensurePlayer(_cache);
+      final player = await ch.ensurePlayer(_cache, _gameAudioContext);
       await player.stop();
       await player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
+      final isAndroid = !kIsWeb && Platform.isAndroid;
+      final startVolume = fadeIn > 0 ? (isAndroid ? 0.02 : 0.0) : volume;
       ch
         ..file = file
-        ..volume = fadeIn > 0 ? 0 : volume
+        ..volume = startVolume
         ..target = volume
-        ..rate = fadeIn > 0 ? volume / fadeIn : 0
+        ..rate = fadeIn > 0 ? (volume - startVolume).abs() / fadeIn : 0
         ..stopAtTarget = false;
-      await player.setSource(AssetSource(file));
-      await player.setVolume(_gained(ch));
       if (!_paused && !_disposed) {
-        await player.resume();
+        await player.play(AssetSource(file), volume: _gained(ch));
+      } else {
+        await player.setSource(AssetSource(file));
+        await player.setVolume(_gained(ch));
       }
     });
     if (_disposed) {
@@ -321,7 +354,15 @@ class _Channel {
   double rate = 0;
   bool stopAtTarget = false;
 
-  Future<AudioPlayer> ensurePlayer(AudioCache cache) async {
-    return player ??= AudioPlayer()..audioCache = cache;
+  Future<AudioPlayer> ensurePlayer(AudioCache cache, AudioContext context) async {
+    final existing = player;
+    if (existing != null) return existing;
+    final created = AudioPlayer()..audioCache = cache;
+    await created.setPlayerMode(PlayerMode.mediaPlayer);
+    if (!kIsWeb) {
+      await created.setAudioContext(context);
+    }
+    player = created;
+    return created;
   }
 }

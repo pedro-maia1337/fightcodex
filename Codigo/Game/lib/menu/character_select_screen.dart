@@ -376,19 +376,21 @@ class _CharacterGridState extends State<_CharacterGrid> {
                             fill: isSelected ? const Color(0xFF152749) : const Color(0xFF0A1426),
                           ),
                           Padding(
-                            padding: EdgeInsets.fromLTRB(8 * s, 8 * s, 8 * s, 6 * s),
+                            padding: EdgeInsets.fromLTRB(10 * s, 12 * s, 10 * s, 10 * s),
                             child: Column(
                               children: [
                                 Expanded(
-                                  child: _CharacterPortrait(character: character, height: 76 * s),
+                                  child: Center(
+                                    child: _CharacterPortrait(character: character),
+                                  ),
                                 ),
-                                SizedBox(height: 4 * s),
+                                SizedBox(height: 8 * s),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     character.name.toUpperCase(),
                                     style: pixelText(
-                                      math.max(7.5 * s, 6),
+                                      math.max(9 * s, 7),
                                       isSelected ? const Color(0xFFFFD54F) : SettingsColors.text,
                                     ),
                                   ),
@@ -497,7 +499,7 @@ class _PreviewPanel extends StatelessWidget {
                 border: Border.all(color: SettingsColors.blockEdge, width: 1.5),
               ),
               child: Center(
-                child: _CharacterPortrait(character: character, height: 190 * s),
+                child: _CharacterPortrait(character: character),
               ),
             ),
           ),
@@ -546,10 +548,9 @@ class _PreviewPanel extends StatelessWidget {
 }
 
 class _CharacterPortrait extends StatelessWidget {
-  const _CharacterPortrait({required this.character, required this.height});
+  const _CharacterPortrait({required this.character});
 
   final PlayableCharacter character;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -557,14 +558,15 @@ class _CharacterPortrait extends StatelessWidget {
     if (asset != null) {
       return Image.asset(
         asset,
-        height: height,
+        width: double.infinity,
+        height: double.infinity,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
       );
     }
     return _HeroSpritePreview(
       spritesheetDir: character.combatSpritesheetDir,
-      height: height,
+      height: 160,
     );
   }
 }

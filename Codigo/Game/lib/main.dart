@@ -9,6 +9,7 @@ import 'hub/inventory/hub_inventory.dart';
 import 'menu/character_select_screen.dart';
 import 'menu/menu_screen.dart';
 import 'phases/phase_registry.dart';
+import 'shared/audio/game_audio.dart';
 import 'shared/audio/ui_sounds.dart';
 import 'shared/player/playable_character.dart';
 import 'shared/progression/progression_service.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
   await GameSettings.instance.load();
+  await GameAudio.configurePlatformAudio();
   await SelectedCharacterService.instance.load();
   await HubInventoryService.instance.load();
   unawaited(UiSounds.instance.load());

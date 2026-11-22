@@ -7,10 +7,9 @@ import 'package:flutter/services.dart';
 import '../settings/settings_screen.dart';
 import '../shared/audio/menu_music.dart';
 import '../shared/audio/ui_sounds.dart';
-import '../shared/settings/game_settings.dart';
-import '../shared/settings/key_labels.dart';
 import '../sobre/sobre_screen.dart';
 import 'character_select_screen.dart';
+import 'how_to_play_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
 import 'menu_pixel_text.dart';
@@ -26,6 +25,7 @@ class MenuScreen extends StatefulWidget {
 }
 
 class _MenuScreenState extends State<MenuScreen> {
+  final _howToPlayFocus = FocusNode(debugLabel: 'menu-how-to-play');
   final _aboutFocus = FocusNode(debugLabel: 'menu-about');
   final _settingsFocus = FocusNode(debugLabel: 'menu-settings');
 
@@ -37,6 +37,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
   @override
   void dispose() {
+    _howToPlayFocus.dispose();
     _aboutFocus.dispose();
     _settingsFocus.dispose();
     super.dispose();
@@ -51,35 +52,9 @@ class _MenuScreenState extends State<MenuScreen> {
     Navigator.of(context).pushNamed(CharacterSelectScreen.routeName);
   }
 
-  void _showHowToPlay(BuildContext context) {
-    final settings = GameSettings.instance;
-    String keys(GameAction action) => keysLabel(settings.keysFor(action));
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Como jogar'),
-        content: Text(
-          settings.touchControlsVisible
-              ? 'Use o direcional virtual na esquerda para andar pelo campus e nas batalhas.\n'
-                'Use os botões na direita para pular, dar dash, atacar e interagir com professores e colegas.\n'
-                'Toque em MOCHILA e CELULAR para gerenciar itens e na engrenagem para abrir as Configurações.'
-              : 'Mover: ${keys(GameAction.moveUp)}, ${keys(GameAction.moveLeft)}, '
-                '${keys(GameAction.moveDown)} e ${keys(GameAction.moveRight)}. '
-                'Pular: ${keys(GameAction.jump)}. '
-                'Dash: ${keys(GameAction.dash)}. '
-                'Ataque: ${keys(GameAction.attack)}. '
-                'Interagir: ${keys(GameAction.interact)}.\n'
-                'Troque as teclas em Configurações (Esc durante o jogo). '
-                'No celular, use o controle exibido na tela.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Entendi'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showHowToPlay(BuildContext context) async {
+    await Navigator.of(context).push(HowToPlayScreen.route());
+    if (mounted) _howToPlayFocus.requestFocus();
   }
 
   Future<void> _showSettings(BuildContext context) async {
@@ -137,6 +112,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   key: const Key('menu-how-to-play'),
                   bounds: MenuLayout.howToPlayButton,
                   semanticLabel: 'Como jogar',
+                  focusNode: _howToPlayFocus,
                   onTap: () => _showHowToPlay(context),
                 ),
                 _MenuButton(
