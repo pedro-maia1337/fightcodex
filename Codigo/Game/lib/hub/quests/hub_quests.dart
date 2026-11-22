@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/database/quiz_repository.dart';
 import '../../shared/player/playable_character.dart';
+import '../npc_component.dart';
 
 class HubQuest {
   const HubQuest({
@@ -596,12 +597,17 @@ class HubQuestService extends ChangeNotifier {
   }
 
   /// Missão disponível que [npcName] pode oferecer agora (só 1 ativa por vez).
-  /// Ignora missões cujo remetente ou destinatário seja o personagem escolhido pelo jogador.
-  HubQuest? offerFor(String npcName) {
+  /// Ignora missões cujo remetente ou destinatário seja o personagem escolhido pelo jogador,
+  /// ou cujo destinatário/coleta ainda não tenha sido desbloqueado no campus.
+  HubQuest? offerFor(String npcName, {int? unlockedTier}) {
     if (_active != null) return null;
     final chosenNpc = SelectedCharacterService.instance.current.npcName;
     for (final q in kHubQuests) {
       if (chosenNpc != null && (q.giver == chosenNpc || q.target == chosenNpc)) continue;
+      if (unlockedTier != null) {
+        if (npcUnlockTier(q.target) > unlockedTier) continue;
+        if (q.pickupNpc != null && npcUnlockTier(q.pickupNpc!) > unlockedTier) continue;
+      }
       if (q.giver == npcName && !_completed.contains(q.id)) return q;
     }
     return null;

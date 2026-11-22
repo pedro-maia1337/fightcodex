@@ -26,6 +26,7 @@ class HubQuestHud extends StatelessWidget {
         game.inventoryOpen,
         game.introCutscene,
         game.graduationCutscene,
+        game.periodBanner,
         game.cinematic,
         game.sleeping,
       ]),
@@ -39,6 +40,7 @@ class HubQuestHud extends StatelessWidget {
             game.inventoryOpen.value ||
             game.introCutscene.value != null ||
             game.graduationCutscene.value != null ||
+            game.periodBanner.value != null ||
             game.cinematic.value != null ||
             game.sleeping.value != null) {
           return const SizedBox.shrink();

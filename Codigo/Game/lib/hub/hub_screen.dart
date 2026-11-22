@@ -41,6 +41,7 @@ import 'lesson/lesson_controller.dart';
 import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
+import 'progression/period_passed_overlay.dart';
 import 'progression/zone_unlock_overlay.dart';
 import 'quests/hub_quest_hud.dart';
 import 'quiz/quiz_controller.dart';
@@ -110,11 +111,17 @@ class _HubScreenState extends State<HubScreen> {
     if (_game is PhaseGame) _game.resumeEngine();
   }
 
-  HubGame _newHub({bool playIntro = false, bool playGraduation = false}) => HubGame(
+  HubGame _newHub({
+    bool playIntro = false,
+    bool playGraduation = false,
+    int? completedPeriod,
+  }) =>
+      HubGame(
         onDialogAction: _onDialogAction,
         onReturnToMenu: _returnToMenu,
         playIntroCutscene: playIntro,
         playGraduationCutscene: playGraduation,
+        completedPeriod: completedPeriod,
       );
 
   void _returnToMenu() {
@@ -186,15 +193,24 @@ class _HubScreenState extends State<HubScreen> {
     return game;
   }
 
+  int? _periodForPhase(PhaseGame phase) {
+    if (!phase.isCompleted) return null;
+    final id = phase.definition.faseId;
+    if (id == logicaPhase.faseId) return 1;
+    if (id == linkedListPhase.faseId) return 2;
+    if (id == binaryTreePhase.faseId) return 3;
+    if (id == grafosPhase.faseId) return 4;
+    return null;
+  }
+
   void _backToHub() {
     if (_game is HubGame) return;
     _phaseInventoryOpen.value = false;
-    final beatFinalBoss = _game is PhaseGame &&
-        (_game as PhaseGame).isCompleted &&
-        (_game as PhaseGame).definition.faseId == grafosPhase.faseId;
+    final completedPeriod = _game is PhaseGame ? _periodForPhase(_game as PhaseGame) : null;
+    final beatFinalBoss = completedPeriod == 4;
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
-    setState(() => _game = _newHub(playGraduation: beatFinalBoss));
+    setState(() => _game = _newHub(playGraduation: beatFinalBoss, completedPeriod: completedPeriod));
     unawaited(SyncService.instance.sincronizar());
   }
 
@@ -347,6 +363,9 @@ class _HubScreenState extends State<HubScreen> {
           if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubIntroCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubGraduationCutsceneOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: PeriodPassedOverlay(game: hub)),
+          if (_game case final HubGame hub)
+            Positioned.fill(child: AchievementUnlockOverlay(unlocked: hub.unlockedAchievement)),
           if (_game is PhaseGame)
             Positioned(
               top: 68,
@@ -402,10 +421,16 @@ class _HubScreenState extends State<HubScreen> {
   }
 
   Widget _hideDuringCinematic(HubGame hub, Widget child) => ListenableBuilder(
-        listenable: Listenable.merge([hub.cinematic, hub.introCutscene, hub.graduationCutscene]),
+        listenable: Listenable.merge([
+          hub.cinematic,
+          hub.introCutscene,
+          hub.graduationCutscene,
+          hub.periodBanner,
+        ]),
         builder: (context, child) => hub.cinematic.value == null &&
                 hub.introCutscene.value == null &&
-                hub.graduationCutscene.value == null
+                hub.graduationCutscene.value == null &&
+                hub.periodBanner.value == null
             ? child!
             : const SizedBox.shrink(),
         child: child,

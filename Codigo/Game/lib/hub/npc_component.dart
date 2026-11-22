@@ -207,6 +207,38 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
   'Vitin': _studentSprite('vitin'),
 };
 
+/// Quantas fases de boss o jogador precisa concluir para cada aluno aparecer no campus.
+/// Professores (ausentes deste mapa) ficam sempre disponíveis no campus.
+const Map<String, int> kNpcUnlockTier = {
+  // Início (0 bosses derrotados) — 6 alunos iniciais
+  'Ane': 0,
+  'Camila': 0,
+  'Bruno': 0,
+  'Felipe Guerzoni': 0,
+  'Gabriel Nogueira': 0,
+  'Rafael': 0,
+  // Após vencer Lógica (Theldo — 1 boss) — +5 alunos
+  'Daniel Alves': 1,
+  'Daniel Lacerda': 1,
+  'Guilherme': 1,
+  'Izabel': 1,
+  'Izadora': 1,
+  // Após vencer Lista Encadeada (Ilo — 2 bosses) — +5 alunos
+  'Kaiky': 2,
+  'Kayky': 2,
+  'Marcos': 2,
+  'Raphael Jamil': 2,
+  'Lucas Coelho': 2,
+  // Após vencer Árvore Binária (Max — 3 bosses) — +5 alunos (turma completa!)
+  'Hector': 3,
+  'Mateus Procopio': 3,
+  'Pedro Augusto': 3,
+  'Pedro Italo': 3,
+  'Vitin': 3,
+};
+
+int npcUnlockTier(String npcName) => kNpcUnlockTier[npcName] ?? 0;
+
 const double kNpcBodyH = kPlayerDrawSize * 64 / kPlayerFrameSize;
 
 const double kNpcFootW = 10;
@@ -728,7 +760,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   void _renderQuestMarker(Canvas canvas) {
     final hasPickup = game.quests.pickupFor(npc.nome) != null;
     final hasDelivery = !hasPickup && game.quests.deliveryFor(npc.nome) != null;
-    final hasOffer = !hasPickup && !hasDelivery && game.quests.offerFor(npc.nome) != null;
+    final hasOffer = !hasPickup &&
+        !hasDelivery &&
+        game.quests.offerFor(npc.nome, unlockedTier: game.beatenPhaseCount) != null;
     if (!hasPickup && !hasDelivery && !hasOffer) return;
 
     final symbol = hasOffer ? '!' : '?';

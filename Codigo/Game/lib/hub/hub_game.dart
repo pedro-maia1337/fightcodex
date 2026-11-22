@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import '../shared/audio/game_audio.dart';
 import '../shared/audio/ui_sounds.dart';
+import '../shared/database/conquista_repository.dart';
 import '../shared/database/npc_repository.dart';
 import '../shared/database/quiz_repository.dart';
 import '../shared/input/touch_input.dart';
@@ -39,6 +40,7 @@ import 'phone/hub_shop.dart';
 import 'playable_fog.dart';
 import 'progression/hub_seals.dart';
 import 'progression/hub_zones.dart';
+import 'progression/period_passed_overlay.dart';
 import 'time/ambient_lighting.dart';
 import 'time/hub_time.dart';
 import 'time/npc_schedule.dart';
@@ -79,6 +81,7 @@ class HubGame extends FlameGame
     ProgressionService? progression,
     this.playIntroCutscene = false,
     this.playGraduationCutscene = false,
+    this.completedPeriod,
   }) : progression = progression ?? ProgressionService.instance;
 
   final void Function(DialogAction action)? onDialogAction;
@@ -88,6 +91,7 @@ class HubGame extends FlameGame
   final ProgressionService progression;
   final bool playIntroCutscene;
   final bool playGraduationCutscene;
+  final int? completedPeriod;
   late final PlayerComponent player;
   final Set<LogicalKeyboardKey> keysPressed = {};
   final List<NpcComponent> npcs = [];
@@ -120,6 +124,12 @@ class HubGame extends FlameGame
 
   /// Cutscene final de formatura no teatro após zerar o FightCodex.
   final ValueNotifier<HubGraduationController?> graduationCutscene = ValueNotifier(null);
+
+  /// Letreiro cinematográfico de passagem de período ao voltar de um boss vencido.
+  final ValueNotifier<PeriodCompletionInfo?> periodBanner = ValueNotifier(null);
+
+  /// Conquista de período desbloqueada ao concluir um boss.
+  final ValueNotifier<Conquista?> unlockedAchievement = ValueNotifier(null);
 
   /// Tempo de jogo em segundos. O mapa e o minimapa redesenham quando muda.
   final ValueNotifier<double> clock = ValueNotifier(0);
@@ -180,6 +190,7 @@ class HubGame extends FlameGame
   bool get inputLocked =>
       introCutscene.value != null ||
       graduationCutscene.value != null ||
+      periodBanner.value != null ||
       dialog.value != null ||
       lesson.value != null ||
       quiz.value != null ||
@@ -190,6 +201,13 @@ class HubGame extends FlameGame
       phoneOpen.value ||
       cinematic.value != null ||
       sleeping.value != null;
+
+  /// Quantidade de fases de boss já concluídas (usado para liberar novos NPCs no campus).
+  int get beatenPhaseCount =>
+      progression.ordem.where(progression.concluida).length;
+
+  final List<Npc> _allDbNpcs = [];
+  final Set<String> _spawnedNpcNames = {};
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -226,16 +244,16 @@ class HubGame extends FlameGame
 
     world.add(player..priority = kPlayerPriority);
 
-    final seenNpcs = <String>{};
-    final chosenNpc = SelectedCharacterService.instance.current.npcName?.trim().toLowerCase();
-    for (final npc in await npcsFuture) {
-      final normalized = npc.nome.trim().toLowerCase();
-      if (chosenNpc != null && normalized == chosenNpc) continue;
-      if (!seenNpcs.add(normalized)) continue;
-      final component = NpcComponent(npc);
-      npcs.add(component);
-      world.add(component);
+    // Carrega o progresso antes de instanciar os NPCs para liberar alunos por etapa.
+    await progression.recarregar();
+    for (final phaseId in progression.ordem) {
+      if (progression.concluida(phaseId)) _celebratedPhases.add(phaseId);
     }
+
+    _allDbNpcs
+      ..clear()
+      ..addAll(await npcsFuture);
+    _syncUnlockedNpcs();
 
     var p = 2;
     for (final layer in data.layers.where((l) => l.id != '1')) {
@@ -247,22 +265,21 @@ class HubGame extends FlameGame
     );
     world.add(AmbientLightingComponent());
 
-    // O campus fica livre para explorar; o progresso trava apenas a conversa
-    // com o próximo professor até o anterior ser concluído.
-    await progression.recarregar();
-    for (final phaseId in progression.ordem) {
-      if (progression.concluida(phaseId)) _celebratedPhases.add(phaseId);
-    }
     progression.addListener(_onProgression);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
+    final periodInfo = completedPeriod == null ? null : kPeriodCompletionByNumber[completedPeriod];
     final bgm = playGraduationCutscene ? _kGraduationMusic : _kHubMusic;
     unawaited(
-      _audio!
-          .load(
-            sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1},
-            streams: [bgm],
-          )
-          .then((_) => _audio?.crossfadeMusic(bgm, volume: playGraduationCutscene ? 0.56 : 0.50, fadeIn: 1.6)),
+      _audio!.load(
+        sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1},
+        streams: [bgm, if (periodInfo != null) _kPeriodFanfare],
+      ).then((_) {
+        if (periodInfo != null) {
+          _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
+        } else {
+          _audio?.crossfadeMusic(bgm, volume: playGraduationCutscene ? 0.56 : 0.50, fadeIn: 1.6);
+        }
+      }),
     );
 
     camera.viewfinder.zoom = kZoom;
@@ -278,14 +295,10 @@ class HubGame extends FlameGame
       npc.ensureReachable();
     }
     _trackActiveQuestRoute();
-    if (playGraduationCutscene) {
-      graduationCutscene.value = HubGraduationController(
-        character: SelectedCharacterService.instance.current,
-        onFinish: () {
-          graduationCutscene.value = null;
-          onReturnToMenu?.call();
-        },
-      );
+    if (periodInfo != null) {
+      periodBanner.value = periodInfo;
+    } else if (playGraduationCutscene) {
+      _startGraduationCutscene();
     } else if (playIntroCutscene) {
       introCutscene.value = HubIntroCutsceneController(
         character: SelectedCharacterService.instance.current,
@@ -296,6 +309,40 @@ class HubGame extends FlameGame
 
   static const String _kHubMusic = 'hub_medieval_theme.mp3';
   static const String _kGraduationMusic = 'graduation_theme.mp3';
+  static const String _kPeriodFanfare = 'period_victory_fanfare.mp3';
+
+  void setPeriodBannerZoom(double factor) {
+    camera.viewfinder.zoom = kZoom * (1.0 + 0.42 * factor.clamp(0.0, 1.0));
+  }
+
+  void finishPeriodBanner() {
+    final finished = periodBanner.value;
+    camera.viewfinder.zoom = kZoom;
+    periodBanner.value = null;
+    if (finished != null) {
+      unawaited(
+        const ConquistaRepository().unlock(finished.achievementId).then((conquista) {
+          if (conquista != null) unlockedAchievement.value = conquista;
+        }),
+      );
+    }
+    if (playGraduationCutscene) {
+      _startGraduationCutscene();
+      unawaited(_audio?.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.4));
+    } else {
+      unawaited(_audio?.crossfadeMusic(_kHubMusic, volume: 0.50, fadeIn: 1.6));
+    }
+  }
+
+  void _startGraduationCutscene() {
+    graduationCutscene.value = HubGraduationController(
+      character: SelectedCharacterService.instance.current,
+      onFinish: () {
+        graduationCutscene.value = null;
+        onReturnToMenu?.call();
+      },
+    );
+  }
 
   @override
   void pauseEngine() {
@@ -328,7 +375,24 @@ class HubGame extends FlameGame
     });
   }
 
+  void _syncUnlockedNpcs() {
+    final chosenNpc = SelectedCharacterService.instance.current.npcName?.trim().toLowerCase();
+    final tier = beatenPhaseCount;
+    for (final npc in _allDbNpcs) {
+      final normalized = npc.nome.trim().toLowerCase();
+      if (chosenNpc != null && normalized == chosenNpc) continue;
+      if (_spawnedNpcNames.contains(normalized)) continue;
+      if (npcUnlockTier(npc.nome) > tier) continue;
+      _spawnedNpcNames.add(normalized);
+      final component = NpcComponent(npc);
+      npcs.add(component);
+      world.add(component);
+      if (hubMap.value != null) component.ensureReachable();
+    }
+  }
+
   void _onProgression() {
+    _syncUnlockedNpcs();
     var newlyBeaten = false;
     for (final phaseId in progression.ordem) {
       if (progression.concluida(phaseId) && _celebratedPhases.add(phaseId)) {
@@ -702,7 +766,9 @@ class HubGame extends FlameGame
     final locked = lockedZoneForNpc(npc.npc);
     final pickup = quests.pickupFor(npc.npc.nome);
     final delivery = locked == null && pickup == null ? quests.deliveryFor(npc.npc.nome) : null;
-    final offer = locked == null && pickup == null && delivery == null ? quests.offerFor(npc.npc.nome) : null;
+    final offer = locked == null && pickup == null && delivery == null
+        ? quests.offerFor(npc.npc.nome, unlockedTier: beatenPhaseCount)
+        : null;
 
     final NpcDialogScript script;
     if (pickup != null) {
