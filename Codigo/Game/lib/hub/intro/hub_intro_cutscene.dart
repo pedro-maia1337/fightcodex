@@ -13,6 +13,7 @@ import '../../menu/menu_assets.dart';
 import '../../settings/settings_widgets.dart';
 import '../../shared/audio/ui_sounds.dart';
 import '../../shared/player/playable_character.dart';
+import '../../shared/settings/game_settings.dart';
 import '../dialog/speech_widgets.dart';
 import '../dialog/typewriter.dart';
 import '../hub_game.dart';
@@ -236,7 +237,7 @@ class _IntroSceneViewState extends State<_IntroSceneView> with SingleTickerProvi
                             child: GestureDetector(
                               onTap: controller.skipAll,
                               child: Text(
-                                'ESC PULAR  >>',
+                                GameSettings.instance.touchControlsVisible ? 'PULAR  >>' : 'ESC PULAR  >>',
                                 style: pixelText(math.max(9 * s, 7), SettingsColors.accent),
                               ),
                             ),
@@ -284,6 +285,12 @@ class _IntroSceneViewState extends State<_IntroSceneView> with SingleTickerProvi
                       hints: SpeechHints(
                         s: s,
                         onClose: controller.skipAll,
+                        touchCloseLabel: 'PULAR',
+                        touchHint: controller.typing
+                            ? 'TOQUE NA TELA PARA COMPLETAR'
+                            : (controller.isLast
+                                ? 'TOQUE NA TELA PARA ENTRAR NO CAMPUS'
+                                : 'TOQUE NA TELA PARA CONTINUAR'),
                         labels: [
                           ('CLIQUE / ENTER', controller.typing ? 'COMPLETAR' : (controller.isLast ? 'ENTRAR NO CAMPUS' : 'CONTINUAR')),
                         ],

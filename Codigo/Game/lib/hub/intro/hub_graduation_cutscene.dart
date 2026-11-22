@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../../settings/settings_widgets.dart';
 import '../../shared/audio/ui_sounds.dart';
 import '../../shared/player/playable_character.dart';
+import '../../shared/settings/game_settings.dart';
 import '../dialog/speech_widgets.dart';
 import '../dialog/typewriter.dart';
 import '../hub_game.dart';
@@ -266,7 +267,9 @@ class _GraduationViewState extends State<_GraduationView> with SingleTickerProvi
                             child: GestureDetector(
                               onTap: controller.finish,
                               child: Text(
-                                'ESC MENU INICIAL >>',
+                                GameSettings.instance.touchControlsVisible
+                                    ? 'MENU INICIAL >>'
+                                    : 'ESC MENU INICIAL >>',
                                 style: pixelText(math.max(8.5 * s, 7), SettingsColors.accent),
                               ),
                             ),
@@ -378,6 +381,12 @@ class _GraduationViewState extends State<_GraduationView> with SingleTickerProvi
                       hints: SpeechHints(
                         s: s,
                         onClose: controller.finish,
+                        touchCloseLabel: 'MENU',
+                        touchHint: controller.typing
+                            ? 'TOQUE NA TELA PARA COMPLETAR'
+                            : (controller.isLast
+                                ? 'TOQUE NA TELA PARA VOLTAR AO MENU'
+                                : 'TOQUE NA TELA PARA CONTINUAR'),
                         labels: [
                           (
                             'CLIQUE / ENTER',

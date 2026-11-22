@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../menu/menu_screen.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/audio/ui_sounds.dart';
+import '../shared/settings/game_settings.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../phases/binary_tree/binary_tree_phase.dart';
 import '../phases/grafos/grafos_game.dart';
@@ -267,13 +268,34 @@ class _HubScreenState extends State<HubScreen> {
             Positioned(
               top: 68,
               right: 12,
-              child: SafeArea(child: _hideDuringCinematic(hub, HubAchievementButton(game: hub))),
-            ),
-          if (_game case final HubGame hub)
-            Positioned(
-              top: 124,
-              right: 12,
-              child: SafeArea(child: DevPhaseButton(game: hub, onPick: _openPhaseForDev)),
+              child: SafeArea(
+                child: _hideDuringCinematic(
+                  hub,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      HubAchievementButton(game: hub),
+                      const SizedBox(height: 8),
+                      _HubQuickButton(
+                        label: 'MOCHILA',
+                        icon: Icons.backpack_outlined,
+                        accent: const Color(0xFFFFD54F),
+                        onTap: hub.openInventory,
+                      ),
+                      const SizedBox(height: 8),
+                      _HubQuickButton(
+                        label: 'CELULAR',
+                        icon: Icons.smartphone,
+                        accent: const Color(0xFF73EFF7),
+                        onTap: hub.openPhone,
+                      ),
+                      const SizedBox(height: 8),
+                      DevPhaseButton(game: hub, onPick: _openPhaseForDev),
+                    ],
+                  ),
+                ),
+              ),
             ),
           if (_game case final HubGame hub)
             Positioned(
@@ -303,10 +325,20 @@ class _HubScreenState extends State<HubScreen> {
               ),
             ),
           if (_game case final HubGame hub)
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: SafeArea(child: HubQuestHud(game: hub)),
+            ListenableBuilder(
+              listenable: GameSettings.instance,
+              builder: (context, _) {
+                final touch = GameSettings.instance.touchControlsVisible;
+                return Positioned(
+                  top: touch ? 12 : null,
+                  bottom: touch ? null : 16,
+                  left: touch ? 0 : 16,
+                  right: touch ? 0 : null,
+                  child: SafeArea(
+                    child: touch ? Center(child: HubQuestHud(game: hub)) : HubQuestHud(game: hub),
+                  ),
+                );
+              },
             ),
           if (_game case final HubGame hub) Positioned.fill(child: ZoneUnlockOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: SleepCutsceneOverlay(game: hub)),
@@ -331,7 +363,10 @@ class _HubScreenState extends State<HubScreen> {
                                 color: const Color(0xDD0A1426),
                                 border: Border.all(color: const Color(0xFFFFD54F), width: 2),
                               ),
-                              child: Text('I  MOCHILA', style: pixelText(8.5, const Color(0xFFFFD54F))),
+                              child: Text(
+                                GameSettings.instance.touchControlsVisible ? 'MOCHILA' : 'I  MOCHILA',
+                                style: pixelText(8.5, const Color(0xFFFFD54F)),
+                              ),
                             ),
                           ),
                         ),
@@ -362,4 +397,43 @@ class _HubScreenState extends State<HubScreen> {
             : const SizedBox.shrink(),
         child: child,
       );
+}
+
+class _HubQuickButton extends StatelessWidget {
+  const _HubQuickButton({
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xDD0A1426),
+            border: Border.all(color: accent, width: 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: 5),
+              Text(label, style: pixelText(7.5, accent)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

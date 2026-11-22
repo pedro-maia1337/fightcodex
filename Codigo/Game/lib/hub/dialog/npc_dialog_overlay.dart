@@ -178,6 +178,7 @@ class _TextBox extends StatelessWidget {
         hints: SpeechHints(
           s: s,
           onClose: onClose,
+          touchHint: controller.typing ? 'TOQUE NA TELA PARA PULAR' : 'TOQUE EM UMA OPÇÃO',
           labels: controller.typing
               ? [(SpeechHints.keyFor(GameAction.interact), 'PULAR')]
               : [

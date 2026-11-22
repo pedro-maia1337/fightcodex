@@ -157,6 +157,7 @@ class _MapScreenState extends State<_MapScreen> with SingleTickerProviderStateMi
 
   Widget _hints(double s) {
     final settings = GameSettings.instance;
+    final touch = settings.touchControlsVisible;
     String first(GameAction action) => keyLabel(settings.keysFor(action).firstOrNull);
     final style = pixelText(math.max(9 * s, 7), SettingsColors.muted);
     return Row(
@@ -166,9 +167,11 @@ class _MapScreenState extends State<_MapScreen> with SingleTickerProviderStateMi
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              '${first(GameAction.moveUp)} ${first(GameAction.moveDown)} ESCOLHER   '
-              '${first(GameAction.interact)} IR   CLIQUE NO MAPA: MARCAR PONTO   '
-              'BACKSPACE LIMPAR ROTA',
+              touch
+                  ? 'TOQUE EM UM DESTINO OU NO MAPA PARA TRAÇAR ROTA'
+                  : '${first(GameAction.moveUp)} ${first(GameAction.moveDown)} ESCOLHER   '
+                      '${first(GameAction.interact)} IR   CLIQUE NO MAPA: MARCAR PONTO   '
+                      'BACKSPACE LIMPAR ROTA',
               style: style,
             ),
           ),
@@ -178,7 +181,10 @@ class _MapScreenState extends State<_MapScreen> with SingleTickerProviderStateMi
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: widget.game.closeMap,
-            child: Text('${first(GameAction.map)} / ESC FECHAR', style: style.copyWith(color: SettingsColors.text)),
+            child: Text(
+              touch ? 'FECHAR' : '${first(GameAction.map)} / ESC FECHAR',
+              style: style.copyWith(color: SettingsColors.text),
+            ),
           ),
         ),
       ],
@@ -437,7 +443,12 @@ class _RouteBox extends StatelessWidget {
               ),
             ] else ...[
               Text('SEM ROTA', style: strong),
-              Text('ESCOLHA UM DESTINO OU CLIQUE NO MAPA.', style: small),
+              Text(
+                GameSettings.instance.touchControlsVisible
+                    ? 'ESCOLHA UM DESTINO OU TOQUE NO MAPA.'
+                    : 'ESCOLHA UM DESTINO OU CLIQUE NO MAPA.',
+                style: small,
+              ),
             ],
             if (preview != null) ...[
               SizedBox(height: 6 * s),

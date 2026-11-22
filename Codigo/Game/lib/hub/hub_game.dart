@@ -927,7 +927,24 @@ class HubGame extends FlameGame
 
   @override
   void onTouchAction(GameAction action) {
-    if (action == GameAction.interact) cinematic.value?.skip();
+    if (action != GameAction.interact) return;
+    if (graduationCutscene.value != null) {
+      graduationCutscene.value!.advance();
+      return;
+    }
+    if (introCutscene.value != null) {
+      introCutscene.value!.advance();
+      return;
+    }
+    if (cinematic.value != null) {
+      cinematic.value!.skip();
+      return;
+    }
+    if (phoneOpen.value) {
+      closePhone();
+    } else if (!inputLocked) {
+      openPhone();
+    }
   }
 
   @override

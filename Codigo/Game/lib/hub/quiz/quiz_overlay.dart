@@ -103,7 +103,9 @@ class _QuizOverlayState extends State<QuizOverlay> with SingleTickerProviderStat
                                     ? () => controller.confirmSubmit(false)
                                     : controller.exit,
                                 child: Text(
-                                  controller.phase == QuizPhase.confirming ? 'ESC VOLTAR' : 'ESC SAIR',
+                                  GameSettings.instance.touchControlsVisible
+                                      ? (controller.phase == QuizPhase.confirming ? 'VOLTAR' : 'SAIR')
+                                      : (controller.phase == QuizPhase.confirming ? 'ESC VOLTAR' : 'ESC SAIR'),
                                   style: _ink(9 * s, color: Colors.white),
                                 ),
                               ),
@@ -130,6 +132,14 @@ class _QuizOverlayState extends State<QuizOverlay> with SingleTickerProviderStat
   }
 
   String _hints(QuizController c) {
+    if (GameSettings.instance.touchControlsVisible) {
+      return switch (c.phase) {
+        QuizPhase.answering => 'TOQUE NA ALTERNATIVA OU NO CARTÃO-RESPOSTA',
+        QuizPhase.confirming => 'TOQUE PARA CONFIRMAR OU VOLTAR',
+        QuizPhase.grading => 'CORRIGINDO PROVA...',
+        QuizPhase.review => 'TOQUE NO CARTÃO PARA REVER AS QUESTÕES',
+      };
+    }
     String key(GameAction action) => keyLabel(GameSettings.instance.keysFor(action).firstOrNull);
     final interact = key(GameAction.interact);
     final updown = '${key(GameAction.moveUp)} ${key(GameAction.moveDown)}';

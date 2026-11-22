@@ -119,11 +119,14 @@ class HubMinimap extends StatelessWidget {
         ),
       );
     }
-    lines.add(Text('$key  MAPA', style: small));
-    final trophyKey = keyLabel(GameSettings.instance.keysFor(GameAction.achievements).firstOrNull);
-    lines.add(Text('$trophyKey  CONQUISTAS', style: small));
-    lines.add(Text('I  INVENTÁRIO', style: small));
-    lines.add(Text('E  CELULAR', style: small));
+    if (!GameSettings.instance.touchControlsVisible) {
+      lines.add(Text('$key  MAPA', style: small));
+      final trophyKey = keyLabel(GameSettings.instance.keysFor(GameAction.achievements).firstOrNull);
+      lines.add(Text('$trophyKey  CONQUISTAS', style: small));
+      lines.add(Text('I  INVENTÁRIO', style: small));
+      lines.add(Text('E  CELULAR', style: small));
+    }
+    if (lines.isEmpty) return const SizedBox.shrink();
     return DecoratedBox(
       decoration: BoxDecoration(color: SettingsColors.capFill, borderRadius: BorderRadius.circular(4)),
       child: Padding(

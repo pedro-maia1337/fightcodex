@@ -17,6 +17,10 @@ class HubQuestHud extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([
         game.quests,
+        game.dialog,
+        game.lesson,
+        game.quiz,
+        game.phoneOpen,
         game.mapView,
         game.achievementsOpen,
         game.inventoryOpen,
@@ -26,7 +30,11 @@ class HubQuestHud extends StatelessWidget {
         game.sleeping,
       ]),
       builder: (context, _) {
-        if (game.mapView.value != null ||
+        if (game.dialog.value != null ||
+            game.lesson.value != null ||
+            game.quiz.value != null ||
+            game.phoneOpen.value ||
+            game.mapView.value != null ||
             game.achievementsOpen.value ||
             game.inventoryOpen.value ||
             game.introCutscene.value != null ||

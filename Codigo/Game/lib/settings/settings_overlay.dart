@@ -9,6 +9,7 @@ import '../shared/audio/ui_sounds.dart';
 import '../shared/input/touch_controls.dart';
 import '../shared/input/touch_input.dart';
 import '../shared/loading/game_loading_cover.dart';
+import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import '../sobre/sobre_assets.dart';
 import 'settings_panel.dart';
@@ -188,7 +189,7 @@ class _GearButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Configurações (Esc)',
+      message: GameSettings.instance.touchControlsVisible ? 'Configurações' : 'Configurações (Esc)',
       child: PixelButton(
         key: const Key('settings-open'),
         label: 'Configurações',

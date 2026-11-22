@@ -140,7 +140,7 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
 
         return LayoutBuilder(
           builder: (context, box) {
-            final phoneH = math.min(box.maxHeight * 0.72, 470.0).clamp(320.0, 470.0);
+            final phoneH = math.min(box.maxHeight * 0.84, 470.0).clamp(240.0, 470.0);
             final phoneW = phoneH * 0.54;
             final hiddenOffset = phoneH + 36;
 

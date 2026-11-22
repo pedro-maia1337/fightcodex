@@ -159,7 +159,16 @@ class _LessonOverlayState extends State<LessonOverlay> with TickerProviderStateM
                       visibleChars: controller.visibleChars,
                       s: s,
                       onTap: controller.advance,
-                      hints: SpeechHints(s: s, onClose: widget.onClose, labels: _hints()),
+                      hints: SpeechHints(
+                        s: s,
+                        onClose: widget.onClose,
+                        touchHint: controller.typing
+                            ? 'TOQUE NA TELA PARA PULAR'
+                            : (controller.options.isNotEmpty
+                                ? 'TOQUE NA RESPOSTA'
+                                : 'TOQUE NA TELA PARA CONTINUAR'),
+                        labels: _hints(),
+                      ),
                       sideWidth: optionsW,
                       side: !controller.asking
                           ? null

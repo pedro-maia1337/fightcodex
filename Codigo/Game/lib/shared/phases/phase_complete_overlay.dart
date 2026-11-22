@@ -215,7 +215,7 @@ class _PhaseCompleteOverlayState extends State<PhaseCompleteOverlay> {
                 ),
                 SizedBox(height: 10 * s),
                 Text(
-                  'APERTE $key OU CLIQUE',
+                  GameSettings.instance.touchControlsVisible ? 'TOQUE PARA VOLTAR AO HUB' : 'APERTE $key OU CLIQUE',
                   textAlign: TextAlign.center,
                   style: pixelText(f(10, 8), SettingsColors.muted, height: 1.5),
                 ),

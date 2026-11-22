@@ -50,14 +50,18 @@ class _MenuScreenState extends State<MenuScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Como jogar'),
         content: Text(
-          'Mover: ${keys(GameAction.moveUp)}, ${keys(GameAction.moveLeft)}, '
-          '${keys(GameAction.moveDown)} e ${keys(GameAction.moveRight)}. '
-          'Pular: ${keys(GameAction.jump)}. '
-          'Dash: ${keys(GameAction.dash)}. '
-          'Ataque: ${keys(GameAction.attack)}. '
-          'Interagir: ${keys(GameAction.interact)}.\n'
-          'Troque as teclas em Configurações (Esc durante o jogo). '
-          'No celular, use o controle exibido na tela.',
+          settings.touchControlsVisible
+              ? 'Use o direcional virtual na esquerda para andar pelo campus e nas batalhas.\n'
+                'Use os botões na direita para pular, dar dash, atacar e interagir com professores e colegas.\n'
+                'Toque em MOCHILA e CELULAR para gerenciar itens e na engrenagem para abrir as Configurações.'
+              : 'Mover: ${keys(GameAction.moveUp)}, ${keys(GameAction.moveLeft)}, '
+                '${keys(GameAction.moveDown)} e ${keys(GameAction.moveRight)}. '
+                'Pular: ${keys(GameAction.jump)}. '
+                'Dash: ${keys(GameAction.dash)}. '
+                'Ataque: ${keys(GameAction.attack)}. '
+                'Interagir: ${keys(GameAction.interact)}.\n'
+                'Troque as teclas em Configurações (Esc durante o jogo). '
+                'No celular, use o controle exibido na tela.',
         ),
         actions: [
           TextButton(

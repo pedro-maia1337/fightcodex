@@ -7,6 +7,8 @@ import 'dart:ui' as ui;
 import 'package:flame/cache.dart';
 import 'package:flutter/material.dart';
 
+import '../settings/game_settings.dart';
+
 class LoadingClock extends ChangeNotifier {
   double time = 0;
   double progress = 0;
@@ -41,6 +43,16 @@ const List<String> kLoadingTips = [
   'Esc abre as configurações durante o jogo.',
   'Encoste em um NPC no hub para conversar com ele.',
   'As teclas de movimento, dash e ataque podem ser trocadas nas configurações.',
+];
+
+const List<String> kMobileLoadingTips = [
+  'Numa lista encadeada, cada nó guarda um valor e aponta para o próximo.',
+  'Numa árvore binária de busca, o menor vai para a esquerda e o maior para a direita.',
+  'Uma tabela hash usa uma função para descobrir onde guardar cada chave.',
+  'O último nó de uma lista encadeada aponta para NULL.',
+  'Toque na engrenagem no canto superior para abrir as configurações.',
+  'Aproxime-se de um NPC no hub e toque para conversar com ele.',
+  'Você pode abrir a mochila durante as lutas para usar poções e equipar espadas.',
 ];
 
 const List<List<int>> _kDigits = [
@@ -178,7 +190,7 @@ class _PixelLoadingScreenState extends State<PixelLoadingScreen> {
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 450),
                         child: Text(
-                          kLoadingTips[_tip],
+                          (GameSettings.instance.touchControlsVisible ? kMobileLoadingTips : kLoadingTips)[_tip],
                           key: ValueKey(_tip),
                           textAlign: TextAlign.center,
                           maxLines: 2,

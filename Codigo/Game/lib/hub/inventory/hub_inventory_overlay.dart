@@ -9,6 +9,7 @@ import '../../settings/settings_widgets.dart';
 import '../../shared/audio/ui_sounds.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/player/player_combat_config.dart';
+import '../../shared/settings/game_settings.dart';
 import '../hub_game.dart';
 import '../phone/hub_shop.dart';
 import '../quests/hub_quests.dart';
@@ -677,7 +678,10 @@ class _BackpackFooter extends StatelessWidget {
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: onClose,
-            child: Text('I / ESC FECHAR', style: style.copyWith(color: _kBuckle)),
+            child: Text(
+              GameSettings.instance.touchControlsVisible ? 'FECHAR' : 'I / ESC FECHAR',
+              style: style.copyWith(color: _kBuckle),
+            ),
           ),
         ),
       ],

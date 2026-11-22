@@ -114,28 +114,44 @@ class SpeechBox extends StatelessWidget {
 /// Linha de atalhos no canto da caixa de fala. [labels] são pares
 /// (tecla, ação); o ESC SAIR no fim também é clicável.
 class SpeechHints extends StatelessWidget {
-  const SpeechHints({super.key, required this.labels, required this.s, required this.onClose});
+  const SpeechHints({
+    super.key,
+    required this.labels,
+    required this.s,
+    required this.onClose,
+    this.touchHint,
+    this.touchCloseLabel = 'SAIR',
+  });
 
   final List<(String, String)> labels;
   final double s;
   final VoidCallback onClose;
+  final String? touchHint;
+  final String touchCloseLabel;
 
   /// Rótulo da primeira tecla ligada à [action].
   static String keyFor(GameAction action) => keyLabel(GameSettings.instance.keysFor(action).firstOrNull);
 
   @override
   Widget build(BuildContext context) {
+    final touch = GameSettings.instance.touchControlsVisible;
     final style = pixelText(math.max(9 * s, 7), SettingsColors.muted);
+    final hintText = touch
+        ? (touchHint ?? 'TOQUE NA TELA')
+        : labels.map((l) => '${l.$1} ${l.$2}').join('   ');
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(labels.map((l) => '${l.$1} ${l.$2}').join('   '), style: style),
+        if (hintText.isNotEmpty) Text(hintText, style: style),
         SizedBox(width: 24 * s),
         MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: onClose,
-            child: Text('ESC SAIR', style: style.copyWith(color: SettingsColors.text)),
+            child: Text(
+              touch ? touchCloseLabel : 'ESC SAIR',
+              style: style.copyWith(color: SettingsColors.text),
+            ),
           ),
         ),
       ],

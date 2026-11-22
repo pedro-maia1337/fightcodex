@@ -13,6 +13,7 @@ import '../hub/hub_screen.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/player/playable_character.dart';
+import '../shared/settings/game_settings.dart';
 import '../sobre/sobre_assets.dart';
 import 'menu_assets.dart';
 
@@ -206,7 +207,10 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
                 color: SettingsColors.capFill,
                 border: Border.all(color: SettingsColors.blockEdge, width: 2),
               ),
-              child: Text('ESC VOLTAR', style: pixelText(math.max(9 * s, 7), SettingsColors.text)),
+              child: Text(
+                GameSettings.instance.touchControlsVisible ? 'VOLTAR' : 'ESC VOLTAR',
+                style: pixelText(math.max(9 * s, 7), SettingsColors.text),
+              ),
             ),
           ),
         ),
@@ -218,7 +222,12 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
     final style = pixelText(math.max(8.5 * s, 7), SettingsColors.muted);
     return Row(
       children: [
-        Text('WASD / SETAS ESCOLHER   ENTER / CLIQUE JOGAR', style: style),
+        Text(
+          GameSettings.instance.touchControlsVisible
+              ? 'TOQUE PARA ESCOLHER   TOQUE EM JOGAR'
+              : 'WASD / SETAS ESCOLHER   ENTER / CLIQUE JOGAR',
+          style: style,
+        ),
         const Spacer(),
         Text('${_selected + 1} / ${kPlayableCharacters.length}', style: style.copyWith(color: SettingsColors.accent)),
       ],
@@ -338,7 +347,7 @@ class _CharacterGridState extends State<_CharacterGrid> {
               physics: const BouncingScrollPhysics(),
               itemCount: kPlayableCharacters.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
+                crossAxisCount: MediaQuery.sizeOf(context).width < 760 ? 4 : 5,
                 crossAxisSpacing: 10 * s,
                 mainAxisSpacing: 10 * s,
                 childAspectRatio: 0.86,

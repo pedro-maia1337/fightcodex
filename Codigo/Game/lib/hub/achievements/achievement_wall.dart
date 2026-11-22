@@ -230,7 +230,10 @@ class _WallScreenState extends State<_WallScreen> with SingleTickerProviderState
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: widget.game.closeAchievements,
-            child: Text('$key / ESC FECHAR', style: style.copyWith(color: SettingsColors.text)),
+            child: Text(
+              GameSettings.instance.touchControlsVisible ? 'FECHAR' : '$key / ESC FECHAR',
+              style: style.copyWith(color: SettingsColors.text),
+            ),
           ),
         ),
       ],
