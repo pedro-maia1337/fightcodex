@@ -72,11 +72,10 @@ class PlayerSheetSpec {
     required this.artScale,
   });
 
-  String assetPath(PlayerFacing facing) {
+  String assetPath(PlayerFacing facing, {String? spritesheetDir}) {
+    final dir = spritesheetDir ?? 'shared/player/spritesheets';
     final side = facing == PlayerFacing.west ? 'west' : 'east';
-    return stem.isEmpty
-        ? 'shared/player/spritesheets/$side.png'
-        : 'shared/player/spritesheets/${stem}_$side.png';
+    return stem.isEmpty ? '$dir/$side.png' : '$dir/${stem}_$side.png';
   }
 
   double get duration => frameCount * stepTime;

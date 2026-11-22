@@ -16,32 +16,39 @@ library;
 import 'dart:ui' show FilterQuality;
 
 import 'package:flame/components.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
 import '../../../shared/fx/parallax_backdrop.dart';
 import '../../../shared/player/player.dart';
 import '../../../shared/player/player_fx.dart';
 
-/// Filtro das texturas da fase. `medium` = bilinear + mipmaps: suave na
-/// redução forte dos fundos, sem o custo do `high` (bicúbico).
-const FilterQuality linkedListTextureQuality = FilterQuality.medium;
+/// Filtro das texturas da fase. No desktop usa `medium` (bilinear + mipmaps);
+/// no mobile usa `low` (bilinear leve sem geração pesada de mipmaps por GPU).
+FilterQuality get linkedListTextureQuality =>
+    (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)
+        ? FilterQuality.low
+        : FilterQuality.medium;
 
-/// Aplica [quality] a cada componente com imagem sob [root], todo frame —
-/// vagões, correntes, partículas e efeitos nascem e morrem durante a luta,
-/// e um componente novo precisa sair suavizado já no primeiro frame em que
-/// é desenhado. A varredura é só uma checagem de campo por componente.
+/// Aplica [quality] a cada componente com imagem sob [root].
 class TextureSmoothing extends Component {
   TextureSmoothing({
     required this.root,
-    this.quality = linkedListTextureQuality,
-  }) : super(priority: -1 << 20); // roda antes dos outros, no mesmo frame.
+    FilterQuality? quality,
+  })  : quality = quality ?? linkedListTextureQuality,
+        super(priority: -1 << 20);
 
   final Component root;
   final FilterQuality quality;
+  double _accum = 1.0;
 
   @override
   void update(double dt) {
     super.update(dt);
-    apply();
+    _accum += dt;
+    if (_accum >= 0.25) {
+      _accum = 0;
+      apply();
+    }
   }
 
   /// Uma passada completa (também chamada direto pelos testes/snapshots).

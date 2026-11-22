@@ -547,6 +547,7 @@ class VagoneiroArenaGame extends PhaseGame
   @override
   void onRemove() {
     audio.dispose();
+    images.clearCache();
     super.onRemove();
   }
 

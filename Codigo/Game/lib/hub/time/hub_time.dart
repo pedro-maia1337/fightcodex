@@ -135,6 +135,19 @@ class HubClock extends ValueNotifier<HubTime> {
     } catch (_) {}
   }
 
+  Future<void> resetToStart() async {
+    _day = 0;
+    _minutes = 8 * 60.0;
+    _lastSavedMinute = 8 * 60;
+    _publish();
+    if (!persist) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_dayKey);
+      await prefs.remove(_minutesKey);
+    } catch (_) {}
+  }
+
   Future<void> save() async {
     if (!persist) return;
     try {

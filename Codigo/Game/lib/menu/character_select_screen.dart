@@ -347,10 +347,12 @@ class _CharacterGridState extends State<_CharacterGrid> {
               physics: const BouncingScrollPhysics(),
               itemCount: kPlayableCharacters.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width < 760 ? 4 : 5,
-                crossAxisSpacing: 10 * s,
-                mainAxisSpacing: 10 * s,
-                childAspectRatio: 0.86,
+                crossAxisCount: kPlayableCharacters.length <= 3
+                    ? kPlayableCharacters.length
+                    : (MediaQuery.sizeOf(context).width < 760 ? 4 : 5),
+                crossAxisSpacing: 14 * s,
+                mainAxisSpacing: 14 * s,
+                childAspectRatio: kPlayableCharacters.length <= 3 ? 0.68 : 0.86,
               ),
               itemBuilder: (context, index) {
                 final character = kPlayableCharacters[index];
@@ -560,13 +562,20 @@ class _CharacterPortrait extends StatelessWidget {
         filterQuality: FilterQuality.medium,
       );
     }
-    return _HeroSpritePreview(height: height);
+    return _HeroSpritePreview(
+      spritesheetDir: character.combatSpritesheetDir,
+      height: height,
+    );
   }
 }
 
 class _HeroSpritePreview extends StatefulWidget {
-  const _HeroSpritePreview({required this.height});
+  const _HeroSpritePreview({
+    required this.spritesheetDir,
+    required this.height,
+  });
 
+  final String spritesheetDir;
   final double height;
 
   @override
@@ -574,16 +583,30 @@ class _HeroSpritePreview extends StatefulWidget {
 }
 
 class _HeroSpritePreviewState extends State<_HeroSpritePreview> {
-  static final Images _images = Images(prefix: 'assets/shared/player/spritesheets/');
+  static final Images _images = Images(prefix: 'assets/');
   Sprite? _sprite;
 
   @override
   void initState() {
     super.initState();
-    _images.load('idle_east.png').then((img) {
+    _loadSprite();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HeroSpritePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.spritesheetDir != widget.spritesheetDir) {
+      _loadSprite();
+    }
+  }
+
+  void _loadSprite() {
+    final path = '${widget.spritesheetDir}/idle_east.png';
+    _images.load(path).then((img) {
       if (!mounted) return;
+      if ('${widget.spritesheetDir}/idle_east.png' != path) return;
       setState(() {
-        _sprite = Sprite(img, srcPosition: Vector2(98, 107), srcSize: Vector2(60, 93));
+        _sprite = Sprite(img, srcPosition: Vector2(92, 107), srcSize: Vector2(68, 93));
       });
     });
   }
@@ -594,7 +617,7 @@ class _HeroSpritePreviewState extends State<_HeroSpritePreview> {
     if (sprite == null) return SizedBox(height: widget.height);
     return SizedBox(
       height: widget.height,
-      width: widget.height * (60 / 93),
+      width: widget.height * (68 / 93),
       child: SpriteWidget(
         sprite: sprite,
         paint: Paint()..filterQuality = FilterQuality.none,

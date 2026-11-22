@@ -20,6 +20,7 @@ import '../settings/game_settings.dart';
 import 'attack_controller.dart';
 import 'dash_controller.dart';
 import 'movement_tuning.dart';
+import 'playable_character.dart';
 import 'player_animations.dart';
 import 'player_combat_config.dart';
 import 'player_fx.dart';
@@ -327,6 +328,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   @override
   Future<void> onLoad() async {
     final frameSize = Vector2.all(playerFrameSize);
+    final spritesheetDir = SelectedCharacterService.instance.current.combatSpritesheetDir;
     for (final state in PlayerState.values) {
       final spec = playerSheetFor(state);
       if (spec == null) {
@@ -334,7 +336,9 @@ class Player extends PositionComponent with CollisionCallbacks {
       }
       for (final facing in PlayerFacing.values) {
         final sheet = SpriteSheet(
-          image: await Flame.images.load(spec.assetPath(facing)),
+          image: await Flame.images.load(
+            spec.assetPath(facing, spritesheetDir: spritesheetDir),
+          ),
           srcSize: frameSize,
         );
         final isSwing =

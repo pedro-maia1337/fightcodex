@@ -377,13 +377,20 @@ class _SelectedPlayerFigure extends StatelessWidget {
     if (asset != null) {
       return Image.asset(asset, height: height, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
     }
-    return _HeroCutsceneFigure(height: height);
+    return _HeroCutsceneFigure(
+      spritesheetDir: character.combatSpritesheetDir,
+      height: height,
+    );
   }
 }
 
 class _HeroCutsceneFigure extends StatefulWidget {
-  const _HeroCutsceneFigure({required this.height});
+  const _HeroCutsceneFigure({
+    required this.spritesheetDir,
+    required this.height,
+  });
 
+  final String spritesheetDir;
   final double height;
 
   @override
@@ -391,16 +398,16 @@ class _HeroCutsceneFigure extends StatefulWidget {
 }
 
 class _HeroCutsceneFigureState extends State<_HeroCutsceneFigure> {
-  static final Images _images = Images(prefix: 'assets/shared/player/spritesheets/');
+  static final Images _images = Images(prefix: 'assets/');
   Sprite? _sprite;
 
   @override
   void initState() {
     super.initState();
-    _images.load('idle_east.png').then((img) {
+    _images.load('${widget.spritesheetDir}/idle_east.png').then((img) {
       if (!mounted) return;
       setState(() {
-        _sprite = Sprite(img, srcPosition: Vector2(98, 107), srcSize: Vector2(60, 93));
+        _sprite = Sprite(img, srcPosition: Vector2(92, 107), srcSize: Vector2(68, 93));
       });
     });
   }
@@ -411,7 +418,7 @@ class _HeroCutsceneFigureState extends State<_HeroCutsceneFigure> {
     if (sprite == null) return SizedBox(height: widget.height);
     return SizedBox(
       height: widget.height,
-      width: widget.height * (60 / 93),
+      width: widget.height * (68 / 93),
       child: SpriteWidget(
         sprite: sprite,
         paint: Paint()..filterQuality = FilterQuality.none,

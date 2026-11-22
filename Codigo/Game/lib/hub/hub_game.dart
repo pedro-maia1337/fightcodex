@@ -19,6 +19,7 @@ import '../shared/database/npc_repository.dart';
 import '../shared/database/quiz_repository.dart';
 import '../shared/input/touch_input.dart';
 import '../shared/player/playable_character.dart';
+import '../shared/progression/campaign_reset.dart';
 import '../shared/progression/progression_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
@@ -339,7 +340,11 @@ class HubGame extends FlameGame
       character: SelectedCharacterService.instance.current,
       onFinish: () {
         graduationCutscene.value = null;
-        onReturnToMenu?.call();
+        unawaited(
+          CampaignReset.resetForNewGame(quests: quests, clock: time).whenComplete(() {
+            onReturnToMenu?.call();
+          }),
+        );
       },
     );
   }
@@ -361,6 +366,7 @@ class HubGame extends FlameGame
     progression.removeListener(_onProgression);
     unawaited(time.save());
     _audio?.dispose();
+    images.clearCache();
     super.onRemove();
   }
 
@@ -1158,7 +1164,6 @@ class HubGame extends FlameGame
 
 enum Facing { up, upRight, right, downRight, down, downLeft, left, upLeft }
 
-const String _kPlayerSheetDir = 'assetsPuc/player/walk/';
 const double kPlayerFrameSize = 92;
 const int kPlayerFrameCount = 8;
 const double kPlayerStepTime = 0.09;
@@ -1198,9 +1203,10 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
       return;
     }
 
+    final walkDir = selected.hubWalkDir;
     for (final entry in _kFacingFiles.entries) {
       try {
-        final image = await game.images.load('$_kPlayerSheetDir${entry.value}');
+        final image = await game.images.load('$walkDir${entry.value}');
         _animations[entry.key] = SpriteAnimation.fromFrameData(
           image,
           SpriteAnimationData.sequenced(

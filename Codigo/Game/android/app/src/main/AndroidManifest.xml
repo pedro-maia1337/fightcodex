@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:usesCleartextTraffic="true"
+        android:largeHeap="true"
+        android:hardwareAccelerated="true"
         android:label="FightCodex"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

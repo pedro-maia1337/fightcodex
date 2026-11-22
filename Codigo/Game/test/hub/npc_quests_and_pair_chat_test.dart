@@ -200,19 +200,27 @@ void main() {
       SelectedCharacterService.instance.reset();
       addTearDown(SelectedCharacterService.instance.reset);
 
+      expect(kPlayableCharacters.length, 3);
       for (final c in kPlayableCharacters) {
-        if (c.portraitAsset != null) {
-          expect(File(c.portraitAsset!).existsSync(), isTrue, reason: c.portraitAsset);
-        }
+        expect(
+          File('assets/${c.combatSpritesheetDir}/idle_east.png').existsSync(),
+          isTrue,
+          reason: '${c.id} idle_east.png',
+        );
+        expect(
+          File('assets/hub/${c.hubWalkDir}down.png').existsSync(),
+          isTrue,
+          reason: '${c.id} walk/down.png',
+        );
       }
 
-      final vitin = kPlayableCharacters.firstWhere((c) => c.id == 'vitin');
-      SelectedCharacterService.instance.select(vitin);
+      final guardia = kPlayableCharacters.firstWhere((c) => c.id == 'guardia');
+      SelectedCharacterService.instance.select(guardia);
       await Future<void>.delayed(Duration.zero);
 
       SelectedCharacterService.instance.reset();
       await SelectedCharacterService.instance.load();
-      expect(SelectedCharacterService.instance.current.id, 'vitin');
+      expect(SelectedCharacterService.instance.current.id, 'guardia');
     });
   });
 }

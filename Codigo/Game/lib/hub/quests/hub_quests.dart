@@ -681,6 +681,21 @@ class HubQuestService extends ChangeNotifier {
     return null;
   }
 
+  Future<void> clearAll() async {
+    _completed.clear();
+    _active = null;
+    _hasItem = false;
+    _notice = null;
+    notifyListeners();
+    if (!persist) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_completedKey);
+      await prefs.remove(_activeKey);
+      await prefs.remove(_hasItemKey);
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
     if (!persist) return;
     try {

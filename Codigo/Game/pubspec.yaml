@@ -80,6 +80,8 @@ flutter:
     - assets/shared/effects/
     - assets/shared/effects/particles/
     - assets/shared/player/spritesheets/
+    - assets/shared/player_cavaleiro/spritesheets/
+    - assets/shared/player_guardia/spritesheets/
     - assets/shared/player/effects/particles/
     # Initial menu. Listed file by file so the reference images
     # (menu-completo.png, preview-parallax.png) stay out of the build.
@@ -171,6 +173,8 @@ flutter:
     - assets/hub/assetsPuc/tiles/Free/Tiles/HighTiles/
     - assets/hub/assetsPuc/tiles/Idle/rotations/
     - assets/hub/assetsPuc/player/walk/
+    - assets/hub/assetsPuc/player_cavaleiro/walk/
+    - assets/hub/assetsPuc/player_guardia/walk/
     - assets/hub/assetsPuc/tiles/Nova_pasta/Modern_Exteriors_32x32/
 
   # To add assets to your application, add an assets section, like this:

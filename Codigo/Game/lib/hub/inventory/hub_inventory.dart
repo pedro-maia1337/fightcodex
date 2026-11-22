@@ -222,6 +222,21 @@ class HubInventoryService extends ChangeNotifier {
     return true;
   }
 
+  Future<void> clearAll() async {
+    _items.clear();
+    _equippedSwordId = null;
+    _consumedHpBonus = 0;
+    PlayerCombatBonuses.instance.reset();
+    notifyListeners();
+    if (!persist) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_storageKey);
+      await prefs.remove(_equippedKey);
+      await prefs.remove(_consumedHpKey);
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
     if (!persist) return;
     try {

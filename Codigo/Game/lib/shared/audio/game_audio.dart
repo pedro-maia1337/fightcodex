@@ -54,16 +54,18 @@ class GameAudio {
   }
 
   Future<void> _createPools(Map<String, int> sfx, bool preloadVoices) async {
+    final isAndroid = !kIsWeb && Platform.isAndroid;
     for (final entry in sfx.entries) {
       if (!isEnabled) {
         return;
       }
       await _guard(() async {
+        final maxPlayers = isAndroid ? 1 : entry.value;
         final pool = await AudioPool.create(
           source: AssetSource(entry.key),
           audioCache: _cache,
-          maxPlayers: entry.value,
-          minPlayers: preloadVoices ? entry.value : 1,
+          maxPlayers: maxPlayers,
+          minPlayers: isAndroid ? 1 : (preloadVoices ? maxPlayers : 1),
         );
         if (_disposed) {
           await pool.dispose();
