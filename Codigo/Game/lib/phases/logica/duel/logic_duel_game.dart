@@ -7,6 +7,7 @@ import 'package:flame/input.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+import '../../../shared/audio/game_audio.dart';
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/cinematic/arena_dim.dart';
 import '../../../shared/fx/cinematic/cinematic_overlay.dart';
@@ -105,6 +106,28 @@ class LogicDuelGame extends PhaseGame
   final CinematicTime cinematicTime = CinematicTime();
   final Set<LogicalKeyboardKey> _keyboard = {};
   bool _finished = false;
+  GameAudio? _audio;
+  GameAudio? _sfx;
+  bool _swingAlt = false;
+
+  static const String _kRockMusic = 'logica_rock_theme.mp3';
+  static const Map<String, int> _kCombatSfx = {
+    'sfx/jump.mp3': 2,
+    'sfx/double_jump.mp3': 2,
+    'sfx/land.mp3': 2,
+    'sfx/dash.mp3': 2,
+    'sfx/sword_swing_1.mp3': 2,
+    'sfx/sword_swing_2.mp3': 2,
+    'sfx/sword_hit.mp3': 2,
+    'sfx/player_hurt.mp3': 2,
+    'sfx/fireball.mp3': 3,
+    'sfx/strike_charge.mp3': 2,
+    'sfx/strike_impact.mp3': 2,
+    'sfx/eruption_burst.mp3': 2,
+    'sfx/node_hit_0.mp3': 2,
+  };
+  static const String _kVictoryStinger = 'music/stinger_victory.mp3';
+  static const String _kDefeatStinger = 'music/stinger_defeat.mp3';
 
   /// Onde a câmera repousa com o jogador no chão; referência do parallax.
   Vector2 get _cameraRest =>
@@ -117,6 +140,19 @@ class LogicDuelGame extends PhaseGame
 
   @override
   Future<void> onLoad() async {
+    _audio = GameAudio(prefix: 'assets/phases/logica/audio/music/');
+    unawaited(
+      _audio!
+          .load(sfx: const {}, streams: const [_kRockMusic])
+          .then((_) => _audio?.crossfadeMusic(_kRockMusic, volume: 0.52, fadeIn: 1.0)),
+    );
+    _sfx = GameAudio(prefix: 'assets/phases/binary_tree/audio/');
+    unawaited(
+      _sfx!.load(
+        sfx: _kCombatSfx,
+        streams: const [_kVictoryStinger, _kDefeatStinger],
+      ),
+    );
     images.prefix = 'assets/';
     camera.viewfinder
       ..visibleGameSize = _visibleSize
@@ -154,11 +190,27 @@ class LogicDuelGame extends PhaseGame
         player.takeCombatDamage(1, reason: 'queda');
       },
       onDamaged: (reason, _) {
+        _sfx?.play('sfx/player_hurt.mp3', volume: 0.80);
         if (player.isDefeated && reason != 'queda') registrarMorte();
         if (player.isDefeated) forCombat?.stop();
         director.playerHurt();
       },
-      onLanded: (foot, _) => _spawnLandingDust(foot),
+      onJumped: (airJump) => _sfx?.play(
+        airJump ? 'sfx/double_jump.mp3' : 'sfx/jump.mp3',
+        volume: 0.62,
+      ),
+      onDashStarted: () => _sfx?.play('sfx/dash.mp3', volume: 0.65),
+      onSwing: (_) {
+        _swingAlt = !_swingAlt;
+        _sfx?.play(
+          _swingAlt ? 'sfx/sword_swing_1.mp3' : 'sfx/sword_swing_2.mp3',
+          volume: 0.65,
+        );
+      },
+      onLanded: (foot, _) {
+        _sfx?.play('sfx/land.mp3', volume: 0.42, minGap: const Duration(milliseconds: 120));
+        _spawnLandingDust(foot);
+      },
       onSwordContact: _onSwordContact,
     );
     await world.add(player);
@@ -396,10 +448,12 @@ class LogicDuelGame extends PhaseGame
   void _onSwordContact(PositionComponent target) {
     if (!director.canHit || player.controlsLocked) return;
     if (target is BridgeCrystal) {
+      _sfx?.play('sfx/node_hit_0.mp3', volume: 0.72);
       bridges?.activate(target);
       return;
     }
     if (target == boss && withBridgeArena && !boss.exposed) {
+      _sfx?.play('sfx/node_hit_0.mp3', volume: 0.55);
       if (_shieldHintRemaining <= 0) {
         _shieldHintRemaining = 1.5;
         hud.announce(
@@ -420,10 +474,33 @@ class LogicDuelGame extends PhaseGame
       }
       return;
     }
+    if (target == boss) {
+      _sfx?.play('sfx/sword_hit.mp3', volume: 0.85);
+    }
     swordCombat.onContact(target);
   }
 
   void _onGuardianEvent(GuardianEvent event, Vector2 at) {
+    switch (event) {
+      case GuardianEvent.forShot:
+        _sfx?.play('sfx/fireball.mp3', volume: 0.65, minGap: const Duration(milliseconds: 90));
+      case GuardianEvent.ifElseWindup:
+      case GuardianEvent.whileWindup:
+      case GuardianEvent.forWindup:
+        _sfx?.play('sfx/strike_charge.mp3', volume: 0.60, minGap: const Duration(milliseconds: 180));
+      case GuardianEvent.ifElseImpact:
+      case GuardianEvent.waveImpact:
+      case GuardianEvent.forImpact:
+        _sfx?.play('sfx/strike_impact.mp3', volume: 0.72, minGap: const Duration(milliseconds: 120));
+      case GuardianEvent.enrage:
+      case GuardianEvent.deathStart:
+      case GuardianEvent.deathFinal:
+        _sfx?.play('sfx/eruption_burst.mp3', volume: 0.82);
+      case GuardianEvent.whilePulse:
+      case GuardianEvent.deathCrack:
+      case GuardianEvent.attackEnd:
+        break;
+    }
     director.onGuardianEvent(event, at);
     if (bridges == null) return;
     if (event == GuardianEvent.deathStart) {
@@ -467,6 +544,15 @@ class LogicDuelGame extends PhaseGame
     if (_finished) return;
     _finished = true;
     _keyboard.clear();
+    _audio?.stopMusic(fadeOut: 0.6);
+    unawaited(
+      _sfx?.playChannel(
+        '_stinger',
+        won ? _kVictoryStinger : _kDefeatStinger,
+        volume: 0.72,
+        music: true,
+      ),
+    );
     if (onFinished != null) {
       pauseEngine();
       onFinished!(won);
@@ -475,6 +561,27 @@ class LogicDuelGame extends PhaseGame
     } else {
       onRetry?.call(bridges?.checkpoint ?? checkpoint, mortes);
     }
+  }
+
+  @override
+  void pauseEngine() {
+    super.pauseEngine();
+    _audio?.pause();
+    _sfx?.pause();
+  }
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    _audio?.resume();
+    _sfx?.resume();
+  }
+
+  @override
+  void onRemove() {
+    _audio?.dispose();
+    _sfx?.dispose();
+    super.onRemove();
   }
 
   void clearKeys() => _keyboard.clear();

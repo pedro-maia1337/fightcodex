@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../menu/menu_screen.dart';
 import '../settings/settings_widgets.dart';
+import '../shared/audio/menu_music.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/settings/game_settings.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
@@ -62,6 +63,7 @@ class _HubScreenState extends State<HubScreen> {
   @override
   void initState() {
     super.initState();
+    MenuMusic.instance.stop();
     HardwareKeyboard.instance.addHandler(_onPhaseKey);
     unawaited(SyncService.instance.sincronizar());
   }

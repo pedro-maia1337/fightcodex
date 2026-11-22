@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../settings/settings_screen.dart';
+import '../shared/audio/menu_music.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/key_labels.dart';
@@ -25,6 +28,12 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   final _aboutFocus = FocusNode(debugLabel: 'menu-about');
   final _settingsFocus = FocusNode(debugLabel: 'menu-settings');
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(MenuMusic.instance.start());
+  }
 
   @override
   void dispose() {

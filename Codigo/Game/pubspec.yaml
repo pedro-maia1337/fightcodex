@@ -75,6 +75,7 @@ flutter:
     - assets/phases/logica/
     - assets/phases/logica/level/
     - assets/phases/logica/boss/
+    - assets/phases/logica/audio/music/
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
     - assets/shared/effects/particles/

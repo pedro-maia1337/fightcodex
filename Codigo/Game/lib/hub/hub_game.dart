@@ -254,7 +254,15 @@ class HubGame extends FlameGame
     }
     progression.addListener(_onProgression);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
-    unawaited(_audio!.load(sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1}));
+    final bgm = playGraduationCutscene ? _kGraduationMusic : _kHubMusic;
+    unawaited(
+      _audio!
+          .load(
+            sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1},
+            streams: [bgm],
+          )
+          .then((_) => _audio?.crossfadeMusic(bgm, volume: playGraduationCutscene ? 0.56 : 0.50, fadeIn: 1.6)),
+    );
 
     camera.viewfinder.zoom = kZoom;
     camera.follow(player);
@@ -283,6 +291,21 @@ class HubGame extends FlameGame
         onFinish: () => introCutscene.value = null,
       );
     }
+  }
+
+  static const String _kHubMusic = 'hub_medieval_theme.mp3';
+  static const String _kGraduationMusic = 'graduation_theme.mp3';
+
+  @override
+  void pauseEngine() {
+    super.pauseEngine();
+    _audio?.pause();
+  }
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    _audio?.resume();
   }
 
   @override
