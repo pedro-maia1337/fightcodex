@@ -65,7 +65,7 @@ class GameAudio {
 
   static const String _musicA = '_music_a';
   static const String _musicB = '_music_b';
-  static const Duration _fadeTick = Duration(milliseconds: 40);
+  static const Duration _fadeTick = Duration(milliseconds: 80);
 
   bool get isEnabled => _enabled && !_disposed;
 
@@ -93,6 +93,7 @@ class GameAudio {
         final pool = await AudioPool.create(
           source: AssetSource(entry.key),
           audioCache: _cache,
+          audioContext: _gameAudioContext,
           maxPlayers: maxPlayers,
           minPlayers: isAndroid ? 1 : (preloadVoices ? maxPlayers : 1),
         );
@@ -297,7 +298,7 @@ class GameAudio {
     if (_paused) {
       return;
     }
-    const dt = 0.04;
+    const dt = 0.08;
     var busy = false;
     for (final ch in _channels.values) {
       final player = ch.player;
