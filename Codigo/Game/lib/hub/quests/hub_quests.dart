@@ -495,6 +495,43 @@ const List<HubQuest> kHubQuests = [
         'Muito obrigada — toma essas 5 moedas!',
     deliverLabel: 'Entregar calculadora (+5 moedas)',
   ),
+  HubQuest(
+    id: 'quest_pendrive_raphael_jamil',
+    title: 'PENDRIVE DO RAPHAEL JAMIL',
+    itemName: 'Pendrive de Código',
+    itemIcon: 'assets/hub/items/pendrive.png',
+    giver: 'Raphael Jamil',
+    pickupPlace: 'BIBLIOTECA',
+    target: 'Lucas Coelho',
+    reward: 5,
+    offerText:
+        'Opa, me dá uma força? Deixei meu pendrive com os códigos da revisão lá na '
+        'Biblioteca e o Lucas Coelho tá precisando dele. Busca lá e entrega pra ele? '
+        'Te pago 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Aí sim!! O Raphael Jamil salvou demais com esse pendrive de revisão. '
+        'Valeu por trazer — pega essas 5 moedas!',
+    deliverLabel: 'Entregar pendrive (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_carregador_lucas_coelho',
+    title: 'CARREGADOR DO LUCAS COELHO',
+    itemName: 'Carregador de Notebook',
+    itemIcon: 'assets/hub/items/carregador.png',
+    giver: 'Lucas Coelho',
+    pickupPlace: 'PRÉDIO 34',
+    target: 'Raphael Jamil',
+    reward: 6,
+    offerText:
+        'Salve! O notebook do Raphael Jamil tá quase descarregando e eu deixei meu '
+        'carregador lá no Prédio 34. Busca lá e leva pra ele? Vale 6 moedas!',
+    acceptLabel: 'Aceitar missão (+6 moedas)',
+    deliveryText:
+        'Salvou meu notebook nos 2% de bateria!! O Lucas Coelho é fera demais. '
+        'Muito obrigado — toma essas 6 moedas!',
+    deliverLabel: 'Entregar carregador (+6 moedas)',
+  ),
 ];
 
 /// Gerencia a missão ativa, missões já concluídas e o prêmio em moedas.

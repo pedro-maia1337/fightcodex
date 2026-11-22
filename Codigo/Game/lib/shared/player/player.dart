@@ -484,7 +484,11 @@ class Player extends PositionComponent with CollisionCallbacks {
           ? 1.0
           : (_isOnGround ? sword.groundMoveFactor : sword.airMoveFactor);
       if (horizontalInput != 0) {
-        position.x += movement.moveSpeed * dt * horizontalSpeed * moveFactor;
+        position.x += movement.moveSpeed *
+          PlayerCombatBonuses.instance.speedMultiplier *
+          dt *
+          horizontalSpeed *
+          moveFactor;
         // Facing follows the input in the air too. It used to switch only
         // while grounded, so a mid-jump reversal moved the player the new
         // way while the art kept facing the old one until landing — which
@@ -568,9 +572,11 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   void _jump() {
     final isAirJump = !_isOnGround;
-    _verticalVelocity = isAirJump
-        ? movement.jumpVelocity * playerDoubleJumpVelocityFactor
-        : movement.jumpVelocity;
+    final jumpBoost = PlayerCombatBonuses.instance.jumpMultiplier;
+    _verticalVelocity = (isAirJump
+            ? movement.jumpVelocity * playerDoubleJumpVelocityFactor
+            : movement.jumpVelocity) *
+        jumpBoost;
     _isOnGround = false;
     _supportingPlatform = null;
     jumpsRemaining--;
@@ -947,6 +953,12 @@ class Player extends PositionComponent with CollisionCallbacks {
   /// the post-hit immunity window. Returns whether it landed.
   bool takeCombatDamage(int amount, {required String reason}) {
     if (isInvulnerable || isDefeated) {
+      return false;
+    }
+    if (reason != 'queda' && PlayerCombatBonuses.instance.consumeShieldHit()) {
+      _invulnerableRemaining = playerInvulnerabilityDuration;
+      _damageFlashElapsed = 0;
+      developer.log('shield absorbed $amount damage ($reason)', name: 'Player');
       return false;
     }
 

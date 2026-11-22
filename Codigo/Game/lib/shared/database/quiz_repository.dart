@@ -155,4 +155,15 @@ class PerfilRepository {
     saldoAtualizado.value++;
     return saldo();
   }
+
+  Future<bool> gastarSaldo(int valor) async {
+    if (valor <= 0) return false;
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return false;
+    final atual = await saldo();
+    if (atual < valor) return false;
+    await db.rawUpdate('UPDATE perfil SET saldo = MAX(0, saldo - ?)', [valor]);
+    saldoAtualizado.value++;
+    return true;
+  }
 }

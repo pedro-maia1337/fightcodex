@@ -43,6 +43,10 @@ final Map<String, List<NpcPairLine>> _kPairChats = {
     NpcPairLine('Bora zerar os chefes hoje?', 'Partiu sem medo!'),
     NpcPairLine('Curtiu a aula de grafos?', 'Melhor matéria do semestre!'),
   ],
+  _pairKey('Lucas Coelho', 'Raphael Jamil'): const [
+    NpcPairLine('Testou a poção de velocidade?', 'Corri o campus todo em segundos!'),
+    NpcPairLine('Partiu revisar no Prédio 43?', 'Bora, já tô com o código aberto!'),
+  ],
 };
 
 const List<NpcPairLine> _kGenericPairChats = [

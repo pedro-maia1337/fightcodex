@@ -197,11 +197,13 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
   'Izadora': _studentSprite('izadora'),
   'Kaiky': _studentSprite('kaiky'),
   'Kayky': _studentSprite('kayky'),
+  'Lucas Coelho': _studentSprite('lucas_coelho'),
   'Marcos': _studentSprite('marcos'),
   'Mateus Procopio': _studentSprite('mateus_procopio'),
   'Pedro Augusto': _studentSprite('pedro_augusto'),
   'Pedro Italo': _studentSprite('pedro_italo'),
   'Rafael': _studentSprite('rafael'),
+  'Raphael Jamil': _studentSprite('raphael_jamil'),
   'Vitin': _studentSprite('vitin'),
 };
 

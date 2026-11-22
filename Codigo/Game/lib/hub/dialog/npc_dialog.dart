@@ -273,6 +273,20 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'Fala! Sou o Rafael. Acabei de sair do laboratório depois de finalmente corrigir um bug chato.',
     options: [DialogOption('Boa, Rafael!', DialogAction.close)],
   ),
+  'Raphael Jamil': NpcDialogScript(
+    speaker: 'RAPHAEL JAMIL',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/raphael_jamil/raphael_jamil_portrait.png',
+    text: 'Fala! Sou o Raphael Jamil. Sempre pronto pra encarar código pesado, provas e os desafios da PUC!',
+    options: [DialogOption('Valeu, Raphael Jamil!', DialogAction.close)],
+  ),
+  'Lucas Coelho': NpcDialogScript(
+    speaker: 'LUCAS COELHO',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/lucas_coelho/lucas_coelho_portrait.png',
+    text: 'E aí! Sou o Lucas Coelho. Tô sempre ligado nos horários do campus e pronto pra mandar bem nas provas!',
+    options: [DialogOption('Boa, Lucas Coelho!', DialogAction.close)],
+  ),
   'Vitin': NpcDialogScript(
     speaker: 'VITIN',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',

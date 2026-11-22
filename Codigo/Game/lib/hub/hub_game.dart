@@ -35,6 +35,7 @@ import 'map/hub_navigator.dart';
 import 'map/route_trail.dart';
 import 'map_data.dart';
 import 'npc_component.dart';
+import 'phone/hub_shop.dart';
 import 'playable_fog.dart';
 import 'progression/hub_seals.dart';
 import 'progression/hub_zones.dart';
@@ -1243,7 +1244,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
       _spawned = true;
       snapToFree();
     }
-    _move(dir * kPlayerSpeed * dt);
+    _move(dir * kPlayerSpeed * PlayerCombatBonuses.instance.speedMultiplier * dt);
   }
 
   /// Aplica o deslocamento respeitando o limite jogavel 

@@ -12,7 +12,7 @@ import '../../shared/hud/coin_icon.dart';
 import '../hub_game.dart';
 import 'hub_shop.dart';
 
-enum _PhoneScreen { home, shop, santander }
+enum _PhoneScreen { home, shop, elaspp, comp }
 
 class HubPhoneOverlay extends StatefulWidget {
   const HubPhoneOverlay({super.key, required this.game});
@@ -74,7 +74,9 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
   Future<void> _buy(ShopItem item) async {
     final owned = !item.isConsumable && widget.game.inventory.items.any((e) => e.id == item.id);
     if (owned) return;
-    if (_coins < item.price) {
+    final currentSaldo = await widget.game.perfilRepository.saldo();
+    if (currentSaldo < item.price) {
+      if (mounted) setState(() => _coins = currentSaldo);
       UiSounds.instance.play(UiSound.error);
       setState(() {
         _toast = 'MOEDAS INSUFICIENTES!';
@@ -91,14 +93,27 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
       });
       return;
     }
-    await widget.game.perfilRepository.adicionarSaldo(-item.price);
+    final spent = await widget.game.perfilRepository.gastarSaldo(item.price);
+    if (!spent) {
+      await _refreshCoins();
+      UiSounds.instance.play(UiSound.error);
+      if (mounted) {
+        setState(() {
+          _toast = 'MOEDAS INSUFICIENTES!';
+          _toastError = true;
+        });
+      }
+      return;
+    }
     UiSounds.instance.play(UiSound.confirm);
     await _refreshCoins();
     if (mounted) {
       setState(() {
-        _toast = item.isConsumable
-            ? 'NA MOCHILA (I): USE PARA GANHAR VIDA!'
-            : 'NA MOCHILA (I): EQUIPE A ESPADA!';
+        _toast = item.isTimedBuff
+            ? 'NA MOCHILA: USE PARA ATIVAR O EFEITO!'
+            : item.isConsumable
+                ? 'NA MOCHILA: USE PARA GANHAR VIDA!'
+                : 'NA MOCHILA: EQUIPE A ESPADA!';
         _toastError = false;
       });
     }
@@ -161,7 +176,8 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
                     game: widget.game,
                     onTapShop: () => _openApp(_PhoneScreen.shop),
                     onTapMap: _openCampusMap,
-                    onTapSantander: () => _openApp(_PhoneScreen.santander),
+                    onTapComp: () => _openApp(_PhoneScreen.comp),
+                    onTapElaspp: () => _openApp(_PhoneScreen.elaspp),
                     onTapHome: _pressHome,
                     onBuy: _buy,
                   ),
@@ -186,7 +202,8 @@ class _PhoneBody extends StatelessWidget {
     required this.game,
     required this.onTapShop,
     required this.onTapMap,
-    required this.onTapSantander,
+    required this.onTapComp,
+    required this.onTapElaspp,
     required this.onTapHome,
     required this.onBuy,
   });
@@ -200,7 +217,8 @@ class _PhoneBody extends StatelessWidget {
   final HubGame game;
   final VoidCallback onTapShop;
   final VoidCallback onTapMap;
-  final VoidCallback onTapSantander;
+  final VoidCallback onTapComp;
+  final VoidCallback onTapElaspp;
   final VoidCallback onTapHome;
   final Future<void> Function(ShopItem) onBuy;
 
@@ -240,13 +258,48 @@ class _PhoneBody extends StatelessWidget {
             hoverColor: const Color(0xFF4DB6AC),
             onTap: onTapMap,
           ),
-          _HomeHotspot(
-            left: width * 0.15,
-            top: height * 0.54,
-            width: width * 0.33,
-            height: height * 0.21,
-            hoverColor: const Color(0xFFEF5350),
-            onTap: onTapSantander,
+          // Cobre o espaço inferior (onde ficava o Santander na imagem base) com a grade COMP + ELAS++
+          Positioned(
+            left: screenLeft,
+            top: height * 0.525,
+            width: screenW,
+            height: height * 0.34,
+            child: ColoredBox(
+              color: const Color(0xFF0A234E),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: width * 0.04, vertical: height * 0.025),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: height * 0.21,
+                        child: _PixelLogoAppTile(
+                          assetPath: 'assets/hub/items/logo_aperture.png',
+                          label: 'COMP',
+                          borderColor: const Color(0xFF3B82F6),
+                          bgColor: const Color(0xFF06122E),
+                          onTap: onTapComp,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: width * 0.04),
+                    Expanded(
+                      child: SizedBox(
+                        height: height * 0.21,
+                        child: _PixelLogoAppTile(
+                          assetPath: 'assets/hub/items/logo_elaspp.png',
+                          label: 'ELAS++',
+                          borderColor: const Color(0xFFE91E63),
+                          bgColor: const Color(0xFFFDF2F8),
+                          onTap: onTapElaspp,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
         // App LOJA dentro da tela do celular
@@ -265,14 +318,45 @@ class _PhoneBody extends StatelessWidget {
               onBuy: onBuy,
             ),
           ),
-        // App SANTANDER (propaganda) dentro da tela do celular
-        if (screen == _PhoneScreen.santander)
+        // App ELAS++ (propaganda) dentro da tela do celular
+        if (screen == _PhoneScreen.elaspp)
           Positioned(
             left: screenLeft,
             top: screenTop,
             width: screenW,
             height: screenH,
-            child: _SantanderAdView(onBack: onTapHome),
+            child: _PartnerAdView(
+              logoPath: 'assets/hub/items/logo_elaspp.png',
+              title: 'ELAS++',
+              subtitle: 'MULHERES NA COMPUTAÇÃO',
+              body: 'PROJETO DE INCENTIVO E COMUNIDADE TECH NA PUC MINAS!\n\n'
+                  'OFICINAS, EVENTOS E MUITO CÓDIGO NO CAMPUS!',
+              bgColor: const Color(0xFF4A0A2E),
+              headerColor: const Color(0xFFC2185B),
+              cardColor: const Color(0xFF33061F),
+              accentColor: const Color(0xFFF48FB1),
+              onBack: onTapHome,
+            ),
+          ),
+        // App COMP (propaganda) dentro da tela do celular
+        if (screen == _PhoneScreen.comp)
+          Positioned(
+            left: screenLeft,
+            top: screenTop,
+            width: screenW,
+            height: screenH,
+            child: _PartnerAdView(
+              logoPath: 'assets/hub/items/logo_aperture.png',
+              title: 'COMP',
+              subtitle: 'CIÊNCIA DA COMPUTAÇÃO • PUC',
+              body: 'INOVAÇÃO, PROJETOS E DESAFIOS DE ALGORITMOS NO CAMPUS!\n\n'
+                  'PARTICIPE DOS EVENTOS DE COMPUTAÇÃO DA PUC!',
+              bgColor: const Color(0xFF06122E),
+              headerColor: const Color(0xFF1D4ED8),
+              cardColor: const Color(0xFF0B1F4D),
+              accentColor: const Color(0xFF60A5FA),
+              onBack: onTapHome,
+            ),
           ),
         // Botão Home circular na parte inferior do celular
         Positioned(
@@ -512,20 +596,95 @@ class _ShopAppView extends StatelessWidget {
   }
 }
 
-class _SantanderAdView extends StatelessWidget {
-  const _SantanderAdView({required this.onBack});
+class _PixelLogoAppTile extends StatelessWidget {
+  const _PixelLogoAppTile({
+    required this.assetPath,
+    required this.label,
+    required this.borderColor,
+    required this.bgColor,
+    required this.onTap,
+  });
 
+  final String assetPath;
+  final String label;
+  final Color borderColor;
+  final Color bgColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    border: Border.all(color: const Color(0xFF0A0F1D), width: 2.5),
+                    boxShadow: [
+                      BoxShadow(color: borderColor.withValues(alpha: 0.45), blurRadius: 4),
+                    ],
+                  ),
+                  child: Image.asset(
+                    assetPath,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: pixelText(6.5, Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PartnerAdView extends StatelessWidget {
+  const _PartnerAdView({
+    required this.logoPath,
+    required this.title,
+    required this.subtitle,
+    required this.body,
+    required this.bgColor,
+    required this.headerColor,
+    required this.cardColor,
+    required this.accentColor,
+    required this.onBack,
+  });
+
+  final String logoPath;
+  final String title;
+  final String subtitle;
+  final String body;
+  final Color bgColor;
+  final Color headerColor;
+  final Color cardColor;
+  final Color accentColor;
   final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFF8E0A0A),
+      color: bgColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: const Color(0xFFCC0000),
+            color: headerColor,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               children: [
@@ -537,53 +696,55 @@ class _SantanderAdView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Text('ANÚNCIO', style: pixelText(8, const Color(0xFFFFCDD2))),
+                Text('PROPAGANDA', style: pixelText(7.5, Colors.white)),
               ],
             ),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'SANTANDER',
-                    textAlign: TextAlign.center,
-                    style: pixelText(11, Colors.white),
+                  Image.asset(
+                    logoPath,
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.none,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'UNIVERSIDADES PUC',
-                    textAlign: TextAlign.center,
-                    style: pixelText(7.5, const Color(0xFFFFD54F)),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  Text(title, textAlign: TextAlign.center, style: pixelText(10, Colors.white)),
+                  const SizedBox(height: 4),
+                  Text(subtitle, textAlign: TextAlign.center, style: pixelText(6.5, accentColor)),
+                  const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF5C0505),
-                      border: Border.all(color: Colors.white54, width: 1.5),
+                      color: cardColor,
+                      border: Border.all(color: accentColor, width: 1.5),
                     ),
                     child: Text(
-                      'CONTA UNIVERSITÁRIA ZERO TARIFA NO CAMPUS!\n\n'
-                      '*NÃO PARCELAMOS NOTA NA PROVA DO MAX.',
+                      body,
                       textAlign: TextAlign.center,
-                      style: pixelText(6.5, Colors.white, height: 1.6),
+                      style: pixelText(6.0, Colors.white, height: 1.6),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
                       onTap: onBack,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: const Color(0xFF330000), width: 2),
+                          color: headerColor,
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
-                        child: Text('FECHAR', style: pixelText(7.5, const Color(0xFFCC0000))),
+                        child: Text(
+                          'FECHAR',
+                          style: pixelText(7.5, Colors.white).copyWith(shadows: const []),
+                        ),
                       ),
                     ),
                   ),

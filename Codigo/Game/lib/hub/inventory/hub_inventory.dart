@@ -158,6 +158,24 @@ class HubInventoryService extends ChangeNotifier {
       return (true, '${shop.name.toUpperCase()} EQUIPADA (${shop.statBadge})!');
     }
 
+    // Poção de efeito temporário (velocidade, pulo, fúria ou escudo).
+    if (shop.isTimedBuff) {
+      final kind = shop.buffKind!;
+      PlayerCombatBonuses.instance.activateTimedBuff(
+        kind,
+        shop.buffDurationSeconds,
+        shieldCharges: shop.shieldCharges > 0 ? shop.shieldCharges : 2,
+      );
+      removeItem(id, quantity: 1);
+      final msg = switch (kind) {
+        TimedBuffKind.speed => 'VELOCIDADE +35% ATIVA POR ${shop.buffDurationSeconds}s!',
+        TimedBuffKind.jump => 'PULO +22% ATIVO POR ${shop.buffDurationSeconds}s!',
+        TimedBuffKind.fury => 'FÚRIA +2 DANO ATIVA POR ${shop.buffDurationSeconds}s!',
+        TimedBuffKind.shield => 'ESCUDO (${shop.shieldCharges}x) ATIVO POR ${shop.buffDurationSeconds}s!',
+      };
+      return (true, msg);
+    }
+
     // Poção consumível em combate: cura a vida atual primeiro!
     if (onHealInBattle != null) {
       final healed = onHealInBattle(shop.hpBonus);

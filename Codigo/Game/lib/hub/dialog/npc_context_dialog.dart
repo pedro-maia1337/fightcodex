@@ -280,6 +280,24 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Bug resolvido!', 'Testes passando!', 'Alívio total!'],
   ),
+  'Raphael Jamil': NpcContextLines(
+    lines: [
+      'Fala! Sou o Raphael Jamil — hoje o dia tá cheio entre o laboratório e a biblioteca.',
+      'Se equipar uma espada boa e levar umas poções na mochila, os bosses ficam bem mais tranquilos!',
+      'Na hora do almoço sempre dou uma passada na cantina antes de voltar pro Prédio 43.',
+      'No fim da tarde a turma toda se reúne lá no DCE pra trocar ideia.',
+    ],
+    barks: ['Bora codar!', 'Partiu lab!', 'Foco nas provas!'],
+  ),
+  'Lucas Coelho': NpcContextLines(
+    lines: [
+      'E aí! Sou o Lucas Coelho — já deu uma olhada nas poções novas da loja no celular?',
+      'Com a poção de velocidade dá pra cruzar o campus inteiro em segundos!',
+      'No Prédio 34 à tarde sempre rola aquela revisão pesada de algoritmos com a turma.',
+      'Depois da aula a gente fecha o dia trocando ideia lá no DCE.',
+    ],
+    barks: ['Bora pro desafio!', 'Partiu revisar!', 'Tudo certo!'],
+  ),
   'Vitin': NpcContextLines(
     lines: [
       'Salve! Bora zerar todas as fases dos professores e dominar o FightCodex!',

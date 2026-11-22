@@ -25,6 +25,7 @@ class _SleepCutsceneOverlayState extends State<SleepCutsceneOverlay> with Single
 
   bool _advanced = false;
   String? _nextDay;
+  bool _isWeekend = false;
 
   @override
   void initState() {
@@ -46,6 +47,8 @@ class _SleepCutsceneOverlayState extends State<SleepCutsceneOverlay> with Single
     final nextDay = widget.game.sleeping.value;
     if (nextDay == null) return;
     _nextDay = nextDay;
+    _isWeekend = nextDay == 'SEG';
+    _controller.duration = Duration(milliseconds: _isWeekend ? 5600 : 4400);
     _advanced = false;
     _controller.forward(from: 0);
   }
@@ -104,19 +107,29 @@ class _SleepCutsceneOverlayState extends State<SleepCutsceneOverlay> with Single
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         CustomPaint(
-                          size: Size.square(64 * s),
-                          painter: _SleepIconPainter(morning: morningPhase, phase: t * 8),
+                          size: Size.square((_isWeekend && nightPhase ? 84 : 64) * s),
+                          painter: _SleepIconPainter(
+                            morning: morningPhase,
+                            weekendHome: _isWeekend && nightPhase,
+                            phase: t * 8,
+                          ),
                         ),
                         SizedBox(height: 24 * s),
                         if (nightPhase) ...[
                           Text(
-                            'ANOITECEU NO CAMPUS',
+                            _isWeekend ? 'SEXTOU! FIM DE SEMANA EM CASA' : 'ANOITECEU NO CAMPUS',
                             textAlign: TextAlign.center,
-                            style: pixelText(20 * s, SettingsColors.text, height: 1.4),
+                            style: pixelText(
+                              (_isWeekend ? 18 : 20) * s,
+                              _isWeekend ? const Color(0xFFFFD54F) : SettingsColors.text,
+                              height: 1.4,
+                            ),
                           ),
                           SizedBox(height: 12 * s),
                           Text(
-                            'O CAMPUS FECHOU ÀS 18:00 • DESCANSANDO...',
+                            _isWeekend
+                                ? 'SÁBADO E DOMINGO • DORMINDO E DESCANSANDO EM CASA...'
+                                : 'O CAMPUS FECHOU ÀS 18:00 • DESCANSANDO...',
                             textAlign: TextAlign.center,
                             style: pixelText(11 * s, SettingsColors.muted, height: 1.5),
                           ),
@@ -127,7 +140,7 @@ class _SleepCutsceneOverlayState extends State<SleepCutsceneOverlay> with Single
                           ),
                         ] else if (morningPhase) ...[
                           Text(
-                            'UM NOVO DIA COMEÇA',
+                            _isWeekend ? 'BOM DIA! DE VOLTA AO CAMPUS' : 'UM NOVO DIA COMEÇA',
                             textAlign: TextAlign.center,
                             style: pixelText(20 * s, SettingsColors.accent, height: 1.4),
                           ),
@@ -162,9 +175,14 @@ class _SleepCutsceneOverlayState extends State<SleepCutsceneOverlay> with Single
 }
 
 class _SleepIconPainter extends CustomPainter {
-  const _SleepIconPainter({required this.morning, required this.phase});
+  const _SleepIconPainter({
+    required this.morning,
+    required this.weekendHome,
+    required this.phase,
+  });
 
   final bool morning;
+  final bool weekendHome;
   final double phase;
 
   @override
@@ -187,6 +205,35 @@ class _SleepIconPainter extends CustomPainter {
       block(8.5, 2, 1.5, 1.5, const Color(0xFFFFE082));
       block(2, 8.5, 1.5, 1.5, const Color(0xFFFFE082));
       block(8.5, 8.5, 1.5, 1.5, const Color(0xFFFFE082));
+    } else if (weekendHome) {
+      // Casinha aconchegante em pixel art à noite (fim de semana em casa)
+      final twinkle = (math.sin(phase) * 0.5 + 0.5);
+      // Lua e estrelas no céu
+      block(1, 1, 2, 2.5, const Color(0xFF81D4FA));
+      block(2, 1.3, 1.4, 2, const Color(0xFF040814));
+      block(9.5, 1, 1, 1, const Color(0xFFFFF9C4).withValues(alpha: 0.45 + 0.55 * twinkle));
+      block(10.5, 3, 0.8, 0.8, const Color(0xFF9CF6FF).withValues(alpha: 1.0 - 0.5 * twinkle));
+      // Chaminé + fumacinha subindo
+      block(8, 3.2, 1.3, 2.2, const Color(0xFF8D6E63));
+      final puff = (phase * 0.45) % 1.0;
+      block(8.2, 2.3 - puff * 1.4, 1, 0.9, const Color(0xFFB0BEC5).withValues(alpha: (1.0 - puff) * 0.75));
+      // Telhado
+      block(2, 5.2, 8, 1.2, const Color(0xFFD84315));
+      block(3, 4.1, 6, 1.2, const Color(0xFFE64A19));
+      block(4.5, 3.2, 3, 1, const Color(0xFFFF7043));
+      // Parede da casa
+      block(2.6, 6.4, 6.8, 4.6, const Color(0xFFEFEBE9));
+      block(2.6, 6.4, 6.8, 0.5, const Color(0xFFBCAAA4));
+      // Porta
+      block(3.6, 8.2, 1.8, 2.8, const Color(0xFF6D4C41));
+      block(5.0, 9.5, 0.35, 0.35, const Color(0xFFFFD54F));
+      // Janela quentinha acesa pulsando suavemente
+      final glow = 0.75 + 0.25 * twinkle;
+      block(6.3, 7.5, 2.2, 2.0, const Color(0xFFFFD54F).withValues(alpha: glow));
+      block(7.25, 7.5, 0.3, 2.0, const Color(0xFF5D4037));
+      block(6.3, 8.35, 2.2, 0.3, const Color(0xFF5D4037));
+      // Gramado
+      block(1, 11.0, 10, 0.9, const Color(0xFF2E7D32));
     } else {
       // Lua crescente com estrelinhas piscando
       block(2, 2, 5, 8, const Color(0xFF81D4FA));
@@ -199,5 +246,6 @@ class _SleepIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SleepIconPainter old) => old.morning != morning || old.phase != phase;
+  bool shouldRepaint(_SleepIconPainter old) =>
+      old.morning != morning || old.weekendHome != weekendHome || old.phase != phase;
 }

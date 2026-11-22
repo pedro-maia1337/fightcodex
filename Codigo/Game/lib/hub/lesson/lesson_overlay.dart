@@ -225,7 +225,7 @@ class _Options extends StatelessWidget {
             ChoiceTile(
               index: i,
               label: options[i],
-              selected: controller.selected == i,
+              selected: !GameSettings.instance.touchControlsVisible && controller.selected == i,
               mark: controller.markOf(i),
               height: 36,
               s: s,

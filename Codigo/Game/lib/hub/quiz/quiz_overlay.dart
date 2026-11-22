@@ -297,7 +297,9 @@ class _QuestionView extends StatelessWidget {
             letter: QuizController.letters[i],
             text: q.options[i].texto,
             marked: answer == i,
-            highlighted: c.phase == QuizPhase.answering && c.cursor == i,
+            highlighted: !GameSettings.instance.touchControlsVisible &&
+                c.phase == QuizPhase.answering &&
+                c.cursor == i,
             circled: revealed && i == q.correct,
             crossed: revealed && answer == i && i != q.correct,
             s: s,

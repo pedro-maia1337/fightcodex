@@ -178,8 +178,8 @@ const _fundamentals = Lesson(
     LessonStep(
       'Pergunta rápida: com NOTA = 45, o que esse programa escreve?',
       check: LessonCheck(
-        ['REPROVADO', 'APROVADO', 'Os dois'],
-        answer: 0,
+        ['APROVADO', 'REPROVADO', 'Os dois'],
+        answer: 1,
         right: 'Isso! 45 >= 60 é falso, então só o caminho do ELSE roda.',
         wrong: 'Compare o 45 com o 60 com calma: a condição é verdadeira ou falsa?',
       ),
@@ -192,8 +192,8 @@ const _fundamentals = Lesson(
     LessonStep(
       'Qual destes testa se o X é IGUAL a 10?',
       check: LessonCheck(
-        ['X == 10', 'X = 10', 'X != 10'],
-        answer: 0,
+        ['X = 10', 'X != 10', 'X == 10'],
+        answer: 2,
         right: 'Exato! Dois iguais comparam. X = 10 guardaria o 10 dentro do X.',
         wrong: 'Lembre: um = guarda, dois == comparam.',
       ),
@@ -211,8 +211,8 @@ const _fundamentals = Lesson(
     LessonStep(
       'Então me diga: o que faz um while terminar?',
       check: LessonCheck(
-        ['A condição ficar falsa', 'Rodar 10 vezes', 'Chegar no ELSE'],
-        answer: 0,
+        ['Rodar 10 vezes', 'A condição ficar falsa', 'Chegar no ELSE'],
+        answer: 1,
         right: 'Perfeito! Por isso algo dentro do laço precisa mudar a condição.',
         wrong: 'O while não conta voltas sozinho. Olhe de novo para o teste no topo do quadro.',
       ),
@@ -225,8 +225,8 @@ const _fundamentals = Lesson(
     LessonStep(
       'Quantas vezes roda o corpo de for (i = 0; i < 4; i++)?',
       check: LessonCheck(
-        ['4', '3', '5'],
-        answer: 0,
+        ['3', '5', '4'],
+        answer: 2,
         right: 'Isso aí! O i vale 0, 1, 2 e 3. No 4 a condição falha e o laço para.',
         wrong: 'Conte os valores do i a partir do 0 enquanto i < 4 for verdade.',
       ),
@@ -372,8 +372,8 @@ const _linkedList = Lesson(
     LessonStep(
       'Pergunta rápida: como você reconhece o último nó de uma lista simples?',
       check: LessonCheck(
-        ['O PROX dele é NULL', 'O valor dele é zero', 'Ele aponta para a cabeça'],
-        answer: 0,
+        ['O valor dele é zero', 'O PROX dele é NULL', 'Ele aponta para a cabeça'],
+        answer: 1,
         right: 'Isso mesmo! NULL marca o fim. Se apontasse de volta para a cabeça, seria uma lista circular.',
         wrong: 'Hum, não é bem isso. Olhe a seta do último nó no quadro: para onde ela vai?',
       ),
@@ -391,8 +391,8 @@ const _linkedList = Lesson(
     LessonStep(
       'Então me diga: quanto custa inserir um elemento no início da lista?',
       check: LessonCheck(
-        ['O(1)', 'O(n)', 'O(n²)'],
-        answer: 0,
+        ['O(n)', 'O(n²)', 'O(1)'],
+        answer: 2,
         right: 'Exato! Só dois ponteiros mudam, não importa o tamanho da lista.',
         wrong: 'Não precisa deslocar ninguém! Só o nó novo e a cabeça mudam. Tente de novo.',
       ),
@@ -562,8 +562,8 @@ const _binaryTree = Lesson(
     LessonStep(
       'Valendo ponto extra: quantos filhos um nó de árvore binária pode ter, no máximo?',
       check: LessonCheck(
-        ['Dois', 'Três', 'Quantos quiser'],
-        answer: 0,
+        ['Três', 'Dois', 'Quantos quiser'],
+        answer: 1,
         right: 'Isso aí! Binária vem de dois: zero, um ou dois filhos.',
         wrong: 'Opa! A dica está no nome: BI-nária.',
       ),
@@ -581,8 +581,8 @@ const _binaryTree = Lesson(
     LessonStep(
       'Numa ABB, onde ficam os valores MENORES que um nó?',
       check: LessonCheck(
-        ['Na subárvore da esquerda', 'Na subárvore da direita', 'Sempre na raiz'],
-        answer: 0,
+        ['Na subárvore da direita', 'Sempre na raiz', 'Na subárvore da esquerda'],
+        answer: 2,
         right: 'Mandou bem! Menores à esquerda, maiores à direita. Sempre.',
         wrong: 'Olha as cores no quadro de novo: de que lado ficaram o 1, o 3 e o 6?',
       ),
@@ -595,8 +595,8 @@ const _binaryTree = Lesson(
     LessonStep(
       'Desafio: se eu inserir o 60 nessa árvore, onde ele vai parar?',
       check: LessonCheck(
-        ['Filho esquerdo do 70', 'Filho direito do 30', 'Filho direito do 70'],
-        answer: 0,
+        ['Filho direito do 30', 'Filho esquerdo do 70', 'Filho direito do 70'],
+        answer: 1,
         right: 'É isso! 60 é maior que 50, vai para a direita. É menor que 70, vai para a esquerda.',
         wrong: 'Faz o caminho com calma: compare o 60 com o 50 e depois com o 70.',
       ),
@@ -827,8 +827,8 @@ const _graphs = Lesson(
     LessonStep(
       'Sua vez: olhando o quadro, qual é o grau do vértice A?',
       check: LessonCheck(
-        ['2', '1', '5'],
-        answer: 0,
+        ['1', '2', '5'],
+        answer: 1,
         right: 'Muito bem! O A tem duas arestas: uma com o B e outra com o C.',
         wrong: 'Conte só as arestas que encostam no A, sem olhar o resto do grafo.',
       ),
@@ -841,8 +841,8 @@ const _graphs = Lesson(
     LessonStep(
       'Existe a aresta (A, B) em um dígrafo. Dá para voltar de B para A?',
       check: LessonCheck(
-        ['Só se existir também (B, A)', 'Sempre dá', 'Nunca, é proibido'],
-        answer: 0,
+        ['Sempre dá', 'Nunca, é proibido', 'Só se existir também (B, A)'],
+        answer: 2,
         right: 'Exato! Para voltar, precisa de outra aresta no sentido contrário.',
         wrong: 'Lembra da rua de mão única: o sentido da aresta importa, mas nada impede outra rua voltando.',
       ),
@@ -865,8 +865,8 @@ const _graphs = Lesson(
     LessonStep(
       'Quanto espaço a matriz de adjacência ocupa com n vértices?',
       check: LessonCheck(
-        ['O(n²)', 'O(n)', 'O(1)'],
-        answer: 0,
+        ['O(n)', 'O(n²)', 'O(1)'],
+        answer: 1,
         right: 'Isso! São n linhas com n colunas, existindo aresta ou não.',
         wrong: 'Pense no tamanho da tabela: quantas linhas e quantas colunas ela tem?',
       ),
@@ -879,8 +879,8 @@ const _graphs = Lesson(
     LessonStep(
       'Qual estrutura a BFS usa para guardar os próximos vértices?',
       check: LessonCheck(
-        ['Fila', 'Pilha', 'Tabela hash'],
-        answer: 0,
+        ['Pilha', 'Tabela hash', 'Fila'],
+        answer: 2,
         right: 'Perfeito! Primeiro a entrar, primeiro a sair. Por isso ela anda em camadas.',
         wrong: 'Ela visita na mesma ordem em que descobriu os vértices. Que estrutura faz isso?',
       ),

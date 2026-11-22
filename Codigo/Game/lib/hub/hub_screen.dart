@@ -36,6 +36,7 @@ import 'intro/hub_graduation_cutscene.dart';
 import 'intro/hub_intro_cutscene.dart';
 import 'inventory/hub_inventory_overlay.dart';
 import 'phone/hub_phone_overlay.dart';
+import 'phone/hub_shop.dart';
 import 'lesson/lesson_controller.dart';
 import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
@@ -385,6 +386,16 @@ class _HubScreenState extends State<HubScreen> {
             ),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
+          Positioned(
+            top: _game is HubGame ? 68 : 12,
+            left: 0,
+            right: 0,
+            child: const SafeArea(
+              child: IgnorePointer(
+                child: Center(child: _ActiveBuffsBar()),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -435,6 +446,84 @@ class _HubQuickButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ActiveBuffsBar extends StatelessWidget {
+  const _ActiveBuffsBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final bonuses = PlayerCombatBonuses.instance;
+    return ListenableBuilder(
+      listenable: bonuses,
+      builder: (context, _) {
+        if (!bonuses.hasAnyTimedBuff) return const SizedBox.shrink();
+        final pills = <Widget>[
+          if (bonuses.speedRemainingSeconds > 0)
+            _BuffPill(
+              icon: 'assets/hub/items/pocao_velocidade.png',
+              label: 'VEL ${bonuses.speedRemainingSeconds}s',
+              color: const Color(0xFF40D2FF),
+            ),
+          if (bonuses.jumpRemainingSeconds > 0)
+            _BuffPill(
+              icon: 'assets/hub/items/pocao_pulo.png',
+              label: 'PULO ${bonuses.jumpRemainingSeconds}s',
+              color: const Color(0xFF57E87A),
+            ),
+          if (bonuses.furyRemainingSeconds > 0)
+            _BuffPill(
+              icon: 'assets/hub/items/pocao_furia.png',
+              label: '+2 DANO ${bonuses.furyRemainingSeconds}s',
+              color: const Color(0xFFFF6B57),
+            ),
+          if (bonuses.shieldCharges > 0)
+            _BuffPill(
+              icon: 'assets/hub/items/pocao_escudo.png',
+              label: 'ESCUDO x${bonuses.shieldCharges} (${bonuses.shieldRemainingSeconds}s)',
+              color: const Color(0xFFFFD54F),
+            ),
+        ];
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: pills,
+        );
+      },
+    );
+  }
+}
+
+class _BuffPill extends StatelessWidget {
+  const _BuffPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final String icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xDD0A1426),
+        border: Border.all(color: color, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(icon, width: 14, height: 14, filterQuality: FilterQuality.none),
+          const SizedBox(width: 5),
+          Text(label, style: pixelText(7.5, color)),
+        ],
       ),
     );
   }

@@ -42,6 +42,8 @@ const List<String> kMigrations = [
   'V30__insert_npc_ane.sql',
   'V31__insert_npcs_alunos.sql',
   'V32__update_pedro_and_insert_hector_pedro_augusto.sql',
+  'V33__insert_npc_raphael_jamil.sql',
+  'V34__insert_npc_lucas_coelho.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

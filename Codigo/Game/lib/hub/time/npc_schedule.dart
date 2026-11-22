@@ -255,6 +255,20 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(14 * _h + 30, place: 'PRÉDIO 41', dx: 1, dy: 3, activity: 'resolvendo bugs', state: NpcActivity.study),
     NpcStop(18 * _h, place: 'DCE', dx: -2, dy: 4, activity: 'descansando no DCE', state: NpcActivity.chat),
   ]),
+  'Raphael Jamil': NpcSchedule([
+    NpcStop(7 * _h, activity: 'chegando no Prédio 43', state: NpcActivity.wander),
+    NpcStop(9 * _h, place: 'BIBLIOTECA', dx: 2, dy: 3, activity: 'revisando estruturas de dados', state: NpcActivity.study),
+    NpcStop(12 * _h, place: 'CANTINA', dx: -1, dy: 3, activity: 'almoçando na cantina', state: NpcActivity.eat),
+    NpcStop(14 * _h, place: 'PRÉDIO 43', dx: -2, dy: 3, activity: 'codando no laboratório', state: NpcActivity.study),
+    NpcStop(17 * _h + 30, place: 'DCE', dx: 1, dy: 4, activity: 'trocando ideia no DCE', state: NpcActivity.chat),
+  ]),
+  'Lucas Coelho': NpcSchedule([
+    NpcStop(7 * _h, activity: 'chegando no Prédio 43', state: NpcActivity.wander),
+    NpcStop(9 * _h, place: 'PRÉDIO 41', dx: 2, dy: 3, activity: 'assistindo aula de algoritmos', state: NpcActivity.study),
+    NpcStop(12 * _h, place: 'POSTO', dx: 2, dy: 3, activity: 'almoçando no posto', state: NpcActivity.eat),
+    NpcStop(14 * _h, place: 'PRÉDIO 34', dx: 1, dy: 3, activity: 'praticando no laboratório', state: NpcActivity.study),
+    NpcStop(17 * _h + 30, place: 'DCE', dx: -1, dy: 4, activity: 'conversando no DCE', state: NpcActivity.chat),
+  ]),
   'Vitin': NpcSchedule([
     NpcStop(7 * _h, activity: 'aquecendo pro dia no Prédio 43', state: NpcActivity.wander),
     NpcStop(9 * _h, place: 'PRÉDIO 41', dx: -1, dy: 3, activity: 'em aula de programação', state: NpcActivity.study),
