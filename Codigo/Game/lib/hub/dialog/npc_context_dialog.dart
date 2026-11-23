@@ -446,6 +446,7 @@ NpcDialogScript resolveNpcDialog({
   required ProgressionService progression,
   int completedQuests = 0,
   int turn = 0,
+  bool quizPassed = false,
 }) {
   final student = kStudentContextLines[npcName];
   if (student != null) {
@@ -496,22 +497,87 @@ NpcDialogScript resolveNpcDialog({
     );
   }
 
-  // Professores: preservam todas as opções originais, acrescentando contexto leve.
+  // Professores:
   final place = stop?.place;
   final placeIntro = place == null ? null : _kProfessorPlaceIntros[npcName]?[place];
   final zone = hubZoneForNpc(npcName);
   final phaseId = zone?.faseId ?? (npcName == 'Theldo' ? logicaPhase.faseId : null);
   final alreadyBeat = phaseId != null && progression.concluida(phaseId);
 
-  if (placeIntro == null && !alreadyBeat) return base;
+  // Fase já concluída: apenas parabeniza e informa que não precisa mais jogar.
+  if (alreadyBeat) {
+    final doneText = switch (npcName) {
+      'Theldo' =>
+        'Parabéns! Você já concluiu Fundamentos e derrotou a Sentinela do Fluxo. '
+            'Não precisa refazer esta fase — siga para o próximo desafio do campus!',
+      'Ilo' =>
+        'Excelente trabalho! Você já concluiu Listas Encadeadas e venceu o Vagoneiro. '
+            'Esta etapa está concluída — siga firme para o próximo período!',
+      'Max' =>
+        'Mandou muito bem! Você já concluiu Árvore Binária e venceu o desafio de AEDS II. '
+            'Não precisa jogar esta fase novamente — o Silvio já te espera!',
+      'Silvio' =>
+        'Incrível! Você já concluiu Grafos e venceu o desafio final do curso. '
+            'Todas as etapas da minha disciplina estão concluídas!',
+      _ => 'Você já concluiu esta fase e não precisa mais jogar novamente. Parabéns!',
+    };
+    return NpcDialogScript(
+      speaker: base.speaker,
+      role: base.role,
+      portrait: base.portrait,
+      text: doneText,
+      options: const [
+        DialogOption('Até mais, professor!', DialogAction.close),
+      ],
+    );
+  }
 
-  final prefix = placeIntro ?? '';
-  final mastery = alreadyBeat ? 'Você já venceu minha fase, mas pode revisar ou jogar de novo quando quiser! ' : '';
+  // Prova já aprovada (nota >= 6): permite enfrentar o chefe direto sem refazer a prova.
+  if (quizPassed) {
+    final (bossLabel, bossAction, readyText) = switch (npcName) {
+      'Theldo' => (
+          'Enfrentar a Sentinela do Fluxo',
+          DialogAction.fightLogicBoss,
+          'Você já passou na prova de Fundamentos! Pode ir direto enfrentar a Sentinela do Fluxo quando estiver pronto.',
+        ),
+      'Ilo' => (
+          'Enfrentar o Vagoneiro',
+          DialogAction.fightLinkedListBoss,
+          'Você já passou na prova de Listas Encadeadas! Pode ir direto enfrentar o Vagoneiro.',
+        ),
+      'Max' => (
+          'Enfrentar o boss da Árvore Binária',
+          DialogAction.fightBinaryTreeBoss,
+          'Você já passou na prova de AEDS II! Pode ir direto enfrentar o boss da Árvore Binária.',
+        ),
+      'Silvio' => (
+          'Enfrentar o boss dos Grafos',
+          DialogAction.fightGraphsBoss,
+          'Você já passou na prova de Grafos! Pode ir direto enfrentar o boss dos Grafos.',
+        ),
+      _ => (null, null, null),
+    };
+    if (bossLabel != null && bossAction != null && readyText != null) {
+      return NpcDialogScript(
+        speaker: base.speaker,
+        role: base.role,
+        portrait: base.portrait,
+        text: readyText,
+        options: [
+          DialogOption(bossLabel, bossAction),
+          const DialogOption('Quero revisar a aula', DialogAction.learn),
+        ],
+      );
+    }
+  }
+
+  if (placeIntro == null) return base;
+
   return NpcDialogScript(
     speaker: base.speaker,
     role: base.role,
     portrait: base.portrait,
-    text: '$prefix$mastery${base.text}',
+    text: '$placeIntro${base.text}',
     options: base.options,
   );
 }

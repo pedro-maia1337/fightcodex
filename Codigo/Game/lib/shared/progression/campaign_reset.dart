@@ -23,7 +23,7 @@ class CampaignReset {
         await db.transaction((txn) async {
           await txn.rawUpdate('UPDATE perfil SET saldo = 0');
           await txn.delete('progresso');
-          await txn.delete('resposta_usuario');
+          await txn.delete('resposta');
         });
       }
     } catch (_) {}
@@ -38,6 +38,9 @@ class CampaignReset {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('progressao.reveladas');
+      await prefs.remove('hub.intro.seen');
+      await prefs.remove('hub.player.x');
+      await prefs.remove('hub.player.y');
     } catch (_) {}
 
     PerfilRepository.saldoAtualizado.value++;

@@ -123,6 +123,33 @@ class QuizRepository {
     if (row['respondidas'] == 0) return null;
     return (row['acertos']! as num).toInt();
   }
+
+  /// Nomes dos professores cuja prova já foi aprovada (nota >= [passingGrade] de 10).
+  Future<Set<String>> passedProfessorNames({int passingGrade = 6}) async {
+    final db = await (_db ?? LocalDatabase.instance).database;
+    if (db == null) return const {};
+    final rows = await db.rawQuery('''
+      SELECT n.nome AS nome,
+             COUNT(DISTINCT p.id) AS total,
+             COALESCE(SUM(CASE WHEN a.correta = 1 THEN 1 ELSE 0 END), 0) AS acertos
+      FROM quiz q
+      JOIN npc n ON n.id = q.id_npc
+      JOIN pergunta p ON p.id_quiz = q.id
+      LEFT JOIN resposta r ON r.id_pergunta = p.id
+      LEFT JOIN alternativa a ON a.id = r.id_alternativa
+      GROUP BY q.id, n.nome
+    ''');
+    final passed = <String>{};
+    for (final row in rows) {
+      final total = (row['total'] as num?)?.toInt() ?? 0;
+      final acertos = (row['acertos'] as num?)?.toInt() ?? 0;
+      if (total > 0 && acertos * 10 >= total * passingGrade) {
+        final nome = row['nome'] as String?;
+        if (nome != null) passed.add(nome);
+      }
+    }
+    return passed;
+  }
 }
 
 class PerfilRepository {

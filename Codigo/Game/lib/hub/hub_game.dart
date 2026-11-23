@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../shared/audio/game_audio.dart';
 import '../shared/audio/ui_sounds.dart';
@@ -209,6 +210,33 @@ class HubGame extends FlameGame
 
   final List<Npc> _allDbNpcs = [];
   final Set<String> _spawnedNpcNames = {};
+  final Set<String> _passedQuizProfessors = {};
+  double _posSaveTimer = 0;
+  double? _lastSavedX;
+  double? _lastSavedY;
+
+  static const String _kIntroSeenKey = 'hub.intro.seen';
+  static const String _kPlayerPosXKey = 'hub.player.x';
+  static const String _kPlayerPosYKey = 'hub.player.y';
+
+  Future<void> savePlayerPosition() async {
+    if (!isLoaded) return;
+    final px = player.position.x;
+    final py = player.position.y;
+    if (_lastSavedX != null &&
+        _lastSavedY != null &&
+        (px - _lastSavedX!).abs() < 1 &&
+        (py - _lastSavedY!).abs() < 1) {
+      return;
+    }
+    _lastSavedX = px;
+    _lastSavedY = py;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_kPlayerPosXKey, px);
+      await prefs.setDouble(_kPlayerPosYKey, py);
+    } catch (_) {}
+  }
 
   /// Centro dos pés do jogador, o ponto que a rota usa.
   Offset get playerFeet => Offset(
@@ -234,19 +262,52 @@ class HubGame extends FlameGame
       print('AVISO: nao carregou ${data.failedImages.length} imagem(ns): ${data.failedImages}');
     }
 
-    player = PlayerComponent()
-      ..position = Vector2(
-        kStartTileX * data.tileWidth * kMapScale - kPlayerW / 2,
-        kStartTileY * data.tileHeight * kMapScale - kPlayerH,
-      );
+    final defaultStart = Vector2(
+      kStartTileX * data.tileWidth * kMapScale - kPlayerW / 2,
+      kStartTileY * data.tileHeight * kMapScale - kPlayerH,
+    );
+    var startPos = defaultStart;
+    bool introAlreadySeen = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      introAlreadySeen = prefs.getBool(_kIntroSeenKey) ?? false;
+      final savedX = prefs.getDouble(_kPlayerPosXKey);
+      final savedY = prefs.getDouble(_kPlayerPosYKey);
+      if (savedX != null && savedY != null) {
+        final candidate = Vector2(savedX, savedY);
+        final footRect = Rect.fromLTWH(
+          candidate.x + (kPlayerW - kFootW) / 2,
+          candidate.y + kPlayerH - kFootH,
+          kFootW,
+          kFootH,
+        );
+        final blocked = collision?.blocksRect(
+              footRect.left / kMapScale,
+              footRect.top / kMapScale,
+              footRect.right / kMapScale,
+              footRect.bottom / kMapScale,
+            ) ??
+            false;
+        if (!blocked) {
+          startPos = candidate;
+          _lastSavedX = savedX;
+          _lastSavedY = savedY;
+        }
+      }
+    } catch (_) {}
+
+    player = PlayerComponent()..position = startPos;
 
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
     world.add(TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0);
 
     world.add(player..priority = kPlayerPriority);
 
-    // Carrega o progresso antes de instanciar os NPCs para liberar alunos por etapa.
+    // Carrega o progresso e provas já aprovadas antes de instanciar os NPCs.
     await progression.recarregar();
+    _passedQuizProfessors
+      ..clear()
+      ..addAll(await quizRepository.passedProfessorNames());
     for (final phaseId in progression.ordem) {
       if (progression.concluida(phaseId)) _celebratedPhases.add(phaseId);
     }
@@ -300,7 +361,13 @@ class HubGame extends FlameGame
       periodBanner.value = periodInfo;
     } else if (playGraduationCutscene) {
       _startGraduationCutscene();
-    } else if (playIntroCutscene) {
+    } else if (playIntroCutscene && !introAlreadySeen) {
+      unawaited(() async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool(_kIntroSeenKey, true);
+        } catch (_) {}
+      }());
       introCutscene.value = HubIntroCutsceneController(
         character: SelectedCharacterService.instance.current,
         onFinish: () => introCutscene.value = null,
@@ -364,6 +431,7 @@ class HubGame extends FlameGame
   @override
   void onRemove() {
     progression.removeListener(_onProgression);
+    unawaited(savePlayerPosition());
     unawaited(time.save());
     _audio?.dispose();
     super.onRemove();
@@ -542,6 +610,11 @@ class HubGame extends FlameGame
     lesson.value?.tick(dt);
     quiz.value?.tick(dt);
     hubMap.value?.navigator.update(dt, playerFeet);
+    _posSaveTimer += dt;
+    if (_posSaveTimer >= 2.0) {
+      _posSaveTimer = 0;
+      unawaited(savePlayerPosition());
+    }
     _checkNpcContact();
     touchLocked.value = inputLocked;
   }
@@ -810,6 +883,7 @@ class HubGame extends FlameGame
         progression: progression,
         completedQuests: quests.completed.length,
         turn: turn,
+        quizPassed: _passedQuizProfessors.contains(npc.npc.nome),
       );
     }
     UiSounds.instance.play(UiSound.open);
@@ -896,10 +970,24 @@ class HubGame extends FlameGame
         teacher: script,
         student: student ?? 'Jogador',
         previousScore: previous,
-        onGraded: (answers) => repository.saveAnswers(data, answers),
+        onGraded: (answers) async {
+          await repository.saveAnswers(data, answers);
+          final total = data.perguntas.length;
+          var acertos = 0;
+          for (final p in data.perguntas) {
+            final chosen = answers[p.id];
+            if (chosen != null && p.alternativas.any((a) => a.id == chosen && a.correta)) {
+              acertos++;
+            }
+          }
+          if (total > 0 && acertos * 10 >= total * 6) {
+            _passedQuizProfessors.add(npc.nome);
+          }
+        },
         onExit: () => quiz.value = null,
         onContinue: bossAction != null
             ? () {
+                _passedQuizProfessors.add(npc.nome);
                 quiz.value = null;
                 keysPressed.clear();
                 onDialogAction?.call(bossAction);
