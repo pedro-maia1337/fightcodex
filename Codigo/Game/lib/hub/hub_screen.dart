@@ -58,13 +58,14 @@ class HubScreen extends StatefulWidget {
   State<HubScreen> createState() => _HubScreenState();
 }
 
-class _HubScreenState extends State<HubScreen> {
+class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
   late FlameGame _game = _newHub(playIntro: true);
   final ValueNotifier<bool> _phaseInventoryOpen = ValueNotifier(false);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     MenuMusic.instance.stop();
     HardwareKeyboard.instance.addHandler(_onPhaseKey);
     unawaited(SyncService.instance.sincronizar());
@@ -72,9 +73,22 @@ class _HubScreenState extends State<HubScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onPhaseKey);
     _phaseInventoryOpen.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      if (_game case final HubGame hub) {
+        unawaited(hub.savePlayerPosition());
+        unawaited(hub.time.save());
+      }
+    }
   }
 
   bool _onPhaseKey(KeyEvent event) {
@@ -288,7 +302,7 @@ class _HubScreenState extends State<HubScreen> {
               top: 68,
               right: 12,
               child: SafeArea(
-                child: _hideDuringCinematic(
+                child: _hideDuringOverlay(
                   hub,
                   Column(
                     mainAxisSize: MainAxisSize.min,
@@ -431,6 +445,38 @@ class _HubScreenState extends State<HubScreen> {
                 hub.introCutscene.value == null &&
                 hub.graduationCutscene.value == null &&
                 hub.periodBanner.value == null
+            ? child!
+            : const SizedBox.shrink(),
+        child: child,
+      );
+
+  Widget _hideDuringOverlay(HubGame hub, Widget child) => ListenableBuilder(
+        listenable: Listenable.merge([
+          hub.dialog,
+          hub.lesson,
+          hub.quiz,
+          hub.mapView,
+          hub.achievementsOpen,
+          hub.inventoryOpen,
+          hub.phoneOpen,
+          hub.cinematic,
+          hub.introCutscene,
+          hub.graduationCutscene,
+          hub.periodBanner,
+          hub.sleeping,
+        ]),
+        builder: (context, child) => hub.dialog.value == null &&
+                hub.lesson.value == null &&
+                hub.quiz.value == null &&
+                hub.mapView.value == null &&
+                !hub.achievementsOpen.value &&
+                !hub.inventoryOpen.value &&
+                !hub.phoneOpen.value &&
+                hub.cinematic.value == null &&
+                hub.introCutscene.value == null &&
+                hub.graduationCutscene.value == null &&
+                hub.periodBanner.value == null &&
+                hub.sleeping.value == null
             ? child!
             : const SizedBox.shrink(),
         child: child,
