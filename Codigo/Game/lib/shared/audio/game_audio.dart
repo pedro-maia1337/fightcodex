@@ -23,9 +23,14 @@ class GameAudio {
   static bool _platformConfigured = false;
 
   static final AudioContext _gameAudioContext = AudioContext(
+    // A categoria ambient já toca junto com o áudio de outros apps. A opção
+    // mixWithOthers só é aceita com playback/playAndRecord/multiRoute: com
+    // ambient ela dispara um assert do audioplayers que, em debug, impedia a
+    // criação de todos os players (o jogo ficava sem som em todas as
+    // plataformas).
     iOS: AudioContextIOS(
       category: AVAudioSessionCategory.ambient,
-      options: const {AVAudioSessionOptions.mixWithOthers},
+      options: const {},
     ),
     android: const AudioContextAndroid(
       isSpeakerphoneOn: false,
