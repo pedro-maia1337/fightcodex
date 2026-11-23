@@ -71,11 +71,17 @@ flutter:
         - asset: assets/fonts/press_start_2p/PressStart2P-Regular.ttf
 
   assets:
-    - assets/phases/logica/temple/
     - assets/phases/logica/
     - assets/phases/logica/level/
+    - assets/phases/logica/temple/
+    - assets/phases/logica/background/
     - assets/phases/logica/boss/
+    - assets/phases/logica/platforms/
+    - assets/phases/logica/world/
+    - assets/phases/logica/effects/
+    - assets/phases/logica/ui/
     - assets/phases/logica/audio/music/
+    - assets/phases/logica/audio/sfx/
     # Shared by every phase (player, generic fx).
     - assets/shared/effects/
     - assets/shared/effects/particles/

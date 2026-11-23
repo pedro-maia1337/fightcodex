@@ -158,7 +158,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
       case DialogAction.fightGraphsBoss:
         if (campanha.desbloqueada(grafosPhase.faseId)) _openPhase(() => GrafosGame(onExit: _backToHub));
       case DialogAction.fightLogicBoss:
-        _openPhase(() => _newLogic());
+        _openPhase(() => LogicaGame(onExit: _backToHub));
       case DialogAction.learn:
       case DialogAction.quiz:
       case DialogAction.acceptQuest:
@@ -172,7 +172,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
   void _openPhaseForDev(PhaseDefinition phase) {
     final id = phase.faseId;
     if (id == logicaPhase.faseId) {
-      _openPhase(() => _newLogic());
+      _openPhase(() => LogicaGame(onExit: _backToHub));
     } else if (id == linkedListPhase.faseId) {
       _openPhase(() => VagoneiroArenaGame(onExit: _backToHub));
     } else if (id == binaryTreePhase.faseId) {
@@ -188,23 +188,6 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     if (_game is! HubGame) return;
     _game.pauseEngine();
     setState(() => _game = create());
-  }
-
-  LogicaGame _newLogic({int checkpoint = 0, int deaths = 0}) {
-    final game = LogicaGame(
-      onExit: _backToHub,
-      checkpoint: checkpoint,
-      onRetry: (checkpoint, deaths) {
-        if (!mounted || _game is! LogicaGame) return;
-        _game.pauseEngine();
-        TouchInput.instance.releaseAll();
-        setState(() => _game = _newLogic(checkpoint: checkpoint, deaths: deaths));
-      },
-    );
-    for (var i = 0; i < deaths; i++) {
-      game.registrarMorte();
-    }
-    return game;
   }
 
   int? _periodForPhase(PhaseGame phase) {

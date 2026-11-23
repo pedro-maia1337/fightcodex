@@ -1,6 +1,6 @@
 # Estrutura do projeto e como adicionar uma fase
 
-**DataQuest: Codex das Estruturas** tem uma fase por estrutura de dados (lista encadeada, pilha, fila, árvore, tabela hash, grafo…), cada uma com seu bioma e seu boss, todas acessíveis a partir de um hub central ("O Repositório"). Hoje existem as fases **`logica`**, **`linked_list`** (Boss Vagoneiro), **`binary_tree`** e **`grafos`** (O Cartógrafo Perdido).
+**DataQuest: Codex das Estruturas** tem uma fase por estrutura de dados (lista encadeada, pilha, fila, árvore, tabela hash, grafo…), cada uma com seu bioma e seu boss, todas acessíveis a partir de um hub central ("O Repositório"). Hoje existem as fases **`logica`** (A Sentinela do Fluxo), **`linked_list`** (Boss Vagoneiro), **`binary_tree`** e **`grafos`** (O Cartógrafo Perdido).
 
 A regra que organiza tudo:
 
