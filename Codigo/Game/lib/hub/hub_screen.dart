@@ -32,6 +32,7 @@ import 'dialog/npc_dialog.dart';
 import 'dialog/npc_dialog_overlay.dart';
 import 'hub_coins.dart';
 import 'hub_game.dart';
+import 'indoor/hub_buildings.dart';
 import 'intro/hub_graduation_cutscene.dart';
 import 'intro/hub_intro_cutscene.dart';
 import 'inventory/hub_inventory_overlay.dart';
@@ -230,7 +231,45 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             Positioned(
               top: 12,
               left: 12,
-              child: SafeArea(child: _hideDuringCinematic(hub, HubMinimap(game: hub))),
+              child: SafeArea(
+                child: _hideDuringCinematic(
+                  hub,
+                  ValueListenableBuilder<HubBuilding?>(
+                    valueListenable: hub.currentIndoorBuilding,
+                    builder: (context, indoor, _) => indoor == null
+                        ? HubMinimap(game: hub)
+                        : Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xDD0A1426),
+                              border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.apartment, size: 15, color: Color(0xFFFFD54F)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'INTERIOR: ${indoor.label}',
+                                  style: pixelText(7.5, const Color(0xFFFFD54F)),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          if (_game case final HubGame hub)
+            Positioned(
+              bottom: 24,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                child: Center(
+                  child: _hideDuringOverlay(hub, _HubDoorButton(game: hub)),
+                ),
+              ),
             ),
           if (_game case final HubGame hub)
             Positioned(
@@ -464,6 +503,101 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             : const SizedBox.shrink(),
         child: child,
       );
+}
+
+class _HubDoorButton extends StatelessWidget {
+  const _HubDoorButton({required this.game});
+
+  final HubGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        game.nearBuilding,
+        game.currentIndoorBuilding,
+        game.atIndoorExit,
+      ]),
+      builder: (context, _) {
+        final indoor = game.currentIndoorBuilding.value;
+        if (indoor != null) {
+          if (!game.atIndoorExit.value) return const SizedBox.shrink();
+          return _DoorActionCard(
+            icon: Icons.meeting_room_outlined,
+            actionLabel: 'SAIR DO PRÉDIO',
+            buildingLabel: indoor.label,
+            accent: const Color(0xFF73EFF7),
+            onTap: game.exitIndoorBuilding,
+          );
+        }
+        final near = game.nearBuilding.value;
+        if (near == null) return const SizedBox.shrink();
+        return _DoorActionCard(
+          icon: Icons.door_front_door_outlined,
+          actionLabel: 'ENTRAR',
+          buildingLabel: near.label,
+          accent: const Color(0xFFFFD54F),
+          onTap: game.enterNearBuilding,
+        );
+      },
+    );
+  }
+}
+
+class _DoorActionCard extends StatelessWidget {
+  const _DoorActionCard({
+    required this.icon,
+    required this.actionLabel,
+    required this.buildingLabel,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String actionLabel;
+  final String buildingLabel;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xEE0A1426),
+            border: Border.all(color: accent, width: 2.5),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x99000000),
+                offset: Offset(0, 4),
+                blurRadius: 6,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: accent),
+              const SizedBox(width: 10),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(actionLabel, style: pixelText(7.0, Colors.white70)),
+                  const SizedBox(height: 3),
+                  Text(buildingLabel, style: pixelText(9.5, accent)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _HubQuickButton extends StatelessWidget {
