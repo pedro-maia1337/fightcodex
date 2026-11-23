@@ -36,10 +36,12 @@ class GameAudio {
     ),
   );
 
+  static bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
   /// Configura o contexto global de áudio para que músicas, efeitos sonoros e
   /// sons de interface toquem juntos no Android/iOS sem um roubar foco do outro.
   static Future<void> configurePlatformAudio() async {
-    if (_platformConfigured || _runningUnderFlutterTest || kIsWeb) return;
+    if (_platformConfigured || _runningUnderFlutterTest || !_isMobile) return;
     _platformConfigured = true;
     try {
       await AudioPlayer.global.setAudioContext(_gameAudioContext);
@@ -93,7 +95,7 @@ class GameAudio {
         final pool = await AudioPool.create(
           source: AssetSource(entry.key),
           audioCache: _cache,
-          audioContext: _gameAudioContext,
+          audioContext: _isMobile ? _gameAudioContext : null,
           maxPlayers: maxPlayers,
           minPlayers: isAndroid ? 1 : (preloadVoices ? maxPlayers : 1),
         );
@@ -360,8 +362,10 @@ class _Channel {
     if (existing != null) return existing;
     final created = AudioPlayer()..audioCache = cache;
     await created.setPlayerMode(PlayerMode.mediaPlayer);
-    if (!kIsWeb) {
-      await created.setAudioContext(context);
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      try {
+        await created.setAudioContext(context);
+      } catch (_) {}
     }
     player = created;
     return created;
