@@ -362,39 +362,3 @@ class ScreenGrade extends Component {
   }
 }
 
-/// A moldura de pilares em primeiro plano, presa à tela. Ela escorrega um
-/// pouco no sentido contrário ao da câmera, então lê como a camada mais
-/// próxima sem nunca sair do enquadramento.
-class ForegroundFrame extends Component {
-  ForegroundFrame({
-    required this.camera,
-    required this.sprite,
-    required this.reference,
-    this.sway = 0.05,
-    this.overscan = 1.08,
-  }) : super(priority: logicPriorityForegroundFrame);
-
-  final CameraComponent camera;
-  final Sprite sprite;
-  final Vector2 reference;
-  final double sway;
-  final double overscan;
-
-  final Paint _paint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
-
-  @override
-  void render(Canvas canvas) {
-    final screen = camera.viewport.size;
-    if (screen.x <= 0 || screen.y <= 0) return;
-    final size = screen * overscan;
-    final slack = (size - screen) / 2;
-    final delta = (camera.viewfinder.position - reference) * sway;
-    final offset = Vector2(
-      (-slack.x - delta.x).clamp(-slack.x * 2, 0),
-      (-slack.y - delta.y).clamp(-slack.y * 2, 0),
-    );
-    sprite.render(canvas, position: offset, size: size, overridePaint: _paint);
-  }
-}

@@ -21,8 +21,6 @@ const double logicArenaWidth = 2400;
 const double logicArenaHeight = 941;
 const double logicSceneWidth = 1672;
 const double logicFloorTop = 660;
-const double logicSpawnX = 700;
-const double logicBossSpawnX = 1700;
 
 // ---------------------------------------------------------------------------
 // Câmera — mesma proporção jogador/tela da Árvore Binária.
@@ -43,10 +41,22 @@ const double logicParallaxMarginSafety = 1.1;
 const double logicFeedbackScale =
     logicPlayerDisplayScale / binaryTreePlayerDisplayScale;
 
-/// Zoom e peso do enquadramento enquanto o boss prepara um golpe.
-const double logicAttackFrameWeight = 0.45;
-const double logicAttackFrameZoom = 0.92;
-const double logicWhileFrameZoom = 0.86;
+/// Na luta a câmera segue o jogador como nas outras fases e só puxa um
+/// pouco para o centro da arena (a Sentinela fica sempre perto da tela).
+/// Com o zoom 0,94 o jogador ocupa ~14% da altura da tela — entre a Lista
+/// (12,9%) e a Árvore (15%).
+const double logicArenaFrameWeight = 0.3;
+const double logicArenaFrameZoom = 0.94;
+
+/// Enquadramento aberto, só enquanto o `for` (e a fúria) precisam mostrar
+/// as cinco pontes numeradas de uma vez.
+const double logicArenaWideWeight = 0.85;
+const double logicArenaWideZoom = 0.84;
+
+/// A tomada mais aberta da fase (define quanto o parallax precisa cobrir).
+const double logicWidestZoom = 0.8;
+
+/// Cinemáticas (cartões de ato, derrota, vitória).
 const double logicCinematicZoom = 1.18;
 
 // ---------------------------------------------------------------------------
@@ -55,42 +65,39 @@ const double logicCinematicZoom = 1.18;
 
 const SwordTuning logicSwordTuning = treeSwordTuning;
 
-const int logicSwingDamage = 4;
-const int logicFinisherDamage = 6;
-
-// ---------------------------------------------------------------------------
-// Ritmo das cinemáticas
-// ---------------------------------------------------------------------------
-
-const double logicIntroDuration = 2.8;
-const double logicIntroSkipAfter = 0.6;
-const double logicEnrageDuration = 1.3;
-const double logicDefeatDuration = 1.6;
-const double logicVictoryHold = 1.4;
-
 // ---------------------------------------------------------------------------
 // Prioridades
 // ---------------------------------------------------------------------------
 
 const int logicPrioritySky = -100;
 const int logicPrioritySkyFar = -90;
+const int logicPrioritySkyAct3 = -89;
 const int logicPriorityCity = -80;
 const int logicPriorityShafts = -70;
 const int logicPriorityArches = -60;
 const int logicPriorityLanterns = -55;
 const int logicPriorityMotesBack = -50;
 const int logicPriorityGround = -20;
+const int logicPriorityNumbers = -18;
 const int logicPriorityGroundFx = -5;
 const int logicPriorityDim = -2;
+const int logicPriorityBoss = 0;
 const int logicPriorityBossFx = 3;
 const int logicPriorityProjectile = 4;
 const int logicPriorityImpactFx = 6;
+const int logicPriorityRune = 8;
 const int logicPriorityMotesFront = 12;
 
-const int logicPriorityForegroundFrame = -14;
+// Tela (viewport).
 const int logicPriorityVignette = -10;
 const int logicPriorityCinematicOverlay = 10;
 const int logicPriorityHud = 20;
+const int logicPriorityPanels = 21;
+const int logicPriorityDebug = 30;
+
+/// Vinheta da tela.
+const double logicVignetteOpacity = 0.85;
+
 
 // ---------------------------------------------------------------------------
 // Paleta: âmbar do templo, ciano do código, magma do for.
@@ -103,9 +110,14 @@ const Color logicAmber = Color(0xFFFFB347);
 const Color logicAmberHot = Color(0xFFFFE6A3);
 const Color logicMagma = Color(0xFFFF5A1F);
 const Color logicDanger = Color(0xFFFF3B4E);
+const Color logicGreen = Color(0xFF5CF08A);
 const Color logicHudText = Color(0xFFF6ECFF);
 const Color logicHudLife = Color(0xFFFF6B7A);
 const Color logicHudDim = Color(0xFF3A2A4A);
 const Color logicShadeTint = Color(0xFF1B0F2E);
 
-const String logicBossName = 'SENTINELA DO FLUXO';
+/// Cor do código nos painéis: palavras-chave, números, texto e comentário.
+const Color logicCodeKeyword = Color(0xFFFFB347);
+const Color logicCodeNumber = Color(0xFF8CF5FF);
+const Color logicCodeText = Color(0xFFE9DEFF);
+const Color logicCodeDim = Color(0xFF8B7CA8);
