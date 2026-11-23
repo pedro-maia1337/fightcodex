@@ -155,15 +155,15 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
 
         return LayoutBuilder(
           builder: (context, box) {
-            final phoneH = math.min(box.maxHeight * 0.84, 470.0).clamp(240.0, 470.0);
-            final phoneW = phoneH * 0.54;
+            final phoneH = math.min(box.maxHeight * 0.80, 460.0).clamp(230.0, 460.0);
+            final phoneW = phoneH * 0.56;
             final hiddenOffset = phoneH + 36;
 
             return Stack(
               children: [
                 Positioned(
-                  right: 20,
-                  bottom: 16 - (1 - t) * hiddenOffset,
+                  right: 16,
+                  bottom: 10 - (1 - t) * hiddenOffset,
                   width: phoneW,
                   height: phoneH,
                   child: _PhoneBody(
@@ -678,82 +678,114 @@ class _PartnerAdView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: bgColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: headerColor,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final s = (box.maxHeight / 320.0).clamp(0.58, 1.0);
+        return ClipRect(
+          child: Container(
+            color: bgColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: onBack,
-                    child: Text('<', style: pixelText(10, Colors.white)),
+                    child: Container(
+                      color: headerColor,
+                      padding: EdgeInsets.symmetric(horizontal: 8 * s, vertical: 6 * s),
+                      child: Row(
+                        children: [
+                          Text('<', style: pixelText(math.max(9 * s, 7), Colors.white)),
+                          SizedBox(width: 6 * s),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text('PROPAGANDA', style: pixelText(math.max(7.5 * s, 6), Colors.white)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                Text('PROPAGANDA', style: pixelText(7.5, Colors.white)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset(
-                    logoPath,
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.none,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(title, textAlign: TextAlign.center, style: pixelText(10, Colors.white)),
-                  const SizedBox(height: 4),
-                  Text(subtitle, textAlign: TextAlign.center, style: pixelText(6.5, accentColor)),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      border: Border.all(color: accentColor, width: 1.5),
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(8 * s, 8 * s, 8 * s, 6 * s),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          logoPath,
+                          width: 54 * s,
+                          height: 54 * s,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.none,
+                        ),
+                        SizedBox(height: 6 * s),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: pixelText(math.max(9.5 * s, 7), Colors.white),
+                          ),
+                        ),
+                        SizedBox(height: 3 * s),
+                        Text(
+                          subtitle,
+                          textAlign: TextAlign.center,
+                          style: pixelText(math.max(6.0 * s, 5.0), accentColor),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(6 * s),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            border: Border.all(color: accentColor, width: 1.5),
+                          ),
+                          child: Text(
+                            body,
+                            textAlign: TextAlign.center,
+                            style: pixelText(math.max(5.8 * s, 4.8), Colors.white, height: 1.5),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      body,
-                      textAlign: TextAlign.center,
-                      style: pixelText(6.0, Colors.white, height: 1.6),
-                    ),
                   ),
-                  const SizedBox(height: 12),
-                  MouseRegion(
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(10 * s, 2 * s, 10 * s, 8 * s),
+                  child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: onBack,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(vertical: 7 * s),
                         decoration: BoxDecoration(
                           color: headerColor,
-                          border: Border.all(color: Colors.white, width: 2),
+                          border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         child: Text(
                           'FECHAR',
-                          style: pixelText(7.5, Colors.white).copyWith(shadows: const []),
+                          textAlign: TextAlign.center,
+                          style: pixelText(math.max(7.2 * s, 6.0), Colors.white).copyWith(shadows: const []),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
