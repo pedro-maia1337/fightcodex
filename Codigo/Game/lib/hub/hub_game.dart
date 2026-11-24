@@ -25,6 +25,7 @@ import '../shared/progression/progression_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
+import 'indoor/hub_buildings.dart';
 import 'dialog/npc_context_dialog.dart';
 import 'dialog/npc_dialog.dart';
 import 'dialog/npc_pair_chat.dart';
@@ -157,6 +158,26 @@ class HubGame extends FlameGame
 
   final ValueNotifier<HubZone?> sealNotice = ValueNotifier(null);
 
+  /// Prédio do Hub em que o jogador está encostando no momento (habilita o botão de porta para entrar).
+  final ValueNotifier<HubBuilding?> nearBuilding = ValueNotifier(null);
+
+  /// Prédio cuja interna (.tmx) está aberta atualmente, ou `null` quando no campus externo.
+  final ValueNotifier<HubBuilding?> currentIndoorBuilding = ValueNotifier(null);
+
+  /// Verdadeiro quando o jogador está na zona `entrada` dentro de uma interna (habilita o botão de porta para sair).
+  final ValueNotifier<bool> atIndoorExit = ValueNotifier(false);
+
+  bool get isIndoor => currentIndoorBuilding.value != null;
+
+  MapData? _outdoorMapData;
+  CollisionMap? _outdoorCollision;
+  Vector2? _savedOutdoorPosition;
+  final List<TileLayerComponent> _indoorLayers = [];
+  PlayableFogComponent? _fogComponent;
+  AmbientLightingComponent? _lightingComponent;
+  RouteTrailComponent? _routeTrailComponent;
+  bool _indoorTransitioning = false;
+
   HubSeals? seals;
 
   final List<HubZone> _revealQueue = [];
@@ -220,7 +241,7 @@ class HubGame extends FlameGame
   static const String _kPlayerPosYKey = 'hub.player.y';
 
   Future<void> savePlayerPosition() async {
-    if (!isLoaded) return;
+    if (!isLoaded || isIndoor) return;
     final px = player.position.x;
     final py = player.position.y;
     if (_lastSavedX != null &&
@@ -257,6 +278,8 @@ class HubGame extends FlameGame
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
+    _outdoorMapData = data;
+    _outdoorCollision = collision;
 
     if (data.failedImages.isNotEmpty) {
       print('AVISO: nao carregou ${data.failedImages.length} imagem(ns): ${data.failedImages}');
@@ -322,10 +345,10 @@ class HubGame extends FlameGame
       world.add(TileLayerComponent(layer: layer, mapData: data)..priority = p++);
     }
 
-    world.add(
-      PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000,
-    );
-    world.add(AmbientLightingComponent());
+    _fogComponent = PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000;
+    world.add(_fogComponent!);
+    _lightingComponent = AmbientLightingComponent();
+    world.add(_lightingComponent!);
 
     progression.addListener(_onProgression);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
@@ -348,7 +371,8 @@ class HubGame extends FlameGame
     camera.follow(player);
 
     final map = await HubMap.build(this, onArrive: _onArrive);
-    world.add(RouteTrailComponent()..priority = 1);
+    _routeTrailComponent = RouteTrailComponent()..priority = 1;
+    world.add(_routeTrailComponent!);
     world.add(questPickup);
     hubMap.value = map;
     final startV = map.nav.nearestVertex(playerFeet);
@@ -609,19 +633,22 @@ class HubGame extends FlameGame
     dialog.value?.tick(dt);
     lesson.value?.tick(dt);
     quiz.value?.tick(dt);
-    hubMap.value?.navigator.update(dt, playerFeet);
-    _posSaveTimer += dt;
-    if (_posSaveTimer >= 2.0) {
-      _posSaveTimer = 0;
-      unawaited(savePlayerPosition());
+    if (!isIndoor) {
+      hubMap.value?.navigator.update(dt, playerFeet);
+      _posSaveTimer += dt;
+      if (_posSaveTimer >= 2.0) {
+        _posSaveTimer = 0;
+        unawaited(savePlayerPosition());
+      }
+      _checkNpcContact();
     }
-    _checkNpcContact();
+    _checkBuildingContact();
     touchLocked.value = inputLocked;
   }
 
   void openMap() {
     final map = hubMap.value;
-    if (map == null || inputLocked || paused) return;
+    if (map == null || inputLocked || paused || isIndoor) return;
     keysPressed.clear();
     UiSounds.instance.play(UiSound.open);
     mapView.value = HubMapController(map, playerFeet, onPick: _goTo);
@@ -685,12 +712,25 @@ class HubGame extends FlameGame
     mapView.value = null;
   }
 
-  bool npcBlocks(Rect feet) => npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
+  bool npcBlocks(Rect feet) => !isIndoor && npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
 
-  bool walkableForPlayer(Rect feet) => groundFree(feet) && !(seals?.blocks(feet) ?? false);
+  bool walkableForPlayer(Rect feet) =>
+      groundFree(feet) && (isIndoor || !(seals?.blocks(feet) ?? false));
 
   bool groundFree(Rect feet) {
     final data = mapData;
+    if (data != null && data.isIndoor) {
+      final mapFeet = Rect.fromLTRB(
+        feet.left / kMapScale,
+        feet.top / kMapScale,
+        feet.right / kMapScale,
+        feet.bottom / kMapScale,
+      );
+      if (!data.isIndoorFloor(mapFeet)) return false;
+      final c = collision;
+      if (c == null) return true;
+      return !c.blocksRect(mapFeet.left, mapFeet.top, mapFeet.right, mapFeet.bottom);
+    }
     if (data != null && data.playable.isDefined) {
       final inside = data.playable.isWalkable(
         feet.center.dx / kMapScale / data.tileWidth,
@@ -727,6 +767,149 @@ class HubGame extends FlameGame
 
   void finishSleepCutscene() {
     sleeping.value = null;
+  }
+
+  void _checkBuildingContact() {
+    if (!isLoaded || _indoorTransitioning) return;
+    if (inputLocked) {
+      if (nearBuilding.value != null) nearBuilding.value = null;
+      if (atIndoorExit.value) atIndoorExit.value = false;
+      return;
+    }
+    final feet = player.footRectAt(player.position);
+    final mapFeet = Rect.fromLTRB(
+      feet.left / kMapScale,
+      feet.top / kMapScale,
+      feet.right / kMapScale,
+      feet.bottom / kMapScale,
+    );
+    if (isIndoor) {
+      if (nearBuilding.value != null) nearBuilding.value = null;
+      final ent = mapData?.entrance;
+      final canExit = ent != null && ent.inflate(18).overlaps(mapFeet);
+      if (atIndoorExit.value != canExit) {
+        atIndoorExit.value = canExit;
+      }
+      return;
+    }
+    if (atIndoorExit.value) atIndoorExit.value = false;
+    final hit = collision?.buildingTouchingRect(
+      mapFeet.left,
+      mapFeet.top,
+      mapFeet.right,
+      mapFeet.bottom,
+    );
+    if (nearBuilding.value != hit) {
+      nearBuilding.value = hit;
+    }
+  }
+
+  /// Entra na interna (.tmx) do prédio em que o jogador está encostando.
+  Future<void> enterNearBuilding() async {
+    final building = nearBuilding.value;
+    if (building == null) return;
+    await enterBuilding(building);
+  }
+
+  /// Carrega o `.tmx` da interna de [building] e posiciona o jogador na `entrada`.
+  Future<void> enterBuilding(HubBuilding building) async {
+    if (_indoorTransitioning || isIndoor || inputLocked) return;
+    _indoorTransitioning = true;
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    try {
+      await savePlayerPosition();
+      _outdoorMapData = mapData;
+      _outdoorCollision = collision;
+      _savedOutdoorPosition = player.position.clone();
+
+      final indoorData = await MapData.loadTmx(building.tmxAssetPath, images);
+      final indoorCollision = await CollisionMap.build(indoorData);
+
+      for (final npc in npcs) {
+        if (npc.isMounted) world.remove(npc);
+      }
+      if (_fogComponent?.isMounted ?? false) world.remove(_fogComponent!);
+      if (_lightingComponent?.isMounted ?? false) world.remove(_lightingComponent!);
+      if (_routeTrailComponent?.isMounted ?? false) world.remove(_routeTrailComponent!);
+      if (questPickup.isMounted) world.remove(questPickup);
+
+      mapData = indoorData;
+      collision = indoorCollision;
+      nearBuilding.value = null;
+      currentIndoorBuilding.value = building;
+
+      var p = 0;
+      for (final layer in indoorData.layers) {
+        final comp = TileLayerComponent(
+          layer: layer,
+          mapData: indoorData,
+          isIndoorLayer: true,
+        )..priority = p++;
+        _indoorLayers.add(comp);
+        world.add(comp);
+      }
+
+      final ent = indoorData.entrance;
+      if (ent != null) {
+        final c = ent.center * kMapScale;
+        player.position.setValues(
+          c.dx - kPlayerW / 2,
+          c.dy - kPlayerH + kFootH / 2,
+        );
+      } else {
+        player.position.setZero();
+      }
+      player.snapToFree();
+      atIndoorExit.value = true;
+      UiSounds.instance.play(UiSound.open);
+    } finally {
+      _indoorTransitioning = false;
+    }
+  }
+
+  /// Sai da interna atual e volta para o Hub na frente do prédio correspondente.
+  void exitIndoorBuilding() {
+    if (_indoorTransitioning || !isIndoor || inputLocked) return;
+    _indoorTransitioning = true;
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    try {
+      for (final comp in _indoorLayers) {
+        if (comp.isMounted) world.remove(comp);
+      }
+      _indoorLayers.clear();
+
+      mapData = _outdoorMapData;
+      collision = _outdoorCollision;
+      currentIndoorBuilding.value = null;
+      atIndoorExit.value = false;
+
+      for (final npc in npcs) {
+        if (!npc.isMounted) world.add(npc);
+      }
+      if (_fogComponent != null && !_fogComponent!.isMounted) {
+        world.add(_fogComponent!);
+      }
+      if (_lightingComponent != null && !_lightingComponent!.isMounted) {
+        world.add(_lightingComponent!);
+      }
+      if (_routeTrailComponent != null && !_routeTrailComponent!.isMounted) {
+        world.add(_routeTrailComponent!);
+      }
+      if (!questPickup.isMounted) {
+        world.add(questPickup);
+      }
+
+      if (_savedOutdoorPosition != null) {
+        player.position.setFrom(_savedOutdoorPosition!);
+        player.snapToFree();
+      }
+      UiSounds.instance.play(UiSound.close);
+    } finally {
+      _indoorTransitioning = false;
+    }
+    _checkBuildingContact();
   }
 
   void _checkNpcContact() {
@@ -1491,7 +1674,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     }
   }
 
-  bool get _hasArea => game.mapData?.playable.isDefined ?? false;
+  bool get _hasArea => (game.mapData?.playable.isDefined ?? false) || game.isIndoor;
 
   Vector2 _clampToMap(Vector2 p) {
     if (_hasArea) return p;
@@ -1602,14 +1785,19 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 class TileLayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final LayerDef layer;
   final MapData mapData;
+  final bool isIndoorLayer;
   final LayerRenderer _renderer;
 
-  TileLayerComponent({required this.layer, required this.mapData})
-      : _renderer = LayerRenderer(mapData, layer),
+  TileLayerComponent({
+    required this.layer,
+    required this.mapData,
+    this.isIndoorLayer = false,
+  })  : _renderer = LayerRenderer(mapData, layer),
         super(scale: Vector2.all(kMapScale));
 
   @override
   void render(Canvas canvas) {
+    if (isIndoorLayer != game.isIndoor) return;
     final view = game.camera.visibleWorldRect;
     _renderer.render(
       canvas,

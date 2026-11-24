@@ -138,6 +138,7 @@ flutter:
     - assets/phases/grafos/audio/sfx/
     - assets/ui/audio/
     - assets/hub/map_data.json
+    - assets/hub/Intern/
     - assets/hub/npcs/max/
     - assets/hub/npcs/theldo/
     - assets/hub/npcs/silvio/

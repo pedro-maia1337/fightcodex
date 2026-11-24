@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:flame/game.dart';
 import 'package:flame/cache.dart' show Images;
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -156,8 +155,15 @@ class MapData {
   final List<LayerDef> layers;
   final PlayableArea playable;
 
-  /// Retângulos de colisão desenhados no Tiled, em pixels do mapa.
+  /// Retângulos de colisão desenhados no Tiled (`type="building"`), em pixels do mapa.
   final List<ui.Rect> colliders;
+
+  /// Objeto `type="entrada"` do TMX interno (onde o jogador nasce e pode sair), em pixels do mapa.
+  final ui.Rect? entrance;
+
+  /// Conjunto de tiles ocupados nas internas para impedir que o jogador saia pelo vazio além da porta.
+  final Set<int> occupiedTiles;
+
   final Map<String, ui.Image> images = {};
   final List<String> failedImages = [];
 
@@ -168,7 +174,23 @@ class MapData {
     required this.layers,
     this.playable = PlayableArea.empty,
     this.colliders = const [],
+    this.entrance,
+    this.occupiedTiles = const {},
   });
+
+  static int _tileKey(int tx, int ty) => (tx + 32768) * 65536 + (ty + 32768);
+
+  bool get isIndoor => occupiedTiles.isNotEmpty;
+
+  /// Verifica se o retângulo dos pés (em pixels do mapa) está sobre o piso da interna ou na entrada.
+  bool isIndoorFloor(ui.Rect mapFeet) {
+    if (occupiedTiles.isEmpty) return true;
+    final ent = entrance;
+    if (ent != null && ent.inflate(8).overlaps(mapFeet)) return true;
+    final tx = (mapFeet.center.dx / tileWidth).floor();
+    final ty = (mapFeet.bottom / tileHeight).floor();
+    return occupiedTiles.contains(_tileKey(tx, ty));
+  }
 
   TilesetDef? findTileset(int gid) {
     for (final t in tilesets) {
@@ -260,6 +282,164 @@ class MapData {
         data.failedImages.add(p);
       }
     }
+    return data;
+  }
+
+  static Map<String, dynamic>? _cachedInternAtlas;
+
+  /// Carrega diretamente um arquivo `.tmx` de interna (ex.: `assets/hub/Intern/Bib.tmx`).
+  static Future<MapData> loadTmx(String tmxAssetPath, Images images) async {
+    final xml = await rootBundle.loadString(tmxAssetPath);
+    final atlasJson = _cachedInternAtlas ??=
+        jsonDecode(await rootBundle.loadString('assets/hub/Intern/intern_atlas.json'))
+            as Map<String, dynamic>;
+
+    final remapBySource = <String, Map<String, dynamic>>{
+      for (final entry in (atlasJson['remap'] as Map<String, dynamic>).entries)
+        entry.key: entry.value as Map<String, dynamic>,
+    };
+
+    Map<String, String> parseAttrs(String raw) {
+      final out = <String, String>{};
+      final re = RegExp(r'(\w+)="([^"]*)"');
+      for (final m in re.allMatches(raw)) {
+        out[m.group(1)!] = m.group(2)!;
+      }
+      return out;
+    }
+
+    var tileWidth = 32;
+    var tileHeight = 32;
+    final mapMatch = RegExp(r'<map\b([^>]*)>').firstMatch(xml);
+    if (mapMatch != null) {
+      final attrs = parseAttrs(mapMatch.group(1)!);
+      tileWidth = int.tryParse(attrs['tilewidth'] ?? '') ?? 32;
+      tileHeight = int.tryParse(attrs['tileheight'] ?? '') ?? 32;
+    }
+
+    final tmxTilesets = <({int firstgid, String source})>[];
+    for (final m in RegExp(r'<tileset\b([^>]*)/?>').allMatches(xml)) {
+      final attrs = parseAttrs(m.group(1)!);
+      final fg = int.tryParse(attrs['firstgid'] ?? '');
+      final src = attrs['source'];
+      if (fg != null && src != null) {
+        tmxTilesets.add((firstgid: fg, source: src));
+      }
+    }
+    tmxTilesets.sort((a, b) => b.firstgid.compareTo(a.firstgid));
+
+    int? remapGid(int rawGid) {
+      if (rawGid <= 0) return null;
+      final cleanGid = rawGid & 0x0FFFFFFF;
+      for (final ts in tmxTilesets) {
+        if (cleanGid >= ts.firstgid) {
+          final localId = cleanGid - ts.firstgid;
+          final idx = remapBySource[ts.source]?['$localId'];
+          if (idx is num) return idx.toInt() + 1;
+          return null;
+        }
+      }
+      return null;
+    }
+
+    final occupiedTiles = <int>{};
+    final layers = <LayerDef>[];
+    final layerRe = RegExp(r'<layer\b([^>]*)>([\s\S]*?)</layer>');
+    final chunkRe = RegExp(r'<chunk\b([^>]*)>([\s\S]*?)</chunk>');
+    var layerOrder = 1;
+
+    for (final lm in layerRe.allMatches(xml)) {
+      final lAttrs = parseAttrs(lm.group(1)!);
+      final lBody = lm.group(2)!;
+      final offsetx = double.tryParse(lAttrs['offsetx'] ?? '') ?? 0;
+      final offsety = double.tryParse(lAttrs['offsety'] ?? '') ?? 0;
+      final tiles = <TileEntry>[];
+
+      for (final cm in chunkRe.allMatches(lBody)) {
+        final cAttrs = parseAttrs(cm.group(1)!);
+        final cx = int.tryParse(cAttrs['x'] ?? '') ?? 0;
+        final cy = int.tryParse(cAttrs['y'] ?? '') ?? 0;
+        final cw = int.tryParse(cAttrs['width'] ?? '') ?? 16;
+        final parts = cm
+            .group(2)!
+            .split(RegExp(r'[,\s]+'))
+            .where((s) => s.isNotEmpty)
+            .toList();
+
+        for (var i = 0; i < parts.length; i++) {
+          final rawGid = int.tryParse(parts[i]) ?? 0;
+          if (rawGid <= 0) continue;
+          final tx = cx + (i % cw);
+          final ty = cy + (i ~/ cw);
+          occupiedTiles.add(_tileKey(tx, ty));
+          final mapped = remapGid(rawGid);
+          if (mapped != null) {
+            tiles.add(TileEntry(tx, ty, mapped));
+          }
+        }
+      }
+
+      layers.add(
+        LayerDef(
+          id: '$layerOrder',
+          name: lAttrs['name'] ?? 'Layer $layerOrder',
+          offsetx: offsetx,
+          offsety: offsety,
+          tiles: tiles,
+        ),
+      );
+      layerOrder++;
+    }
+
+    final colliders = <ui.Rect>[];
+    ui.Rect? entrance;
+    for (final om in RegExp(r'<object\b([^>]*)/?>').allMatches(xml)) {
+      final oAttrs = parseAttrs(om.group(1)!);
+      final x = double.tryParse(oAttrs['x'] ?? '');
+      final y = double.tryParse(oAttrs['y'] ?? '');
+      final w = double.tryParse(oAttrs['width'] ?? '');
+      final h = double.tryParse(oAttrs['height'] ?? '');
+      if (x == null || y == null || w == null || h == null || w <= 0 || h <= 0) {
+        continue;
+      }
+      final rect = ui.Rect.fromLTWH(x, y, w, h);
+      final type = (oAttrs['type'] ?? oAttrs['class'] ?? '').trim().toLowerCase();
+      if (type == 'entrada') {
+        entrance = rect;
+      } else if (type == 'building' || type.isEmpty) {
+        colliders.add(rect);
+      }
+    }
+
+    final atlasImage = atlasJson['image'] as String;
+    final atlasTileset = TilesetDef(
+      firstgid: 1,
+      name: 'intern_atlas',
+      tilewidth: atlasJson['tilewidth'] as int,
+      tileheight: atlasJson['tileheight'] as int,
+      columns: atlasJson['columns'] as int,
+      image: atlasImage,
+      imagewidth: atlasJson['imagewidth'] as int,
+      imageheight: atlasJson['imageheight'] as int,
+      tilecount: atlasJson['tilecount'] as int,
+    );
+
+    final data = MapData(
+      tileWidth: tileWidth,
+      tileHeight: tileHeight,
+      tilesets: [atlasTileset],
+      layers: layers,
+      colliders: colliders,
+      entrance: entrance,
+      occupiedTiles: occupiedTiles,
+    );
+
+    try {
+      data.images[atlasImage] = await images.load(atlasImage);
+    } catch (e) {
+      data.failedImages.add(atlasImage);
+    }
+
     return data;
   }
 }
