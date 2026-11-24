@@ -53,7 +53,7 @@ const List<NpcPairLine> _kGenericPairChats = [
   NpcPairLine('E aí, pronto pra prova?', 'Tô revisando ainda!'),
   NpcPairLine('Que aula puxada hoje!', 'Nem me fala, bora pro DCE!'),
   NpcPairLine('A cantina tá cheia?', 'Dando volta no prédio!'),
-  NpcPairLine('Já falou com o Theldo?', 'Passei no quiz dele!'),
+  NpcPairLine('Já falou com o Felipe Belém?', 'Passei no quiz dele!'),
   NpcPairLine('Foco no trabalho de TI4!', 'Bora terminar hoje!'),
 ];
 

@@ -6,9 +6,10 @@ import '../../../shared/player/attack_controller.dart';
 
 const String treeBossName = 'O GUARDIAO DA RAIZ';
 
-const int treeBossMaxHp = 36;
+/// Fase 3 — Árvore Binária: 72 HP (24 por ato), escalando com as espadas da loja.
+const int treeBossMaxHp = 72;
 
-const List<int> treeBossActFloors = [24, 12];
+const List<int> treeBossActFloors = [48, 24];
 
 const int treeSwingDamage = 1;
 const int treeFinisherDamage = 2;

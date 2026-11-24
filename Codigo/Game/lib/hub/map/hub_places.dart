@@ -42,9 +42,9 @@ const Map<String, NpcFace> kNpcFaces = {
     crop: Rect.fromLTWH(28, 16, 320, 320),
     color: Color(0xFF9CF6FF),
   ),
-  'Theldo': NpcFace(
-    title: 'PROF. THELDO',
-    image: 'npcs/theldo/theldo_portrait.png',
+  'Felipe Belém': NpcFace(
+    title: 'PROF. FELIPE BELÉM',
+    image: 'npcs/felipe_belem/felipe_belem_portrait.png',
     crop: Rect.fromLTWH(0, 0, 470, 470),
     color: Color(0xFFFFC857),
   ),

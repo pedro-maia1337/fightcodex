@@ -35,10 +35,10 @@ void main() {
   });
 
   test('pergunta rápida: erro deixa tentar de novo, acerto libera o próximo passo', () {
-    final lesson = kLessons['Theldo']!;
+    final lesson = kLessons['Felipe Belém']!;
     final checkStep = lesson.steps.indexWhere((s) => s.check != null);
     LessonEnd? end;
-    final c = LessonController(lesson, kNpcDialogs['Theldo']!, onFinish: (e) => end = e);
+    final c = LessonController(lesson, kNpcDialogs['Felipe Belém']!, onFinish: (e) => end = e);
 
     for (var i = 0; i < checkStep; i++) {
       c.advance(); // pula a digitação

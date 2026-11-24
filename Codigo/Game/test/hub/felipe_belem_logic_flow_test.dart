@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linked_list_first_phase/hub/dialog/npc_context_dialog.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
 import 'package:linked_list_first_phase/hub/hub_game.dart';
+import 'package:linked_list_first_phase/hub/progression/period_passed_overlay.dart';
 import 'package:linked_list_first_phase/hub/quiz/quiz_controller.dart';
+import 'package:linked_list_first_phase/hub/time/hub_time.dart';
 import 'package:linked_list_first_phase/phases/binary_tree/binary_tree_phase.dart';
 import 'package:linked_list_first_phase/phases/logica/logica_phase.dart';
+import 'package:linked_list_first_phase/shared/database/conquista_repository.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
 import 'package:linked_list_first_phase/shared/database/npc_repository.dart';
 import 'package:linked_list_first_phase/shared/database/progresso_repository.dart';
@@ -68,30 +72,35 @@ void main() {
   }
 
   test(
-    'fluxo Aula -> Sentinela -> Prova: concluir aula libera a Sentinela, e após vencer a fase a aprovação na prova conclui o período',
+    'professor dá escolha entre Aula e Sentinela desde o início, e só libera a Prova após passar da Sentinela',
     () async {
-      final theldo = (await NpcRepository(local).findAll()).firstWhere((n) => n.nome == 'Theldo');
+      final beforeBoss = resolveNpcDialog(
+        npcName: 'Felipe Belém',
+        base: kNpcDialogs['Felipe Belém']!,
+        time: const HubTime(day: 0, hour: 9, minute: 0),
+        stop: null,
+        progression: progression,
+      );
+      expect(
+        beforeBoss.options.map((o) => o.action),
+        [DialogAction.learn, DialogAction.fightLogicBoss],
+      );
 
-      // 1º: Assistir à aula e ir direto enfrentar a Sentinela.
-      hub.openLesson(theldo);
-      final lesson = hub.lesson.value!;
-      for (var guard = 0; guard < 200 && !lesson.isLast; guard++) {
-        lesson.skip();
-        final check = lesson.current.check;
-        if (check != null && lesson.options.isNotEmpty && lesson.text == lesson.current.text) {
-          lesson.choose(check.answer);
-          lesson.skip();
-        }
-        lesson.advance();
-      }
-      lesson.skip();
-      lesson.choose(0);
-      expect(hub.lesson.value, isNull);
-      expect(routes, [DialogAction.fightLogicBoss]);
-
-      // 2º: Venceu a Sentinela -> agora a prova conclui o 1º período ao tirar nota >= 6.
+      // Venceu a Sentinela -> agora libera a prova.
       progression.registrarConclusao(logicaPhase.faseId);
-      final c = await exam('Theldo');
+      final afterBoss = resolveNpcDialog(
+        npcName: 'Felipe Belém',
+        base: kNpcDialogs['Felipe Belém']!,
+        time: const HubTime(day: 0, hour: 9, minute: 0),
+        stop: null,
+        progression: progression,
+      );
+      expect(
+        afterBoss.options.map((o) => o.action),
+        [DialogAction.quiz, DialogAction.learn],
+      );
+
+      final c = await exam('Felipe Belém');
       await grade(c, 3);
       expect(c.grade, '6,0');
       expect(c.canContinue, isTrue);
@@ -102,9 +111,19 @@ void main() {
     },
   );
 
+  test('1º período tem apenas 1 conquista única (sem duplicata) vinculada à conclusão da prova', () async {
+    final all = await ConquistaRepository(local).findAll();
+    expect(all.any((c) => c.id == 'c1000001-7d3b-4e91-8a52-6c0f9e2b4d01'), isFalse);
+    expect(
+      kPeriodCompletionByNumber[1]!.achievementId,
+      'bbb67014-0e21-4c85-aa1f-1e97c2ca0164',
+    );
+    expect(all.where((c) => c.id == 'bbb67014-0e21-4c85-aa1f-1e97c2ca0164'), hasLength(1));
+  });
+
   test('reprovar na prova não permite concluir o período até refazer com nota >= 6', () async {
     progression.registrarConclusao(logicaPhase.faseId);
-    final c = await exam('Theldo');
+    final c = await exam('Felipe Belém');
     await grade(c, 2);
     expect(c.canContinue, isFalse);
     c.retry();
@@ -115,7 +134,7 @@ void main() {
     expect(hub.quiz.value, isNull);
   });
 
-  test('outros professores também seguem o fluxo após vencer o respectivo boss', () async {
+  test('outros professores também liberam a prova após vencer o respectivo boss', () async {
     progression.registrarConclusao(binaryTreePhase.faseId);
     final c = await exam('Max');
     await grade(c, 5);

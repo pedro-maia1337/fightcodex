@@ -111,7 +111,7 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(13 * _h + 30, activity: 'dando aula'),
     NpcStop(19 * _h, place: 'PRÉDIO 41', dx: 2, dy: 2, activity: 'corrigindo provas'),
   ]),
-  'Theldo': NpcSchedule([
+  'Felipe Belém': NpcSchedule([
     NpcStop(7 * _h, activity: 'tomando café'),
     NpcStop(12 * _h, place: 'POSTO', dx: 2, dy: 2, activity: 'almoçando'),
     NpcStop(13 * _h + 30, activity: 'dando aula'),

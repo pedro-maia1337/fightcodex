@@ -86,7 +86,7 @@ const List<CartographerAct> cartographerActs = [
     name: 'VERTICES E ARESTAS',
     tagline: 'ele salta na ordem da fila · chegue antes dele',
     search: SearchKind.bfs,
-    hpFloor: 24,
+    hpFloor: 64,
     attacks: [CartographerAttack.trace],
   ),
   CartographerAct(
@@ -94,7 +94,7 @@ const List<CartographerAct> cartographerActs = [
     name: 'MAO UNICA',
     tagline: 'a pilha acha um caminho · o vento manda',
     search: SearchKind.dfs,
-    hpFloor: 12,
+    hpFloor: 32,
     attacks: [
       CartographerAttack.trace,
       CartographerAttack.dfsRoute,

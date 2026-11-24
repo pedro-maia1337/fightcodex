@@ -1,5 +1,5 @@
 // Os três atos da luta contra a Sentinela, um por bloco da aula de
-// Fundamentos do Theldo (`hub/lesson/lessons.dart`): condição, repetição
+// Fundamentos do Felipe Belém (`hub/lesson/lessons.dart`): condição, repetição
 // contada e laço `while`. Mesmo molde do `CartographerAct` dos Grafos.
 
 library;

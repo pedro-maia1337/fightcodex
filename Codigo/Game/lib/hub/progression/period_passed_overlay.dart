@@ -33,11 +33,11 @@ class PeriodCompletionInfo {
 const Map<int, PeriodCompletionInfo> kPeriodCompletionByNumber = {
   1: PeriodCompletionInfo(
     period: 1,
-    eyebrow: 'PROF. THELDO · FUNDAMENTOS DOMINADOS',
+    eyebrow: 'PROF. FELIPE BELÉM · FUNDAMENTOS DOMINADOS',
     title: 'VOCÊ PASSOU DO 1º PERÍODO!',
     subtitle: 'NOVOS COLEGAS CHEGARAM AO CAMPUS',
     accent: Color(0xFF38BDF8),
-    achievementId: 'c1000001-7d3b-4e91-8a52-6c0f9e2b4d01',
+    achievementId: 'bbb67014-0e21-4c85-aa1f-1e97c2ca0164',
   ),
   2: PeriodCompletionInfo(
     period: 2,
@@ -45,7 +45,7 @@ const Map<int, PeriodCompletionInfo> kPeriodCompletionByNumber = {
     title: 'VOCÊ PASSOU DO 2º PERÍODO!',
     subtitle: 'NOVOS COLEGAS CHEGARAM AO CAMPUS',
     accent: Color(0xFF4ADE80),
-    achievementId: 'c1000002-7d3b-4e91-8a52-6c0f9e2b4d02',
+    achievementId: 'f1a957f8-5fcb-4cc0-86b4-4e0b893a6cb9',
   ),
   3: PeriodCompletionInfo(
     period: 3,
@@ -53,7 +53,7 @@ const Map<int, PeriodCompletionInfo> kPeriodCompletionByNumber = {
     title: 'VOCÊ PASSOU DO 3º PERÍODO!',
     subtitle: 'TURMA COMPLETA REUNIDA NO CAMPUS!',
     accent: Color(0xFFFACC15),
-    achievementId: 'c1000003-7d3b-4e91-8a52-6c0f9e2b4d03',
+    achievementId: '79e72daa-af8b-4a95-b558-2e3d29a1f3fe',
   ),
   4: PeriodCompletionInfo(
     period: 4,

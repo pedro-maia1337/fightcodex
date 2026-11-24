@@ -19,6 +19,9 @@ class TouchInput {
 
   final Set<GameAction> _held = {};
   Offset _stick = Offset.zero;
+  int _pendingJumps = 0;
+  bool _pendingDash = false;
+  int? _pendingDashDirection;
 
   bool isHeld(GameAction action) => _held.contains(action);
 
@@ -28,6 +31,32 @@ class TouchInput {
 
   void release(GameAction action) => _held.remove(action);
 
+  /// Enfileira um pulo disparado por toque rápido (garante que 1 ou 2 toques
+  /// rápidos nunca se percam entre frames).
+  void triggerJump() => _pendingJumps++;
+
+  /// Consome um pulo enfileirado por toque.
+  bool consumeJump() {
+    if (_pendingJumps <= 0) return false;
+    _pendingJumps--;
+    return true;
+  }
+
+  /// Dispara um dash por gesto (deslizar o dedo) na direção informada (-1/1).
+  void triggerDash({int? direction}) {
+    _pendingDash = true;
+    _pendingDashDirection = direction;
+  }
+
+  /// Consome o dash pendente, retornando `(disparado, direção)`.
+  (bool, int?) consumeDash() {
+    if (!_pendingDash) return (false, null);
+    final dir = _pendingDashDirection;
+    _pendingDash = false;
+    _pendingDashDirection = null;
+    return (true, dir);
+  }
+
   void setStick(Offset value) {
     final length = value.distance;
     _stick = length > 1 ? value / length : value;
@@ -36,6 +65,9 @@ class TouchInput {
   void releaseAll() {
     _held.clear();
     _stick = Offset.zero;
+    _pendingJumps = 0;
+    _pendingDash = false;
+    _pendingDashDirection = null;
   }
 
   Offset get stickDirection {

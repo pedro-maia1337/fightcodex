@@ -105,6 +105,24 @@ void main() {
 
       expect(game.player.isOnGround, isFalse);
     });
+
+    test('reaper taps trigger jump and double jump, swipe triggers directional dash', () async {
+      final game = await bootGrounded();
+
+      touch.triggerJump();
+      game.update(1 / 60);
+      expect(game.player.isOnGround, isFalse);
+      expect(game.player.jumpsRemaining, 1);
+
+      touch.triggerJump();
+      game.update(1 / 60);
+      expect(game.player.jumpsRemaining, 0);
+
+      touch.triggerDash(direction: -1);
+      game.update(1 / 60);
+      expect(game.player.dash.isDashing, isTrue);
+      expect(game.player.dash.direction, -1);
+    });
   });
 
   group('TouchControls', () {
@@ -261,6 +279,75 @@ void main() {
       expect(find.byKey(const Key('touch-jump')), findsNothing);
       expect(touch.isHeld(GameAction.jump), isFalse);
       await finger.up();
+    });
+
+    testWidgets('reaper layout has no arrows/jump/dash buttons, moves on left, jumps/double-jumps/dashes on right, attacks on button', (
+      tester,
+    ) async {
+      settings.setTouchEnabled(true);
+      final game = await pumpControls(tester, layout: TouchLayout.reaper);
+
+      expect(find.byKey(const Key('touch-dpad')), findsNothing);
+      expect(find.byKey(const Key('touch-stick')), findsNothing);
+      expect(find.byKey(const Key('touch-jump')), findsNothing);
+      expect(find.byKey(const Key('touch-dash')), findsNothing);
+      expect(find.byKey(const Key('touch-attack')), findsOneWidget);
+      expect(find.byKey(const Key('touch-reaper-move')), findsOneWidget);
+      expect(find.byKey(const Key('touch-reaper-actions')), findsOneWidget);
+
+      // Left half: touch left to move left, slide right to move right.
+      final moveRect = tester.getRect(find.byKey(const Key('touch-reaper-move')));
+      final moveFinger = await tester.startGesture(
+        Offset(moveRect.left + moveRect.width * 0.2, moveRect.center.dy),
+      );
+      await tester.pump();
+      expect(touch.isHeld(GameAction.moveLeft), isTrue);
+      expect(touch.isHeld(GameAction.moveRight), isFalse);
+
+      await moveFinger.moveTo(
+        Offset(moveRect.left + moveRect.width * 0.8, moveRect.center.dy),
+      );
+      await tester.pump();
+      expect(touch.isHeld(GameAction.moveLeft), isFalse);
+      expect(touch.isHeld(GameAction.moveRight), isTrue);
+      await moveFinger.up();
+      await tester.pump();
+      expect(touch.isHeld(GameAction.moveRight), isFalse);
+
+      // Right half: 1 tap = jump, 2 taps = 2 queued jumps (jump + double jump).
+      final actionRect = tester.getRect(find.byKey(const Key('touch-reaper-actions')));
+      final tapPoint = Offset(actionRect.center.dx, actionRect.top + 120);
+      await tester.tapAt(tapPoint);
+      await tester.tapAt(tapPoint);
+      await tester.pump();
+      expect(touch.consumeJump(), isTrue);
+      expect(touch.consumeJump(), isTrue);
+      expect(touch.consumeJump(), isFalse);
+
+      // Right half: horizontal swipe triggers dash without jumping.
+      final swipe = await tester.startGesture(tapPoint);
+      await swipe.moveTo(tapPoint + const Offset(80, 0));
+      await swipe.up();
+      await tester.pump();
+      expect(touch.consumeJump(), isFalse);
+      expect(touch.consumeDash(), (true, 1));
+
+      // Attack button on the right triggers attack.
+      final attackFinger = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('touch-attack'))),
+      );
+      await tester.pump();
+      expect(touch.isHeld(GameAction.attack), isTrue);
+      await attackFinger.up();
+      await tester.pump();
+      expect(touch.isHeld(GameAction.attack), isFalse);
+
+      expect(game.actions, [
+        GameAction.jump,
+        GameAction.jump,
+        GameAction.dash,
+        GameAction.attack,
+      ]);
     });
   });
 }

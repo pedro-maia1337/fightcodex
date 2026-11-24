@@ -96,7 +96,7 @@ void main() {
     });
 
     test('todo giver, coleta, target, prêmio reduzido e sprite de item das missões existe', () {
-      const professorTier = {'Theldo': 0, 'Ilo': 1, 'Max': 2, 'Silvio': 3};
+      const professorTier = {'Felipe Belém': 0, 'Ilo': 1, 'Max': 2, 'Silvio': 3};
       int effectiveTier(String name) => professorTier[name] ?? npcUnlockTier(name);
 
       final ids = <String>{};

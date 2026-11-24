@@ -37,9 +37,9 @@ void main() {
     expect(kHubZones.map((z) => z.npc), ['Ilo', 'Max', 'Silvio']);
   });
 
-  test('cada professor fica dentro da própria área e o Theldo fica no centro liberado', () {
+  test('cada professor fica dentro da própria área e o Felipe Belém fica no centro liberado', () {
     final seals = HubSeals(tileWorld: tile);
-    expect(seals.zoneAtWorld(npcs['Theldo']!), isNull);
+    expect(seals.zoneAtWorld(npcs['Felipe Belém']!), isNull);
     expect(seals.zoneAtWorld(Offset(kStartTileX * tile, kStartTileY * tile)), isNull);
     for (final zone in kHubZones) {
       expect(seals.zoneAtWorld(npcs[zone.npc]!), zone, reason: zone.npc);
@@ -63,7 +63,7 @@ void main() {
     final component = nav.component[start];
     return {
       for (final MapEntry(key: name, value: at) in npcs.entries)
-        if (const {'Theldo', 'Ilo', 'Max', 'Silvio'}.contains(name))
+        if (const {'Felipe Belém', 'Ilo', 'Max', 'Silvio'}.contains(name))
           if (nav.nearestVertex(at, inComponent: component, maxRing: 400) case final v?)
             if (reach.reaches(v) && (nav.positionOf(v) - at).distance / tile < 3) name,
     };
@@ -71,10 +71,10 @@ void main() {
 
   test('névoa libera um professor por vez, na ordem da campanha', () async {
     final all = {for (final z in kHubZones) z.faseId};
-    expect(await reachableNpcs(all), {'Theldo'});
-    expect(await reachableNpcs(all..remove(linkedListPhase.faseId)), {'Theldo', 'Ilo'});
-    expect(await reachableNpcs(all..remove(binaryTreePhase.faseId)), {'Theldo', 'Ilo', 'Max'});
-    expect(await reachableNpcs(all..remove(grafosPhase.faseId)), {'Theldo', 'Ilo', 'Max', 'Silvio'});
+    expect(await reachableNpcs(all), {'Felipe Belém'});
+    expect(await reachableNpcs(all..remove(linkedListPhase.faseId)), {'Felipe Belém', 'Ilo'});
+    expect(await reachableNpcs(all..remove(binaryTreePhase.faseId)), {'Felipe Belém', 'Ilo', 'Max'});
+    expect(await reachableNpcs(all..remove(grafosPhase.faseId)), {'Felipe Belém', 'Ilo', 'Max', 'Silvio'});
   });
 
   test('cada área nova encosta numa área já aberta, sem depender da seguinte', () async {

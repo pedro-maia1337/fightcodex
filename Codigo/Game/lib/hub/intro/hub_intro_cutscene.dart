@@ -1,5 +1,5 @@
 // Cutscene de abertura após o carregamento do Hub:
-// Ato 1: Professor Theldo apresenta o jogo ao personagem escolhido.
+// Ato 1: Professor Felipe Belém apresenta o jogo ao personagem escolhido.
 // Ato 2: Cena cinematográfica do personagem entrando no campus da PUC.
 
 import 'dart:math' as math;
@@ -18,7 +18,7 @@ import '../dialog/speech_widgets.dart';
 import '../dialog/typewriter.dart';
 import '../hub_game.dart';
 
-enum IntroSceneKind { theldoBriefing, campusArrival }
+enum IntroSceneKind { felipe_belemBriefing, campusArrival }
 
 class IntroSlide {
   const IntroSlide({
@@ -42,18 +42,18 @@ List<IntroSlide> buildIntroSlides(PlayableCharacter character) {
   final firstName = character.name.split(' ').first;
   return [
     IntroSlide(
-      scene: IntroSceneKind.theldoBriefing,
-      speaker: 'THELDO',
+      scene: IntroSceneKind.felipe_belemBriefing,
+      speaker: 'FELIPE BELÉM',
       role: 'PROFESSOR DE FUNDAMENTOS',
       text:
-          'Bem-vindo à PUC Minas, $firstName! Eu sou o professor Theldo. '
+          'Bem-vindo à PUC Minas, $firstName! Eu sou o professor Felipe Belém. '
           'Aqui no FightCodex, cada matéria da Ciência da Computação ganha vida em desafios reais pelo campus.',
       playerSpeaking: false,
       bannerTitle: 'ORIENTAÇÃO DE BOAS-VINDAS',
     ),
     const IntroSlide(
-      scene: IntroSceneKind.theldoBriefing,
-      speaker: 'THELDO',
+      scene: IntroSceneKind.felipe_belemBriefing,
+      speaker: 'FELIPE BELÉM',
       role: 'PROFESSOR DE FUNDAMENTOS',
       text:
           'Você vai assistir aulas, fazer provas e enfrentar chefes épicos: '
@@ -62,8 +62,8 @@ List<IntroSlide> buildIntroSlides(PlayableCharacter character) {
       bannerTitle: 'ORIENTAÇÃO DE BOAS-VINDAS',
     ),
     const IntroSlide(
-      scene: IntroSceneKind.theldoBriefing,
-      speaker: 'THELDO',
+      scene: IntroSceneKind.felipe_belemBriefing,
+      speaker: 'FELIPE BELÉM',
       role: 'PROFESSOR DE FUNDAMENTOS',
       text:
           'Converse com os colegas pelo campus para cumprir mini-missões e ganhar moedas. '
@@ -86,7 +86,7 @@ List<IntroSlide> buildIntroSlides(PlayableCharacter character) {
       speaker: character.name.toUpperCase(),
       role: character.role,
       text:
-          'Cheguei! Hora de explorar a faculdade, conhecer a turma e procurar o professor Theldo '
+          'Cheguei! Hora de explorar a faculdade, conhecer a turma e procurar o professor Felipe Belém '
           'para começar o primeiro desafio!',
       playerSpeaking: true,
       bannerTitle: 'CAMPUS PUC MINAS • PRIMEIRO DIA',
@@ -257,14 +257,14 @@ class _IntroSceneViewState extends State<_IntroSceneView> with SingleTickerProvi
                       child: _SelectedPlayerFigure(character: controller.character, height: figureH),
                     ),
                   ),
-                  // Retrato do Professor Theldo à direita durante o ato 1
+                  // Retrato do Professor Felipe Belém à direita durante o ato 1
                   if (!isArrival)
                     Positioned(
                       right: margin + 50 * s,
                       bottom: portraitBottom,
                       height: figureH,
                       child: Image.asset(
-                        'assets/hub/npcs/theldo/theldo_portrait.png',
+                        'assets/hub/npcs/felipe_belem/felipe_belem_portrait.png',
                         fit: BoxFit.contain,
                         filterQuality: FilterQuality.medium,
                       ),

@@ -6,10 +6,9 @@ import '../../../shared/player/attack_controller.dart';
 
 const String cartographerName = 'O CARTOGRAFO PERDIDO';
 
-/// Vida padronizada com os bosses da Lista Encadeada (`bossMaxHp`) e da
-/// Árvore Binária (`treeBossMaxHp`): 36, com pisos de ato em 24 e 12
-/// (`cartographerActs`), 12 de vida por ato.
-const int cartographerMaxHp = 36;
+/// Fase 4 (Boss final) — Grafos: 96 HP (32 por ato), equilibrado para
+/// desafiar o jogador mesmo com as espadas mais fortes da loja.
+const int cartographerMaxHp = 96;
 
 /// Dano da espada: golpe normal e o segundo golpe do combo (os mesmos da
 /// Lista e da Árvore).

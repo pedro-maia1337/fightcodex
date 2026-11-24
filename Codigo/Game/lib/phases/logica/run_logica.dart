@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../settings/settings_overlay.dart';
 import '../../shared/achievements/achievement_unlock_overlay.dart';
+import '../../shared/input/touch_controls.dart';
 import '../../shared/settings/game_settings.dart';
 import 'logica_game.dart';
 
@@ -19,6 +20,7 @@ Future<void> main() async {
         backgroundColor: Colors.black,
         body: GameSettingsHost(
           game: game,
+          touchLayout: TouchLayout.reaper,
           children: [
             Positioned.fill(
               child: AchievementUnlockOverlay(

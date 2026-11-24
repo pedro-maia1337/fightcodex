@@ -43,7 +43,7 @@ class GraduationSlide {
 }
 
 const List<String> _kAllProfessorPortraits = [
-  'assets/hub/npcs/theldo/theldo_portrait.png',
+  'assets/hub/npcs/felipe_belem/felipe_belem_portrait.png',
   'assets/hub/npcs/ilo/ilo_portrait.png',
   'assets/hub/npcs/max/max_portrait.png',
   'assets/hub/npcs/silvio/silvio_portrait.png',
@@ -62,9 +62,9 @@ List<GraduationSlide> buildGraduationSlides(PlayableCharacter character) {
     ),
     GraduationSlide(
       mode: GraduationStageMode.professorCongrats,
-      speaker: 'THELDO',
+      speaker: 'FELIPE BELÉM',
       role: 'PROFESSOR DE FUNDAMENTOS',
-      professorPortrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
+      professorPortrait: 'assets/hub/npcs/felipe_belem/felipe_belem_portrait.png',
       text:
           'Parabéns, $firstName! Você dominou a lógica e os fundamentos desde o primeiro dia. '
           'É uma honra ver você no palco do teatro se formando!',

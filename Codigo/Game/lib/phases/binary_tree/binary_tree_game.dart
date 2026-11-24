@@ -11,6 +11,7 @@ import '../../shared/fx/camera_director.dart';
 import '../../shared/fx/image_vignette.dart';
 import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
+import '../../shared/mobs/phase_mob.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
@@ -57,6 +58,7 @@ class BinaryTreeGame extends PhaseGame
   late final CinematicOverlay cinematicOverlay;
   late final ArenaDim arenaDim;
   late final FuryDirector fury;
+  late final PhaseMobSpawner mobSpawner;
   final BinaryTreeAudio audio = BinaryTreeAudio();
 
   final CinematicTime cinematicTime = CinematicTime();
@@ -123,7 +125,10 @@ class BinaryTreeGame extends PhaseGame
       onJumped: (air) => audio.jump(air: air),
       onDashStarted: audio.dash,
       onSwing: audio.swing,
-      onSwordContact: (target) => fury.onSwordContact(target),
+      onSwordContact: (target) {
+        if (mobSpawner.handleSwordContact(target)) return;
+        fury.onSwordContact(target);
+      },
       displayScale: binaryTreePlayerDisplayScale,
       sword: treeSwordTuning,
     );
@@ -325,10 +330,37 @@ class BinaryTreeGame extends PhaseGame
       hud: hud,
       audio: audio,
       onVictory: onPhaseCompleted,
-      onDefeat: registrarMorte,
+      onDefeat: () {
+        registrarMorte();
+        mobSpawner.reset();
+      },
     );
     await camera.viewport.add(hud);
     await add(fury);
+    mobSpawner = PhaseMobSpawner(
+      world: world,
+      player: player,
+      spec: kFolhaOrfaSpec,
+      maxAlive: 3,
+      initialDelay: 2.0,
+      staggerDelay: 2.4,
+      respawnDelay: 8.5,
+      isFightActive: () =>
+          !fury.isVictory && !cinematicOverlay.isActive && !player.controlsLocked,
+      isVictory: () => fury.isVictory,
+      spawnProvider: (attempt) {
+        final left = floorPlatform.position.x + 90;
+        final right = floorPlatform.position.x + floorPlatform.size.x - 90;
+        const ratios = [0.22, 0.78, 0.50];
+        final spawnX = left + (right - left) * ratios[attempt % ratios.length];
+        return MobSpawnPoint(
+          position: Vector2(spawnX, floorPlatform.platformTopY),
+          minX: left,
+          maxX: right,
+        );
+      },
+    );
+    await add(mobSpawner);
   }
 
   @override

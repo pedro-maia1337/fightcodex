@@ -35,7 +35,7 @@ flutter test test/phases/linked_list/scene_snapshot_tool.dart --dart-define=SNAP
 
 Fase de lógica, com pontes controladas por cristais ao redor da Sentinela:
 
-No jogo completo (`flutter run -t lib/main.dart`), converse com Theldo no hub.
+No jogo completo (`flutter run -t lib/main.dart`), converse com Felipe Belém no hub.
 A aula de fundamentos leva à prova existente. Com nota 6 ou mais, a revisão libera
 o botão **Enfrentar a Sentinela**. Ao vencer, a fase registra progresso e concede
 as moedas da primeira conclusão, como as outras fases. Derrotas reiniciam no

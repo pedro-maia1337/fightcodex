@@ -437,6 +437,9 @@ class Player extends PositionComponent with CollisionCallbacks {
     var dashPressed = pressed(GameAction.dash);
     var attackPressed = pressed(GameAction.attack);
     var analogInput = touch.horizontal;
+    var touchJumpTriggered = touch.consumeJump();
+    final (rawTouchDash, rawTouchDashDir) = touch.consumeDash();
+    var touchDashTriggered = rawTouchDash;
 
     // Módulo 14: a stagger is a brief loss of control, not a freeze. A
     // cutscene ([controlsLocked]) takes control the same way: gravity and
@@ -448,11 +451,15 @@ class Player extends PositionComponent with CollisionCallbacks {
       dashPressed = false;
       attackPressed = false;
       analogInput = 0;
+      touchJumpTriggered = false;
+      touchDashTriggered = false;
       dash.cancel(DashCancelReason.interrupted);
     }
 
-    final jumpJustPressed = jumpPressed && !_jumpKeyWasDown;
-    final dashJustPressed = dashPressed && !_dashKeyWasDown;
+    final jumpJustPressed =
+        (jumpPressed && !_jumpKeyWasDown) || touchJumpTriggered;
+    final dashJustPressed =
+        (dashPressed && !_dashKeyWasDown) || touchDashTriggered;
     final attackJustPressed = attackPressed && !_attackKeyWasDown;
     _jumpKeyWasDown = jumpPressed;
     _dashKeyWasDown = dashPressed;
@@ -468,7 +475,10 @@ class Player extends PositionComponent with CollisionCallbacks {
       requestAttack();
     }
     if (dashJustPressed) {
-      requestDash(direction: horizontalInput == 0 ? null : horizontalInput);
+      final dashDir = touchDashTriggered && rawTouchDashDir != null
+          ? rawTouchDashDir
+          : (horizontalInput == 0 ? null : horizontalInput);
+      requestDash(direction: dashDir);
     }
     if (jumpJustPressed &&
         jumpsRemaining > 0 &&

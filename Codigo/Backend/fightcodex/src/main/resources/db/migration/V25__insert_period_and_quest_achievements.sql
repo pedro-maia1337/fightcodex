@@ -2,7 +2,7 @@ INSERT INTO conquista (id, nome, descricao, logo) VALUES
     (
         'c1000001-7d3b-4e91-8a52-6c0f9e2b4d01',
         '1º Período Concluído',
-        'Venceu o desafio de Fundamentos do Prof. Theldo e avançou para o 2º período.',
+        'Venceu o desafio de Fundamentos do Prof. Felipe Belém e avançou para o 2º período.',
         'assets/achievements/conquista_periodo_1.png'
     ),
     (

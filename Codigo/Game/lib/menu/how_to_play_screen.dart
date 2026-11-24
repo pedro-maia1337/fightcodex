@@ -307,7 +307,7 @@ class _JourneyTab extends StatelessWidget {
   static const _periods = [
     (
       '1º PERÍODO • FUNDAMENTOS',
-      'PROF. THELDO • DUELO DA LÓGICA',
+      'PROF. FELIPE BELÉM • DUELO DA LÓGICA',
       'Assista à aula de Fundamentos, passe na prova e vença o Duelo da Lógica para avançar ao 2º período e liberar mais colegas pelo campus.',
       Color(0xFF73EFF7),
     ),

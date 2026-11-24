@@ -153,7 +153,7 @@ void main() {
       db: local,
     );
 
-    const period1Ach = 'c1000001-7d3b-4e91-8a52-6c0f9e2b4d01';
+    const period1Ach = 'bbb67014-0e21-4c85-aa1f-1e97c2ca0164';
     const quest1Ach = 'c2000001-7d3b-4e91-8a52-6c0f9e2b4d01';
 
     await SaveSlotService.instance.startNewGameInSlot(2, kPlayableCharacters[2]);

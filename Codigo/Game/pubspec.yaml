@@ -76,6 +76,7 @@ flutter:
     - assets/phases/logica/temple/
     - assets/phases/logica/background/
     - assets/phases/logica/boss/
+    - assets/phases/logica/mobs/bug_sintaxe/
     - assets/phases/logica/platforms/
     - assets/phases/logica/world/
     - assets/phases/logica/effects/
@@ -107,6 +108,7 @@ flutter:
     # Phase: linked_list (Boss Vagoneiro). Each new phase adds its own block.
     - assets/phases/linked_list/background/
     - assets/phases/linked_list/boss/
+    - assets/phases/linked_list/mobs/no_corrompido/
     - assets/phases/linked_list/effects/
     - assets/phases/linked_list/effects/particles/
     - assets/phases/linked_list/wagons/states/
@@ -122,6 +124,7 @@ flutter:
     - assets/phases/binary_tree/level/
     - assets/phases/binary_tree/vignette/
     - assets/phases/binary_tree/boss/
+    - assets/phases/binary_tree/mobs/folha_orfa/
     - assets/phases/binary_tree/effects/
     - assets/phases/binary_tree/ai/
     - assets/phases/binary_tree/fury/
@@ -130,6 +133,7 @@ flutter:
     # Phase: grafos
     - assets/phases/grafos/background/
     - assets/phases/grafos/boss/
+    - assets/phases/grafos/mobs/vertice_isolado/
     - assets/phases/grafos/islands/
     - assets/phases/grafos/level/
     - assets/phases/grafos/vignette/
@@ -140,7 +144,7 @@ flutter:
     - assets/hub/map_data.json
     - assets/hub/Intern/
     - assets/hub/npcs/max/
-    - assets/hub/npcs/theldo/
+    - assets/hub/npcs/felipe_belem/
     - assets/hub/npcs/silvio/
     - assets/hub/npcs/ilo/
     - assets/hub/npcs/ane/

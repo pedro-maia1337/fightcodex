@@ -61,15 +61,7 @@ abstract class PhaseGame extends FlameGame {
       developer.log('Falha ao salvar o progresso', name: 'PhaseGame', error: e, stackTrace: st);
     }
     resultado = resultado.comAreaLiberada(_registrarNaCampanha());
-    final id = definition.achievementId;
-    if (id != null) {
-      try {
-        final unlocked = await const ConquistaRepository().unlock(id);
-        if (unlocked != null) unlockedAchievement.value = unlocked;
-      } catch (e, st) {
-        developer.log('Falha ao registrar a conquista', name: 'PhaseGame', error: e, stackTrace: st);
-      }
-    }
+    // A conquista do período agora é liberada somente após concluir a prova com o professor no Hub.
     await SaveSlotService.instance.syncActiveSummaryFromState();
     this.resultado.value = resultado;
   }

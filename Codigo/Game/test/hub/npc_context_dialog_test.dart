@@ -152,7 +152,7 @@ void main() {
         progression: progression,
         turn: 0,
       );
-      expect(kaikyShock, 'Passou do Theldo?!');
+      expect(kaikyShock, 'Passou do Felipe Belém?!');
     });
   });
 }

@@ -122,7 +122,6 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
               child: GameWidget(game: widget.game, focusNode: _gameFocus),
             ),
           ),
-          ...widget.children,
           if (!_open && !_loading)
             Positioned.fill(
               child: TouchControls(
@@ -131,6 +130,7 @@ class _GameSettingsHostState extends State<GameSettingsHost> {
                 hidden: widget.touchHidden,
               ),
             ),
+          ...widget.children,
           if (!_open && !_loading)
             Positioned(
               top: 12,

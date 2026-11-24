@@ -5,7 +5,7 @@ jogador golpeia os cristais. No centro fica a **Sentinela do Fluxo**, um
 golem de pedra e bronze que **executa código**: cada golpe dela é um
 programa que aparece no painel **Terminal**, com as variáveis no painel
 **Memória**. Quem lê o código sabe onde ficar antes do aviso visual. A luta
-tem **três atos**, um por bloco da aula de Fundamentos do Theldo
+tem **três atos**, um por bloco da aula de Fundamentos do Felipe Belém
 (`hub/lesson/lessons.dart`): condição (`_fbIf`, `_fbOps`), repetição contada
 (`_fbFor`) e `while` (`_fbWhile`, `_fbInfinite`).
 
@@ -70,7 +70,7 @@ a Memória mostra as variáveis, e o valor pisca quando muda ("um = guarda").
   é sempre verdadeiro e **os dois lados explodem** (a Memória passa a
   mostrar `ponte = 2`). Uma runa (`world/code_runes.png`) com o `=` aparece
   na frente da Sentinela: golpeada, vira `==`, o HUD mostra "UM = GUARDA,
-  DOIS == COMPARAM" (a lousa do Theldo), o martelo erguido perde a condição
+  DOIS == COMPARAM" (a lousa do Felipe Belém), o martelo erguido perde a condição
   e a Sentinela leva o tranco; 0,9 s depois começa o Ato II. Sem a runa, o
   bug volta.
 - **`for`** (`for_attack.dart`): as pontes ganham as placas 0..4

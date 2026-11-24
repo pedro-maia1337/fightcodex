@@ -15,6 +15,7 @@ import '../../shared/fx/contact_shadow.dart';
 import '../../shared/fx/image_vignette.dart';
 import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
+import '../../shared/mobs/phase_mob.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
@@ -65,6 +66,7 @@ class GrafosGame extends PhaseGame
   late final Archipelago archipelago;
   late final CartographerBoss boss;
   late final CartographerDirector director;
+  late final PhaseMobSpawner mobSpawner;
   late final GrafosHud hud;
   late final CinematicOverlay cinematicOverlay;
   late final ArenaDim arenaDim;
@@ -153,7 +155,10 @@ class GrafosGame extends PhaseGame
       onJumped: (air) => audio.jump(air: air),
       onDashStarted: audio.dash,
       onSwing: audio.swing,
-      onSwordContact: (target) => director.onSwordContact(target),
+      onSwordContact: (target) {
+        if (mobSpawner.handleSwordContact(target)) return;
+        director.onSwordContact(target);
+      },
       displayScale: grafosPlayerDisplayScale,
       sword: cartographerSwordTuning,
     );
@@ -431,6 +436,7 @@ class GrafosGame extends PhaseGame
       onIslandCollapsed: (_) => _checkpointIsland = 0,
       onRestart: () {
         registrarMorte();
+        mobSpawner.reset();
         _checkpointIsland = 0;
         archipelago.standingIsland = 0;
         player.position.setFrom(islandStandPoint(0));
@@ -438,6 +444,34 @@ class GrafosGame extends PhaseGame
       random: random,
     );
     await add(director);
+    mobSpawner = PhaseMobSpawner(
+      world: world,
+      player: player,
+      spec: kVerticeIsoladoSpec,
+      maxAlive: 3,
+      initialDelay: 2.0,
+      staggerDelay: 2.2,
+      respawnDelay: 8.0,
+      isFightActive: () =>
+          !director.isDefeated && !cinematicOverlay.isActive && !player.controlsLocked,
+      isVictory: () => director.isDefeated,
+      spawnProvider: (attempt) {
+        final solid = [
+          for (var i = 0; i < islands.length; i++)
+            if (islands[i].isSolid) islands[i],
+        ];
+        if (solid.isEmpty) return null;
+        final island = solid[(attempt + 1) % solid.length];
+        final minX = math.max(80.0, island.position.x - 180.0);
+        final maxX = math.min(layout.canvas.width - 80.0, island.position.x + 180.0);
+        return MobSpawnPoint(
+          position: Vector2(island.position.x, island.position.y - 52),
+          minX: minX,
+          maxX: maxX,
+        );
+      },
+    );
+    await add(mobSpawner);
   }
 
   /// Onde o alvo da caçada aparece na tela (para a seta do HUD).

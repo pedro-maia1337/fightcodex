@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../menu/ending_credits_screen.dart';
 import '../menu/menu_screen.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/audio/menu_music.dart';
@@ -63,6 +64,8 @@ class HubScreen extends StatefulWidget {
 class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
   late FlameGame _game = _newHub(playIntro: true);
   final ValueNotifier<bool> _phaseInventoryOpen = ValueNotifier(false);
+  final ValueNotifier<bool> _phaseTouchHidden = ValueNotifier(false);
+  PhaseGame? _observedPhase;
 
   @override
   void initState() {
@@ -70,15 +73,47 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     MenuMusic.instance.stop();
     HardwareKeyboard.instance.addHandler(_onPhaseKey);
+    _phaseInventoryOpen.addListener(_syncPhaseTouchHidden);
     unawaited(SyncService.instance.sincronizar());
   }
 
   @override
   void dispose() {
+    _detachPhaseListeners();
+    _phaseInventoryOpen.removeListener(_syncPhaseTouchHidden);
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onPhaseKey);
     _phaseInventoryOpen.dispose();
+    _phaseTouchHidden.dispose();
     super.dispose();
+  }
+
+  void _attachPhaseListeners(PhaseGame phase) {
+    _detachPhaseListeners();
+    _observedPhase = phase;
+    phase.resultado.addListener(_syncPhaseTouchHidden);
+    phase.unlockedAchievement.addListener(_syncPhaseTouchHidden);
+    _syncPhaseTouchHidden();
+  }
+
+  void _detachPhaseListeners() {
+    final phase = _observedPhase;
+    if (phase == null) return;
+    phase.resultado.removeListener(_syncPhaseTouchHidden);
+    phase.unlockedAchievement.removeListener(_syncPhaseTouchHidden);
+    _observedPhase = null;
+    _phaseTouchHidden.value = false;
+  }
+
+  void _syncPhaseTouchHidden() {
+    final phase = _observedPhase;
+    if (phase == null) {
+      _phaseTouchHidden.value = false;
+      return;
+    }
+    _phaseTouchHidden.value = _phaseInventoryOpen.value ||
+        phase.resultado.value != null ||
+        phase.unlockedAchievement.value != null;
   }
 
   @override
@@ -136,10 +171,21 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
       HubGame(
         onDialogAction: _onDialogAction,
         onReturnToMenu: _returnToMenu,
+        onEndingCredits: _openEndingCredits,
         playIntroCutscene: playIntro,
         playGraduationCutscene: playGraduation,
         completedPeriod: completedPeriod,
       );
+
+  void _openEndingCredits() {
+    if (!mounted) return;
+    _game.pauseEngine();
+    TouchInput.instance.releaseAll();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const EndingCreditsScreen()),
+      (_) => false,
+    );
+  }
 
   void _returnToMenu() {
     if (!mounted) return;
@@ -190,12 +236,15 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
   void _openPhase(PhaseGame Function() create) {
     if (_game is! HubGame) return;
     _game.pauseEngine();
-    setState(() => _game = create());
+    final phase = create();
+    _attachPhaseListeners(phase);
+    setState(() => _game = phase);
   }
 
   void _backToHub() {
     if (_game is HubGame) return;
     _phaseInventoryOpen.value = false;
+    _detachPhaseListeners();
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
     // No novo fluxo (Aula -> Sentinela -> Prova), vencer a Sentinela volta ao campus
@@ -212,8 +261,16 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
       body: GameSettingsHost(
         key: ObjectKey(_game),
         game: _game,
-        touchLayout: _game is HubGame ? TouchLayout.hub : TouchLayout.platformer,
-        touchHidden: _game is HubGame ? (_game as HubGame).touchLocked : null,
+        touchLayout: switch (_game) {
+          HubGame() => TouchLayout.hub,
+          LogicaGame() => TouchLayout.reaper,
+          _ => TouchLayout.platformer,
+        },
+        touchHidden: switch (_game) {
+          HubGame(:final touchLocked) => touchLocked,
+          PhaseGame() => _phaseTouchHidden,
+          _ => null,
+        },
         loadingLabel: switch (_game) {
           PhaseGame(:final definition) => definition.title,
           _ => 'Hub',
@@ -339,7 +396,11 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                         onTap: hub.openPhone,
                       ),
                       const SizedBox(height: 8),
-                      DevPhaseButton(game: hub, onPick: _openPhaseForDev),
+                      DevPhaseButton(
+                        game: hub,
+                        onPick: _openPhaseForDev,
+                        onTriggerGraduation: hub.debugTriggerGraduationCutscene,
+                      ),
                     ],
                   ),
                 ),

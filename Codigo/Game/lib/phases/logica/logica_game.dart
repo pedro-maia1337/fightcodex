@@ -22,6 +22,7 @@ import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
 import '../../shared/hud/boss_hud.dart';
 import '../../shared/input/touch_input.dart';
+import '../../shared/mobs/phase_mob.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
@@ -73,6 +74,7 @@ class LogicaGame extends PhaseGame
   late final LogicBridgeArena arena;
   late final SentinelBoss boss;
   late final SentinelDirector director;
+  late final PhaseMobSpawner mobSpawner;
   late final CameraDirector cameraDirector;
   late final CinematicOverlay cinematicOverlay;
   late final ArenaDim arenaDim;
@@ -157,7 +159,10 @@ class LogicaGame extends PhaseGame
       onJumped: (air) => audio.jump(air: air),
       onDashStarted: audio.dash,
       onSwing: audio.swing,
-      onSwordContact: (target) => director.onSwordContact(target),
+      onSwordContact: (target) {
+        if (mobSpawner.handleSwordContact(target)) return;
+        director.onSwordContact(target);
+      },
     );
     // A lâmina também acerta alvos menores contidos no golpe (cristais,
     // runas).
@@ -258,6 +263,31 @@ class LogicaGame extends PhaseGame
       random: random,
     );
     await add(director);
+    mobSpawner = PhaseMobSpawner(
+      world: world,
+      player: player,
+      spec: kBugSintaxeSpec,
+      maxAlive: 2,
+      initialDelay: 2.5,
+      staggerDelay: 2.6,
+      respawnDelay: 10.0,
+      isFightActive: () =>
+          director.started && !director.isDefeated && !player.controlsLocked,
+      isVictory: () => director.isDefeated,
+      spawnProvider: (attempt) {
+        final half = LogicBridgeArena.centerWidth * 0.44;
+        final side = attempt.isEven ? 1.0 : -1.0;
+        return MobSpawnPoint(
+          position: Vector2(
+            LogicBridgeArena.centerX + side * LogicBridgeArena.centerWidth * 0.3,
+            logicFloorTop,
+          ),
+          minX: LogicBridgeArena.centerX - half,
+          maxX: LogicBridgeArena.centerX + half,
+        );
+      },
+    );
+    await add(mobSpawner);
     // A arena já começa fechada e a vinheta da Sentinela abre a fase.
     _addFightWalls();
     director.begin();
@@ -412,6 +442,7 @@ class LogicaGame extends PhaseGame
   }
 
   void _onRestart() {
+    mobSpawner.reset();
     _checkpoint = 1;
     player.position.setFrom(arena.standPoint(_checkpoint));
   }

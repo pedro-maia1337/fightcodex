@@ -3,7 +3,7 @@
 // as variáveis, e o resultado (que lado esmaga, que pontes explodem) sai
 // daqui — o jogador que lê o código chega à mesma resposta.
 //
-// O conteúdo segue a aula de Fundamentos do Theldo
+// O conteúdo segue a aula de Fundamentos do Felipe Belém
 // (`hub/lesson/lessons.dart`): variáveis (_fbVars), if/else (_fbIf),
 // operadores e o "um = guarda, dois == comparam" (_fbOps), while (_fbWhile),
 // laço infinito (_fbInfinite) e for (_fbFor).
@@ -46,7 +46,7 @@ enum CompareOp {
 }
 
 /// Nomes das variáveis da Memória no `if`: os do quadro de variáveis do
-/// Theldo (nota, vidas, idade) e a ponte da arena.
+/// Felipe Belém (nota, vidas, idade) e a ponte da arena.
 const List<String> ifVariables = ['ponte', 'nota', 'vidas', 'idade'];
 
 int _valueFor(String variable, math.Random random) => switch (variable) {

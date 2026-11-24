@@ -44,7 +44,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     byPlace: {
       'PRÉDIO 43':
           'Tô aqui no Prédio 43 estudando antes da chamada fechar. '
-          'Se você passar pela prova do Theldo, já abre o resto do campus!',
+          'Se você passar pela prova do Felipe Belém, já abre o resto do campus!',
       'CANTINA':
           'Nossa, a fila da cantina tá enorme hoje! Pelo menos dá pra '
           'recarregar as energias antes das aulas da tarde.',
@@ -58,7 +58,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     byPeriod: {
       HubPeriod.morning:
           'Bom dia! Tô chegando pro primeiro horário antes que o professor '
-          'feche a chamada. Já falou com o Theldo hoje?',
+          'feche a chamada. Já falou com o Felipe Belém hoje?',
       HubPeriod.lunch:
           'Hora do almoço no campus! Bora comer alguma coisa antes do próximo turno.',
       HubPeriod.afternoon:
@@ -68,7 +68,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
       HubPeriod.night:
           'Ainda pelo campus essa hora? Depois de tanta estrutura de dados a gente merece descanso.',
     },
-    barks: ['Bora estudar!', 'Já falou com o Theldo?', 'Que dia corrido!'],
+    barks: ['Bora estudar!', 'Já falou com o Felipe Belém?', 'Que dia corrido!'],
     barksByPlace: {
       'PRÉDIO 43': 'Prova chegando...',
       'CANTINA': 'Fila da cantina...',
@@ -85,7 +85,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
   ),
   'Kaiky': NpcContextLines(
     lines: [
-      'Ei... você tem certeza que quer encarar essas matérias? Dizem que quem entra na prova do Theldo sem dominar tudo nunca mais sai do laboratório!',
+      'Ei... você tem certeza que quer encarar essas matérias? Dizem que quem entra na prova do Felipe Belém sem dominar tudo nunca mais sai do laboratório!',
       'Sério mesmo, toma cuidado com a Lista Encadeada do Ilo: um único ponteiro perdido e seu programa inteiro desaba!',
       'Ouvi um veterano dizer que a Árvore Binária do Max já fez gente sonhar com rotação de nó a noite inteira...',
       'E o Silvio então? Quando você entra na fase de Grafos, parece que o mapa inteiro vira um labirinto sem saída!',
@@ -93,7 +93,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     byPlace: {
       'PRÉDIO 41':
           'Olha pro Prédio 41... já vi veterano quase chorar no corredor só de '
-          'ouvir falar em recursão e ponteiro solto! Boa sorte com o Theldo!',
+          'ouvir falar em recursão e ponteiro solto! Boa sorte com o Felipe Belém!',
       'PRÉDIO 34':
           'Tô aqui no laboratório do Prédio 34 rezando... dizem que a Árvore '
           'Binária do Max desbalanceia a mente de quem chega despreparado!',
@@ -106,7 +106,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     },
     byPeriod: {
       HubPeriod.morning:
-          'Bom dia? Só se você não tiver prova hoje... o Theldo e o Ilo não '
+          'Bom dia? Só se você não tiver prova hoje... o Felipe Belém e o Ilo não '
           'perdoam nem um ponto e vírgula fora do lugar!',
       HubPeriod.lunch:
           'Aproveita o almoço enquanto pode, porque de tarde as provas de '
@@ -156,7 +156,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
   ),
   'Daniel Alves': NpcContextLines(
     lines: [
-      'Fala! Já passou no Theldo pra garantir a base de fundamentos? Sem isso ninguém libera os outros!',
+      'Fala! Já passou no Felipe Belém pra garantir a base de fundamentos? Sem isso ninguém libera os outros!',
       'Tô alternando entre o Prédio 43 e o 34 hoje, dia puxado de exercícios.',
       'Na hora do almoço o Posto salva demais quando a cantina tá lotada.',
       'Quando pegar o ritmo dos chefes, cada luta fica mais divertida que a anterior!',
@@ -314,7 +314,7 @@ const Map<String, Map<String, String>> _kProfessorPlaceIntros = {
     'DCE': 'Tô numa pausa rápida no DCE, mas sempre tenho tempo pra falar de árvore binária. ',
     'PRÉDIO 41': 'Corrigindo provas aqui no Prédio 41, mas posso te atender. ',
   },
-  'Theldo': {
+  'Felipe Belém': {
     'POSTO': 'Dei uma passada no Posto pro almoço, mas fundamentos nunca param. ',
     'DCE': 'Descansando um pouco no DCE depois das aulas. ',
   },
@@ -384,8 +384,8 @@ String? progressReactionFor(
   }
   if (progression.concluida(logicaPhase.faseId)) {
     return isKaiky
-        ? 'Passou pela Sentinela do Theldo de boa?! Calma que o Ilo ainda vai dar trabalho...'
-        : 'Soube que você passou pela Sentinela do Theldo! O Ilo já tá liberado pra você.';
+        ? 'Passou pela Sentinela do Felipe Belém de boa?! Calma que o Ilo ainda vai dar trabalho...'
+        : 'Soube que você passou pela Sentinela do Felipe Belém! O Ilo já tá liberado pra você.';
   }
   if (completedQuests >= 3) {
     return 'Aliás, todo mundo no campus tá comentando que você ajuda a turma inteira nas entregas!';
@@ -420,8 +420,8 @@ String? progressBarkFor({
     return lines[turn % lines.length];
   }
   if (progression.concluida(logicaPhase.faseId)) {
-    if (npcName == 'Kaiky') return 'Passou do Theldo?!';
-    const lines = ['Boa no Theldo!', 'Ilo liberado!', 'Mandou bem!'];
+    if (npcName == 'Kaiky') return 'Passou do Felipe Belém?!';
+    const lines = ['Boa no Felipe Belém!', 'Ilo liberado!', 'Mandou bem!'];
     return lines[turn % lines.length];
   }
   if (completedQuests >= 5) {
@@ -502,13 +502,13 @@ NpcDialogScript resolveNpcDialog({
   final place = stop?.place;
   final placeIntro = place == null ? null : _kProfessorPlaceIntros[npcName]?[place];
   final zone = hubZoneForNpc(npcName);
-  final phaseId = zone?.faseId ?? (npcName == 'Theldo' ? logicaPhase.faseId : null);
+  final phaseId = zone?.faseId ?? (npcName == 'Felipe Belém' ? logicaPhase.faseId : null);
   final alreadyBeat = phaseId != null && progression.concluida(phaseId);
 
   // 1) Fase vencida E prova aprovada: disciplina 100% concluída.
   if (alreadyBeat && quizPassed) {
     final doneText = switch (npcName) {
-      'Theldo' =>
+      'Felipe Belém' =>
         'Parabéns! Você já assistiu à aula, derrotou a Sentinela do Fluxo e foi aprovado na prova de Fundamentos. '
             'Siga firme para o próximo período!',
       'Ilo' =>
@@ -536,17 +536,17 @@ NpcDialogScript resolveNpcDialog({
   // 2) Fase do boss já vencida, faltando fazer/aprovar a prova.
   if (alreadyBeat && !quizPassed) {
     final examText = switch (npcName) {
-      'Theldo' =>
-        'Mandou muito bem derrotando a Sentinela do Fluxo! Agora só falta fazer a prova de Fundamentos '
+      'Felipe Belém' =>
+        'Mandou muito bem derrotando a Sentinela do Fluxo! Agora a prova de Fundamentos está liberada '
             '(nota mínima 6,0) para concluir o 1º período.',
       'Ilo' =>
-        'Excelente vitória contra o Vagoneiro! Agora faça a prova de Listas Encadeadas '
+        'Excelente vitória contra o Vagoneiro! Agora a prova de Listas Encadeadas está liberada '
             '(nota mínima 6,0) para concluir o 2º período.',
       'Max' =>
-        'Grande vitória na Árvore Binária! Agora faça a prova de AEDS II '
+        'Grande vitória na Árvore Binária! Agora a prova de AEDS II está liberada '
             '(nota mínima 6,0) para concluir o 3º período.',
       'Silvio' =>
-        'Incrível vitória contra o Cartógrafo Perdido! Agora faça a prova final de Grafos '
+        'Incrível vitória contra o Cartógrafo Perdido! Agora a prova final de Grafos está liberada '
             '(nota mínima 6,0) para concluir o 4º período e se formar!',
       _ => 'Você venceu o desafio prático! Agora faça a prova final da disciplina.',
     };
@@ -560,49 +560,6 @@ NpcDialogScript resolveNpcDialog({
         DialogOption('Revisar a aula', DialogAction.learn),
       ],
     );
-  }
-
-  // 3) Aula já assistida, pronto para enfrentar a Sentinela / Boss.
-  if (lessonSeen) {
-    final (bossLabel, bossAction, readyText) = switch (npcName) {
-      'Theldo' => (
-          'Enfrentar a Sentinela do Fluxo',
-          DialogAction.fightLogicBoss,
-          'Você já assistiu à aula de Fundamentos! Agora enfrente a Sentinela do Fluxo. '
-              'Assim que passar da fase, aplico a sua prova!',
-        ),
-      'Ilo' => (
-          'Enfrentar o Vagoneiro',
-          DialogAction.fightLinkedListBoss,
-          'Você já assistiu à aula de Listas Encadeadas! Agora enfrente o Vagoneiro. '
-              'Assim que vencer a fase, você faz a prova!',
-        ),
-      'Max' => (
-          'Enfrentar o Guardião da Raiz',
-          DialogAction.fightBinaryTreeBoss,
-          'Você já assistiu à aula de Árvores Binárias! Agora enfrente o Guardião da Raiz. '
-              'Assim que vencer a fase, você faz a prova!',
-        ),
-      'Silvio' => (
-          'Enfrentar o Cartógrafo Perdido',
-          DialogAction.fightGraphsBoss,
-          'Você já assistiu à aula de Grafos! Agora enfrente o Cartógrafo Perdido. '
-              'Assim que vencer a fase, você faz a prova final!',
-        ),
-      _ => (null, null, null),
-    };
-    if (bossLabel != null && bossAction != null && readyText != null) {
-      return NpcDialogScript(
-        speaker: base.speaker,
-        role: base.role,
-        portrait: base.portrait,
-        text: readyText,
-        options: [
-          DialogOption(bossLabel, bossAction),
-          const DialogOption('Revisar a aula', DialogAction.learn),
-        ],
-      );
-    }
   }
 
   if (placeIntro == null) return base;
@@ -653,7 +610,7 @@ String? resolveNpcBark({
 
   if (stop?.activity == 'almoçando') return 'Hora do almoço!';
   final prof = switch (npcName) {
-    'Theldo' => 'Bora codar?',
+    'Felipe Belém' => 'Bora codar?',
     'Ilo' => 'Lista encadeada!',
     'Max' => 'Árvore binária!',
     'Silvio' => 'Vamos de grafos?',

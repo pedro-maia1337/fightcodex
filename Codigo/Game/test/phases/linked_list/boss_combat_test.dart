@@ -298,14 +298,13 @@ void main() {
       expect(phaseForHpFraction(0.329), BossPhase.fase3);
       expect(phaseForHpFraction(0), BossPhase.fase3);
 
-      // The live boss splits its HP at the same floors as the binary tree
-      // boss: 36 HP, 12 per phase.
-      expect(bossMaxHp, 36);
-      expect(phaseForHp(36), BossPhase.fase1);
-      expect(phaseForHp(25), BossPhase.fase1);
-      expect(phaseForHp(24), BossPhase.fase2);
-      expect(phaseForHp(13), BossPhase.fase2);
-      expect(phaseForHp(12), BossPhase.fase3);
+      // Fase 2 (Lista Encadeada): 54 HP, 18 por fase (pisos 36 e 18).
+      expect(bossMaxHp, 54);
+      expect(phaseForHp(54), BossPhase.fase1);
+      expect(phaseForHp(37), BossPhase.fase1);
+      expect(phaseForHp(36), BossPhase.fase2);
+      expect(phaseForHp(19), BossPhase.fase2);
+      expect(phaseForHp(18), BossPhase.fase3);
       expect(phaseForHp(1), BossPhase.fase3);
     });
 

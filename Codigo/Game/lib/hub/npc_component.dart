@@ -79,22 +79,6 @@ const NpcSheet _kMaxSheet = NpcSheet(
   footY: 96,
 );
 
-const NpcSheet _kTheldoRight = NpcSheet(
-  'npcs/theldo/direita.png',
-  frameW: 128,
-  frameH: 128,
-  bodyH: 117,
-  footY: 122,
-);
-
-const NpcSheet _kTheldoLeft = NpcSheet(
-  'npcs/theldo/esquerda.png',
-  frameW: 256,
-  frameH: 256,
-  bodyH: 236,
-  footY: 250,
-);
-
 const NpcSheet _kSilvioSheet = NpcSheet(
   'npcs/silvio/silvio_sheet.png',
   frameW: 80,
@@ -111,7 +95,12 @@ const NpcSheet _kIloSheet = NpcSheet(
   footY: 104,
 );
 
-NpcSpriteDef _studentSprite(String slug) {
+NpcSpriteDef _studentSprite(
+  String slug, {
+  double walkSpeed = 24,
+  double restMin = 1.2,
+  double restMax = 3.2,
+}) {
   final sheet = NpcSheet(
     'npcs/$slug/${slug}_sheet.png',
     frameW: 192,
@@ -121,22 +110,25 @@ NpcSpriteDef _studentSprite(String slug) {
   );
   return NpcSpriteDef(
     front: NpcAnim(sheet, const [(0, 0)], stepTime: 1),
-    walkDown: NpcAnim(sheet, const [(0, 1), (0, 0), (0, 2), (0, 0)], stepTime: 0.16),
-    walkUp: NpcAnim(sheet, const [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.16),
-    walkLeft: NpcAnim(sheet, const [(1, 0), (1, 1), (1, 2), (1, 1)], stepTime: 0.16),
+    walkDown: NpcAnim(sheet, const [(0, 1), (0, 0), (0, 2), (0, 0)], stepTime: 0.14),
+    walkUp: NpcAnim(sheet, const [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
+    walkLeft: NpcAnim(sheet, const [(1, 1), (1, 0), (1, 2), (1, 0)], stepTime: 0.14),
     standLeft: NpcAnim(sheet, const [(1, 0)]),
     poses: [NpcAnim(sheet, const [(3, 0)])],
-    walkSpeed: 24,
-    restMin: 1.2,
-    restMax: 3.2,
-    heightScale: 0.95,
+    walkSpeed: walkSpeed,
+    restMin: restMin,
+    restMax: restMax,
+    // Mesmo porte e proporção dos professores (Max, Silvio, Ilo).
+    heightScale: 1.0,
   );
 }
 
 final Map<String, NpcSpriteDef> kNpcSprites = {
   'Max': NpcSpriteDef(
     front: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2)], stepTime: 0.45),
-    walkLeft: NpcAnim(_kMaxSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.16),
+    walkDown: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.16),
+    walkUp: NpcAnim(_kMaxSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
+    walkLeft: NpcAnim(_kMaxSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.14),
     standLeft: NpcAnim(_kMaxSheet, [(2, 0)]),
     poses: [
       NpcAnim(_kMaxSheet, [(1, 3)]),
@@ -144,38 +136,32 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
       NpcAnim(_kMaxSheet, [(3, 3)]),
     ],
     wave: NpcAnim(_kMaxSheet, [(0, 3)]),
+    walkSpeed: 22,
   ),
-  'Theldo': NpcSpriteDef(
-    walkRight: NpcAnim(
-      _kTheldoRight,
-      [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0)],
-      stepTime: 0.14,
-    ),
-    walkLeft: NpcAnim(
-      _kTheldoLeft,
-      [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0)],
-      stepTime: 0.14,
-    ),
-    standRight: NpcAnim(_kTheldoRight, [(2, 0)]),
-    standLeft: NpcAnim(_kTheldoLeft, [(1, 0)]),
-    walkSpeed: 11,
-    restMin: 4,
-    restMax: 10,
-    heightScale: 0.85,
+  'Felipe Belém': _studentSprite(
+    'felipe_belem',
+    walkSpeed: 22,
+    restMin: 3,
+    restMax: 7,
   ),
   'Silvio': NpcSpriteDef(
     front: NpcAnim(_kSilvioSheet, [(0, 3), (3, 3)], stepTime: 0.6),
-    walkLeft: NpcAnim(_kSilvioSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.16),
+    walkDown: NpcAnim(_kSilvioSheet, [(0, 1), (0, 0), (1, 1), (0, 0)], stepTime: 0.14),
+    walkUp: NpcAnim(_kSilvioSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
+    walkLeft: NpcAnim(_kSilvioSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.14),
     standLeft: NpcAnim(_kSilvioSheet, [(2, 0)]),
     poses: [
       NpcAnim(_kSilvioSheet, [(2, 3)]),
       NpcAnim(_kSilvioSheet, [(3, 0)]),
     ],
     wave: NpcAnim(_kSilvioSheet, [(1, 3)]),
+    walkSpeed: 22,
   ),
   'Ilo': NpcSpriteDef(
     front: NpcAnim(_kIloSheet, [(0, 0), (0, 2)], stepTime: 0.6),
-    walkLeft: NpcAnim(_kIloSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.16),
+    walkDown: NpcAnim(_kIloSheet, [(0, 0), (0, 2)], stepTime: 0.16),
+    walkUp: NpcAnim(_kIloSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
+    walkLeft: NpcAnim(_kIloSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.14),
     standLeft: NpcAnim(_kIloSheet, [(2, 0)]),
     poses: [
       NpcAnim(_kIloSheet, [(1, 3)]),
@@ -183,6 +169,7 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
       NpcAnim(_kIloSheet, [(3, 3)]),
     ],
     wave: const NpcAnim(_kIloSheet, [(0, 3)]),
+    walkSpeed: 22,
   ),
   'Ane': _studentSprite('ane'),
   'Bruno': _studentSprite('bruno'),
@@ -217,7 +204,7 @@ const Map<String, int> kNpcUnlockTier = {
   'Felipe Guerzoni': 0,
   'Gabriel Nogueira': 0,
   'Rafael': 0,
-  // Após vencer Lógica (Theldo — 1 boss) — +5 alunos
+  // Após vencer Lógica (Felipe Belém — 1 boss) — +5 alunos
   'Daniel Alves': 1,
   'Daniel Lacerda': 1,
   'Guilherme': 1,
@@ -314,7 +301,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   double _pairChatTimer = 0;
   double _pairChatCooldown = 0;
   double _markerPhase = 0;
+  double _walkBobPhase = 0;
+  bool _isWalking = false;
   TextPainter? _barkPainter;
+  final Paint _shadowPaint = Paint()..color = const Color(0x40000000);
   final Paint _barkBg = Paint()..isAntiAlias = false;
   final Paint _barkBorder = Paint()
     ..style = PaintingStyle.stroke
@@ -403,7 +393,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       _poses.add((await _load(pose))!);
     }
 
-    paint.filterQuality = FilterQuality.medium;
+    paint.filterQuality = FilterQuality.none;
     _idle();
 
     _restTimer = _between(0.3, 2.0);
@@ -449,6 +439,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final near = _playerDistance();
     final talking = game.dialog.value != null;
     if (talking || near < (_attending ? kNpcForgetRadius : kNpcNoticeRadius)) {
+      _isWalking = false;
+      _walkBobPhase = 0;
       if (!_attending) {
         _attend(greet: !talking);
       } else if (_poseTimer <= 0 && _front == null) {
@@ -468,15 +460,23 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
 
     if (_pairChatTimer > 0) {
+      _isWalking = false;
+      _walkBobPhase = 0;
       _pairChatTimer -= dt;
       return;
     }
 
     if (_traveling) {
+      _isWalking = true;
+      _walkBobPhase += dt * 11.5;
       _tickRoute(dt);
     } else if (_target == null) {
+      _isWalking = false;
+      _walkBobPhase = 0;
       _tickRest(dt);
     } else {
+      _isWalking = true;
+      _walkBobPhase += dt * 11.5;
       _tickWalk(dt);
     }
   }
@@ -705,7 +705,26 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   @override
   void render(Canvas canvas) {
-    super.render(canvas);
+    if (!_leftCampus && _clip != null) {
+      final footY = size.y * anchor.y;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.x / 2, footY - 0.5),
+          width: kNpcFootW * 1.05,
+          height: kNpcFootH * 0.75,
+        ),
+        _shadowPaint,
+      );
+    }
+    final bobY = _isWalking ? -sin(_walkBobPhase).abs() * 0.75 : 0.0;
+    if (bobY != 0) {
+      canvas.save();
+      canvas.translate(0, bobY);
+      super.render(canvas);
+      canvas.restore();
+    } else {
+      super.render(canvas);
+    }
     if (_leftCampus) return;
     final painter = _barkPainter;
     if (painter == null || _barkText == null || _barkTimer <= 0) {

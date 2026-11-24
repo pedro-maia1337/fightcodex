@@ -58,18 +58,14 @@ BossPhase phaseForHpFraction(double hpFraction) {
   return BossPhase.fase3;
 }
 
-/// Boss hit points.
-///
-/// Padronizado com o boss da Árvore Binária (`treeBossMaxHp` = 36, pisos
-/// 24/12): 12 era pouco — com o combo de espada o boss caía em poucas
-/// janelas. Cada fase vale 12 de HP: 36..25 é a fase 1, 24..13 a fase 2 e
-/// 12..1 a fase 3.
-const int bossMaxHp = 36;
+/// Boss hit points (Fase 2 — Lista Encadeada: 54 HP, pisos em 36 e 18,
+/// escalando em relação à Sentinela para acompanhar as espadas da loja).
+const int bossMaxHp = 54;
 
 /// HP em que cada fase termina — o "piso" de cada ato, igual à Árvore. Um
 /// golpe nunca atravessa um piso: o dano para nele, a janela fecha e a
 /// transição de fase começa.
-const List<int> bossPhaseFloors = [24, 12];
+const List<int> bossPhaseFloors = [36, 18];
 
 /// O piso de HP da [phase] (0 para a última).
 int bossFloorFor(BossPhase phase) =>

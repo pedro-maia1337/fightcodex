@@ -67,28 +67,36 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE AEDS II',
     portrait: 'assets/hub/npcs/max/max_portrait.png',
     text:
-        'Olá! Eu sou o Max, professor de AEDS II. Primeiro assista à minha aula '
-        'sobre árvore binária para liberar a batalha contra o Guardião da Raiz. '
-        'Depois de vencer a fase, você faz a prova final!',
+        'Olá! Eu sou o Max, professor de AEDS II. Você pode assistir à aula de '
+        'árvore binária ou ir direto enfrentar o Guardião da Raiz. Depois de '
+        'passar da fase, a prova é liberada!',
     options: [
       DialogOption(
         'Assistir à aula de árvores binárias',
         DialogAction.learn,
       ),
+      DialogOption(
+        'Enfrentar o Guardião da Raiz',
+        DialogAction.fightBinaryTreeBoss,
+      ),
     ],
   ),
-  'Theldo': NpcDialogScript(
-    speaker: 'THELDO',
+  'Felipe Belém': NpcDialogScript(
+    speaker: 'FELIPE BELÉM',
     role: 'PROFESSOR DE FUNDAMENTOS',
-    portrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
+    portrait: 'assets/hub/npcs/felipe_belem/felipe_belem_portrait.png',
     text:
-        'Olá! Eu sou o Theldo, professor de fundamentos de programação. Primeiro '
-        'assista à aula sobre if/else, for e while para liberar a Sentinela do Fluxo. '
-        'Depois de vencer a fase, aplico a sua prova!',
+        'Olá! Eu sou o Felipe Belém, professor de fundamentos de programação. Você '
+        'pode assistir à aula sobre if/else, for e while ou ir direto enfrentar '
+        'a Sentinela do Fluxo. Depois de passar da fase, a prova é liberada!',
     options: [
       DialogOption(
         'Assistir à aula de fundamentos',
         DialogAction.learn,
+      ),
+      DialogOption(
+        'Enfrentar a Sentinela do Fluxo',
+        DialogAction.fightLogicBoss,
       ),
     ],
   ),
@@ -97,13 +105,17 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE LISTAS',
     portrait: 'assets/hub/npcs/ilo/ilo_portrait.png',
     text:
-        'Olá! Eu sou o Ilo. Primeiro assista à aula sobre lista encadeada para '
-        'liberar o desafio contra o Vagoneiro. Depois de passar da fase, você faz '
-        'a prova da disciplina!',
+        'Olá! Eu sou o Ilo. Você pode assistir à aula de lista encadeada ou ir '
+        'direto enfrentar o Vagoneiro. Depois de passar da fase, a prova da '
+        'disciplina é liberada!',
     options: [
       DialogOption(
         'Assistir à aula de listas encadeadas',
         DialogAction.learn,
+      ),
+      DialogOption(
+        'Enfrentar o Vagoneiro',
+        DialogAction.fightLinkedListBoss,
       ),
     ],
   ),
@@ -112,13 +124,17 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE GRAFOS',
     portrait: 'assets/hub/npcs/silvio/silvio_portrait.png',
     text:
-        'Olá! Eu sou o Silvio, professor de grafos. Primeiro assista à aula de '
-        'grafos para liberar o desafio contra o Cartógrafo Perdido. Depois de '
-        'vencer a fase, você faz a prova final do curso!',
+        'Olá! Eu sou o Silvio, professor de grafos. Você pode assistir à aula de '
+        'grafos ou ir direto enfrentar o Cartógrafo Perdido. Depois de passar da '
+        'fase, a prova final é liberada!',
     options: [
       DialogOption(
         'Assistir à aula de grafos',
         DialogAction.learn,
+      ),
+      DialogOption(
+        'Enfrentar o Cartógrafo Perdido',
+        DialogAction.fightGraphsBoss,
       ),
     ],
   ),
@@ -152,7 +168,7 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     speaker: 'DANIEL ALVES',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/daniel_alves/daniel_alves_portrait.png',
-    text: 'Fala! Sou o Daniel Alves. Já deu uma passada no Theldo pra garantir a base de fundamentos?',
+    text: 'Fala! Sou o Daniel Alves. Já deu uma passada no Felipe Belém pra garantir a base de fundamentos?',
     options: [DialogOption('Valeu, Daniel!', DialogAction.close)],
   ),
   'Daniel Lacerda': NpcDialogScript(
@@ -210,7 +226,7 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     portrait: 'assets/hub/npcs/kaiky/kaiky_portrait.png',
     text:
         'Ei... você tem certeza que quer encarar essas matérias? Dizem que quem '
-        'entra na prova do Theldo ou do Max sem dominar tudo nunca mais sai do laboratório!',
+        'entra na prova do Felipe Belém ou do Max sem dominar tudo nunca mais sai do laboratório!',
     options: [DialogOption('Credo, Kaiky! Vou me preparar...', DialogAction.close)],
   ),
   'Kayky': NpcDialogScript(
@@ -284,7 +300,7 @@ NpcDialogScript aneDialogFor(HubPeriod period) {
   final text = switch (period) {
     HubPeriod.morning =>
       'Bom dia! Tô correndo pro primeiro horário no Prédio 43 antes que o '
-          'professor feche a chamada. Já falou com o Theldo hoje?',
+          'professor feche a chamada. Já falou com o Felipe Belém hoje?',
     HubPeriod.lunch =>
       'Nossa, a fila da cantina tá enorme hoje! Pelo menos dá pra recarregar '
           'as energias antes das aulas da tarde.',

@@ -35,14 +35,14 @@ class Lesson {
 }
 
 const Map<String, Lesson> kLessons = {
-  'Theldo': _fundamentals,
+  'Felipe Belém': _fundamentals,
   'Ilo': _linkedList,
   'Max': _binaryTree,
   'Silvio': _graphs,
 };
 
 // ---------------------------------------------------------------------------
-// Fundamentos de programação (Theldo)
+// Fundamentos de programação (Felipe Belém)
 
 const _fbVars = Board(
   nodes: [

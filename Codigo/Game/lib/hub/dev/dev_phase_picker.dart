@@ -12,11 +12,36 @@ import '../hub_game.dart';
 
 const bool kDevPhasePicker = kDebugMode || bool.fromEnvironment('DEV_TOOLS');
 
+bool get kIsDesktopDebug =>
+    kDevPhasePicker &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+sealed class _DevPickResult {
+  const _DevPickResult();
+}
+
+class _DevPickPhase extends _DevPickResult {
+  const _DevPickPhase(this.phase);
+  final PhaseDefinition phase;
+}
+
+class _DevPickGraduation extends _DevPickResult {
+  const _DevPickGraduation();
+}
+
 class DevPhaseButton extends StatelessWidget {
-  const DevPhaseButton({super.key, required this.game, required this.onPick});
+  const DevPhaseButton({
+    super.key,
+    required this.game,
+    required this.onPick,
+    this.onTriggerGraduation,
+  });
 
   final HubGame game;
   final void Function(PhaseDefinition phase) onPick;
+  final VoidCallback? onTriggerGraduation;
 
   @override
   Widget build(BuildContext context) {
@@ -59,21 +84,31 @@ class DevPhaseButton extends StatelessWidget {
   Future<void> _open(BuildContext context) async {
     game.keysPressed.clear();
     game.pauseEngine();
-    final phase = await showDialog<PhaseDefinition>(
+    final picked = await showDialog<_DevPickResult>(
       context: context,
       barrierColor: SettingsColors.dim,
-      builder: (context) => const _DevPhaseDialog(),
+      builder: (context) => _DevPhaseDialog(
+        showGraduationHack: kIsDesktopDebug && onTriggerGraduation != null,
+      ),
     );
-    if (phase == null) {
+    if (picked == null) {
       game.resumeEngine();
       return;
     }
-    onPick(phase);
+    switch (picked) {
+      case _DevPickPhase(:final phase):
+        onPick(phase);
+      case _DevPickGraduation():
+        game.resumeEngine();
+        onTriggerGraduation?.call();
+    }
   }
 }
 
 class _DevPhaseDialog extends StatelessWidget {
-  const _DevPhaseDialog();
+  const _DevPhaseDialog({this.showGraduationHack = false});
+
+  final bool showGraduationHack;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +137,7 @@ class _DevPhaseDialog extends StatelessWidget {
                 PixelButton(
                   key: Key('dev-phase-${phase.id}'),
                   label: phase.title,
-                  onTap: () => Navigator.of(context).pop(phase),
+                  onTap: () => Navigator.of(context).pop(_DevPickPhase(phase)),
                   builder: (context, highlighted) => Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
@@ -126,6 +161,37 @@ class _DevPhaseDialog extends StatelessWidget {
                             campanha.desbloqueada(phase.faseId) ? const Color(0xFF8FD694) : SettingsColors.warning,
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (showGraduationHack) ...[
+                const SizedBox(height: 12),
+                PixelButton(
+                  key: const Key('dev-graduation-credits'),
+                  label: 'Formatura e Créditos (PC)',
+                  onTap: () => Navigator.of(context).pop(const _DevPickGraduation()),
+                  builder: (context, highlighted) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: highlighted ? const Color(0x44FFD54F) : const Color(0x22FFD54F),
+                      border: Border.all(
+                        color: highlighted ? const Color(0xFFFFF59D) : const Color(0xFFFFD54F),
+                        width: 2,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.school, size: 16, color: Color(0xFFFFD54F)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'FORMATURA + CRÉDITOS',
+                            style: pixelText(10, const Color(0xFFFFD54F)),
+                          ),
+                        ),
+                        Text('F9 · PC', style: pixelText(8, SettingsColors.muted)),
                       ],
                     ),
                   ),

@@ -250,7 +250,7 @@ const List<HubQuest> kHubQuests = [
     itemName: 'Chave do Lab',
     itemIcon: 'assets/hub/items/chave.png',
     giver: 'Rafael',
-    pickupNpc: 'Theldo',
+    pickupNpc: 'Felipe Belém',
     pickupText:
         'Ah, a chave do laboratório! Pode levar pro Bruno, mas fala '
         'pra ele testar todos os casos-base antes de entregar o código!',
@@ -258,13 +258,13 @@ const List<HubQuest> kHubQuests = [
     target: 'Bruno',
     reward: 7,
     offerText:
-        'O professor Theldo ficou com a chave do laboratório que o Bruno '
-        'precisa pra testar os códigos! Busca com o Theldo e entrega pro Bruno? '
+        'O professor Felipe Belém ficou com a chave do laboratório que o Bruno '
+        'precisa pra testar os códigos! Busca com o Felipe Belém e entrega pro Bruno? '
         'Te pago 7 moedas!',
     acceptLabel: 'Aceitar missão (+7 moedas)',
     deliveryText:
         'Boa!! Finalmente vou conseguir abrir o laboratório e rodar os testes. '
-        'Valeu por ir falar com o Theldo — toma essas 7 moedas!',
+        'Valeu por ir falar com o Felipe Belém — toma essas 7 moedas!',
     deliverLabel: 'Entregar chave (+7 moedas)',
   ),
   HubQuest(
@@ -332,7 +332,7 @@ const List<HubQuest> kHubQuests = [
     itemName: 'Apostila de Lógica',
     itemIcon: 'assets/hub/items/apostila.png',
     giver: 'Hector',
-    pickupNpc: 'Theldo',
+    pickupNpc: 'Felipe Belém',
     pickupText:
         'Com certeza! Aqui está a apostila de laços e condicionais para o Bruno. '
         'Diz pra ele praticar bastante while e for!',
@@ -340,11 +340,11 @@ const List<HubQuest> kHubQuests = [
     target: 'Bruno',
     reward: 5,
     offerText:
-        'O professor Theldo imprimiu uma apostila extra de fundamentos pro Bruno! '
-        'Você consegue buscar com o Theldo e entregar pro Bruno? Te pago 5 moedas!',
+        'O professor Felipe Belém imprimiu uma apostila extra de fundamentos pro Bruno! '
+        'Você consegue buscar com o Felipe Belém e entregar pro Bruno? Te pago 5 moedas!',
     acceptLabel: 'Aceitar missão (+5 moedas)',
     deliveryText:
-        'Opa, apostila fresquinha do Theldo! Agora sim vou gabaritar a prova de '
+        'Opa, apostila fresquinha do Felipe Belém! Agora sim vou gabaritar a prova de '
         'fundamentos — pega essas 5 moedas!',
     deliverLabel: 'Entregar apostila (+5 moedas)',
   ),
@@ -441,23 +441,23 @@ const List<HubQuest> kHubQuests = [
   // Segundas missões para NPCs que já tiveram a primeira concluída:
   HubQuest(
     id: 'quest_livro_ane_2',
-    title: 'LIVRO COM O THELDO',
+    title: 'LIVRO COM O FELIPE BELÉM',
     itemName: 'Livro de AEDS II',
     itemIcon: 'assets/hub/items/livro.png',
     giver: 'Ane',
-    pickupNpc: 'Theldo',
+    pickupNpc: 'Felipe Belém',
     pickupText:
         'Ah, a Ane mandou buscar o livro de exercícios extras? Pode levar pra '
         'Camila — ótimo ver o pessoal estudando antes da prova!',
-    pickupLabel: 'Pegar livro com o Theldo',
+    pickupLabel: 'Pegar livro com o Felipe Belém',
     target: 'Camila',
     reward: 6,
     offerText:
-        'Oi de novo! O professor Theldo emprestou um livro de exercícios extras pra '
-        'Camila. Busca com o Theldo e leva pra ela? Te dou 6 moedas!',
+        'Oi de novo! O professor Felipe Belém emprestou um livro de exercícios extras pra '
+        'Camila. Busca com o Felipe Belém e leva pra ela? Te dou 6 moedas!',
     acceptLabel: 'Aceitar missão (+6 moedas)',
     deliveryText:
-        'Opa, a Ane lembrou mesmo de pedir o livro pro Theldo! Muito obrigada por '
+        'Opa, a Ane lembrou mesmo de pedir o livro pro Felipe Belém! Muito obrigada por '
         'trazer — toma essas 6 moedas!',
     deliverLabel: 'Entregar livro (+6 moedas)',
   ),

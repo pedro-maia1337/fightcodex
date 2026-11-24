@@ -13,6 +13,11 @@ enum TouchLayout {
   platformer,
 
   hub,
+
+  /// Estilo Reaper (usado contra a Sentinela no mobile): metade esquerda move
+  /// sem setinhas, metade direita pula (1 toque) / double jump (2 toques) /
+  /// dash (deslizar o dedo), e botão de ataque à direita.
+  reaper,
 }
 
 class TouchControls extends StatefulWidget {
@@ -59,6 +64,13 @@ class _TouchControlsState extends State<TouchControls> {
         }
         final screen = MediaQuery.sizeOf(context);
         final unit = (screen.shortestSide * 0.13).clamp(48.0, 78.0);
+        if (layout == TouchLayout.reaper) {
+          return _ReaperControls(
+            unit: unit,
+            onAction: _notifyAction,
+            attackButton: _button(GameAction.attack, unit * 1.25),
+          );
+        }
         final stick = layout == TouchLayout.hub ||
             settings.touchStyle == TouchMoveStyle.stick;
         return SafeArea(
@@ -94,17 +106,19 @@ class _TouchControlsState extends State<TouchControls> {
     );
   }
 
+  void _notifyAction(GameAction action) {
+    final game = widget.game;
+    if (game is TouchActionTarget) {
+      (game as TouchActionTarget).onTouchAction(action);
+    }
+  }
+
   Widget _button(GameAction action, double size) => TouchActionButton(
     key: Key('touch-${action.name}'),
     action: action,
     label: touchLabel(action),
     size: size,
-    onPressed: () {
-      final game = widget.game;
-      if (game is TouchActionTarget) {
-        (game as TouchActionTarget).onTouchAction(action);
-      }
-    },
+    onPressed: () => _notifyAction(action),
   );
 
   Widget _actions(double unit) {
@@ -554,4 +568,232 @@ class _StickPainter extends CustomPainter {
   @override
   bool shouldRepaint(_StickPainter old) =>
       old.tilt != tilt || old.active != active || old.freeMove != freeMove;
+}
+
+/// Controle estilo Reaper (para o boss da Sentinela no mobile):
+/// - Metade esquerda da tela: tocar/segurar à esquerda ou direita move sem
+///   setinhas visíveis (deslizar entre os lados muda a direção).
+/// - Metade direita da tela: 1 toque pula, 2 toques dão double jump, deslizar
+///   o dedo na horizontal dá dash na direção do deslize.
+/// - Botão à direita: ataque.
+class _ReaperControls extends StatelessWidget {
+  const _ReaperControls({
+    required this.unit,
+    required this.onAction,
+    required this.attackButton,
+  });
+
+  final double unit;
+  final ValueChanged<GameAction> onAction;
+  final Widget attackButton;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Row(
+            children: [
+              const Expanded(
+                child: _ReaperMoveZone(key: Key('touch-reaper-move')),
+              ),
+              Expanded(
+                child: _ReaperGestureZone(
+                  key: const Key('touch-reaper-actions'),
+                  onAction: onAction,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(unit * 0.3 + 8),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: attackButton,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReaperMoveZone extends StatefulWidget {
+  const _ReaperMoveZone({super.key});
+
+  @override
+  State<_ReaperMoveZone> createState() => _ReaperMoveZoneState();
+}
+
+class _ReaperMoveZoneState extends State<_ReaperMoveZone> {
+  final Map<int, ({int dir, Offset pos})> _pointers = {};
+
+  bool get _left => _pointers.values.any((p) => p.dir < 0);
+  bool get _right => _pointers.values.any((p) => p.dir > 0);
+
+  @override
+  void dispose() {
+    if (_pointers.isNotEmpty) {
+      TouchInput.instance
+        ..release(GameAction.moveLeft)
+        ..release(GameAction.moveRight);
+    }
+    super.dispose();
+  }
+
+  void _track(PointerEvent event, double width) {
+    if (!mounted) return;
+    final dir = event.localPosition.dx < width / 2 ? -1 : 1;
+    _pointers[event.pointer] = (dir: dir, pos: event.localPosition);
+    _sync();
+  }
+
+  void _drop(PointerEvent event) {
+    if (mounted && _pointers.remove(event.pointer) != null) _sync();
+  }
+
+  void _sync() {
+    final touch = TouchInput.instance;
+    _left ? touch.press(GameAction.moveLeft) : touch.release(GameAction.moveLeft);
+    _right
+        ? touch.press(GameAction.moveRight)
+        : touch.release(GameAction.moveRight);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Semantics(
+          label: 'Toque na metade esquerda da tela para andar',
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => _track(e, width),
+            onPointerMove: (e) => _track(e, width),
+            onPointerUp: _drop,
+            onPointerCancel: _drop,
+            child: CustomPaint(
+              painter: _TouchPulsePainter(
+                points: [for (final p in _pointers.values) p.pos],
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ReaperPointer {
+  _ReaperPointer(this.start) : current = start;
+
+  final Offset start;
+  Offset current;
+  bool swiped = false;
+}
+
+class _ReaperGestureZone extends StatefulWidget {
+  const _ReaperGestureZone({super.key, required this.onAction});
+
+  final ValueChanged<GameAction> onAction;
+
+  static const double swipeThreshold = 30.0;
+
+  @override
+  State<_ReaperGestureZone> createState() => _ReaperGestureZoneState();
+}
+
+class _ReaperGestureZoneState extends State<_ReaperGestureZone> {
+  final Map<int, _ReaperPointer> _pointers = {};
+
+  void _down(PointerDownEvent event) {
+    if (!mounted) return;
+    setState(() {
+      _pointers[event.pointer] = _ReaperPointer(event.localPosition);
+    });
+  }
+
+  void _move(PointerMoveEvent event) {
+    final pointer = _pointers[event.pointer];
+    if (!mounted || pointer == null) return;
+    pointer.current = event.localPosition;
+    if (!pointer.swiped) {
+      final delta = pointer.current - pointer.start;
+      if (delta.dx.abs() >= _ReaperGestureZone.swipeThreshold &&
+          delta.dx.abs() > delta.dy.abs() * 1.1) {
+        pointer.swiped = true;
+        final direction = delta.dx < 0 ? -1 : 1;
+        TouchInput.instance.triggerDash(direction: direction);
+        widget.onAction(GameAction.dash);
+      }
+    }
+    setState(() {});
+  }
+
+  void _up(PointerUpEvent event) {
+    final pointer = _pointers.remove(event.pointer);
+    if (!mounted || pointer == null) return;
+    if (!pointer.swiped) {
+      TouchInput.instance.triggerJump();
+      widget.onAction(GameAction.jump);
+    }
+    setState(() {});
+  }
+
+  void _cancel(PointerCancelEvent event) {
+    if (!mounted) return;
+    if (_pointers.remove(event.pointer) != null) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Toque para pular, toque duas vezes para pulo duplo e deslize para dar dash',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: _cancel,
+        child: CustomPaint(
+          painter: _TouchPulsePainter(
+            points: [for (final p in _pointers.values) p.current],
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+}
+
+class _TouchPulsePainter extends CustomPainter {
+  const _TouchPulsePainter({required this.points});
+
+  final List<Offset> points;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final fill = Paint()..color = SettingsColors.accent.withValues(alpha: 0.14);
+    final ring = Paint()
+      ..color = SettingsColors.accent.withValues(alpha: 0.34)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final p in points) {
+      canvas.drawCircle(p, 26, fill);
+      canvas.drawCircle(p, 26, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TouchPulsePainter old) =>
+      old.points.length != points.length ||
+      !listEquals(old.points, points);
 }

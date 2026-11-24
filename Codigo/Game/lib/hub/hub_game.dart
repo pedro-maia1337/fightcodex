@@ -7,7 +7,8 @@ import 'package:flame/game.dart';
 import 'package:flame/sprite.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueNotifier, defaultTargetPlatform, kDebugMode;
 import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
@@ -81,6 +82,7 @@ class HubGame extends FlameGame
   HubGame({
     this.onDialogAction,
     this.onReturnToMenu,
+    this.onEndingCredits,
     this.quizRepository = const QuizRepository(),
     this.perfilRepository = const PerfilRepository(),
     ProgressionService? progression,
@@ -91,6 +93,7 @@ class HubGame extends FlameGame
 
   final void Function(DialogAction action)? onDialogAction;
   final VoidCallback? onReturnToMenu;
+  final VoidCallback? onEndingCredits;
   final QuizRepository quizRepository;
   final PerfilRepository perfilRepository;
   final ProgressionService progression;
@@ -124,7 +127,7 @@ class HubGame extends FlameGame
   /// Celular interativo estilo GTA V aberto no canto inferior direito (tecla E).
   final ValueNotifier<bool> phoneOpen = ValueNotifier(false);
 
-  /// Cutscene de abertura (briefing com o Theldo + entrada na faculdade).
+  /// Cutscene de abertura (briefing com o Felipe Belém + entrada na faculdade).
   final ValueNotifier<HubIntroCutsceneController?> introCutscene = ValueNotifier(null);
 
   /// Cutscene final de formatura no teatro após zerar o FightCodex.
@@ -425,7 +428,7 @@ class HubGame extends FlameGame
 
   Future<void> _reconcileEarnedAchievements({int? skipPeriod}) async {
     const repo = ConquistaRepository();
-    const profByPeriod = {1: 'Theldo', 2: 'Ilo', 3: 'Max', 4: 'Silvio'};
+    const profByPeriod = {1: 'Felipe Belém', 2: 'Ilo', 3: 'Max', 4: 'Silvio'};
     for (final entry in profByPeriod.entries) {
       final period = entry.key;
       final prof = entry.value;
@@ -444,12 +447,12 @@ class HubGame extends FlameGame
   }
 
   static String? _phaseIdForProfessor(String npcName) => switch (npcName) {
-        'Theldo' => logicaPhase.faseId,
+        'Felipe Belém' => logicaPhase.faseId,
         _ => hubZoneForNpc(npcName)?.faseId,
       };
 
   static int? _periodForProfessor(String npcName) => switch (npcName) {
-        'Theldo' => 1,
+        'Felipe Belém' => 1,
         'Ilo' => 2,
         'Max' => 3,
         'Silvio' => 4,
@@ -457,14 +460,14 @@ class HubGame extends FlameGame
       };
 
   static String? _previousProfessorFor(String npcName) => switch (npcName) {
-        'Ilo' => 'Theldo',
+        'Ilo' => 'Felipe Belém',
         'Max' => 'Ilo',
         'Silvio' => 'Max',
         _ => null,
       };
 
   static DialogAction? _bossActionForProfessor(String npcName) => switch (npcName) {
-        'Theldo' => DialogAction.fightLogicBoss,
+        'Felipe Belém' => DialogAction.fightLogicBoss,
         'Ilo' => DialogAction.fightLinkedListBoss,
         'Max' => DialogAction.fightBinaryTreeBoss,
         'Silvio' => DialogAction.fightGraphsBoss,
@@ -541,6 +544,27 @@ class HubGame extends FlameGame
     }
   }
 
+  /// Atalho de debug (apenas PC) para visualizar a cutscene de formatura e os créditos finais.
+  void debugTriggerGraduationCutscene() {
+    if (graduationCutscene.value != null) return;
+    dialog.value = null;
+    lesson.value = null;
+    quiz.value = null;
+    mapView.value = null;
+    achievementsOpen.value = false;
+    inventoryOpen.value = false;
+    phoneOpen.value = false;
+    _startGraduationCutscene();
+    final audio = _audio;
+    if (audio != null) {
+      unawaited(
+        audio.load(sfx: const {}, streams: const [_kGraduationMusic]).then((_) {
+          audio.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.2);
+        }),
+      );
+    }
+  }
+
   void _startGraduationCutscene() {
     graduationCutscene.value = HubGraduationController(
       character: SelectedCharacterService.instance.current,
@@ -549,7 +573,11 @@ class HubGame extends FlameGame
         _skipSaveOnRemove = true;
         unawaited(
           CampaignReset.resetForNewGame(quests: quests, clock: time).whenComplete(() {
-            onReturnToMenu?.call();
+            if (onEndingCredits != null) {
+              onEndingCredits!.call();
+            } else {
+              onReturnToMenu?.call();
+            }
           }),
         );
       },
@@ -1505,6 +1533,16 @@ class HubGame extends FlameGame
 
   @override
   KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.f9 &&
+        (kDebugMode || const bool.fromEnvironment('DEV_TOOLS')) &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      this.keysPressed.clear();
+      debugTriggerGraduationCutscene();
+      return KeyEventResult.handled;
+    }
     final grad = graduationCutscene.value;
     if (grad != null) {
       this.keysPressed.clear();

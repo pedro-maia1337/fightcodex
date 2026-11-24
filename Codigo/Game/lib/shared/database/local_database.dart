@@ -24,7 +24,7 @@ const List<String> kMigrations = [
   'V12__create_resposta.sql',
   'V13__insert_npc_max.sql',
   'V14__insert_perfil_default.sql',
-  'V15__insert_npc_theldo.sql',
+  'V15__insert_npc_felipe_belem.sql',
   'V16__insert_conquista_arvore_binaria.sql',
   'V17__insert_npc_silvio.sql',
   'V18__alter_pergunta_explicacao.sql',
@@ -48,6 +48,8 @@ const List<String> kMigrations = [
   'V36__insert_conquista_logica.sql',
   'V37__repair_npc_raphael_jamil.sql',
   'V38__insert_quest_achievements.sql',
+  'V39__dedupe_period_achievements.sql',
+  'V40__rename_professor_felipe_belem.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';
