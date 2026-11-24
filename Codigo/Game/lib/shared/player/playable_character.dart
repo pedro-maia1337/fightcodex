@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../save/save_slot_service.dart';
+
 class PlayableCharacter {
   const PlayableCharacter({
     required this.id,
@@ -88,14 +90,20 @@ class SelectedCharacterService extends ChangeNotifier {
   static final SelectedCharacterService instance = SelectedCharacterService._();
   static const String _storageKey = 'player.character.id';
 
+  String get _scopedKey => SaveSlotService.instance.key(_storageKey);
+
   PlayableCharacter _current = kPlayableCharacters.first;
   PlayableCharacter get current => _current;
 
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final id = prefs.getString(_storageKey);
-      if (id == null) return;
+      final id = prefs.getString(_scopedKey);
+      if (id == null) {
+        _current = kPlayableCharacters.first;
+        notifyListeners();
+        return;
+      }
       for (final c in kPlayableCharacters) {
         if (c.id == id) {
           _current = c;
@@ -115,6 +123,12 @@ class SelectedCharacterService extends ChangeNotifier {
     unawaited(_save());
   }
 
+  Future<void> selectAndSave(PlayableCharacter character) async {
+    _current = character;
+    notifyListeners();
+    await _save();
+  }
+
   void reset() {
     _current = kPlayableCharacters.first;
     notifyListeners();
@@ -123,7 +137,7 @@ class SelectedCharacterService extends ChangeNotifier {
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, _current.id);
+      await prefs.setString(_scopedKey, _current.id);
     } catch (_) {}
   }
 }

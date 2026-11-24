@@ -8,11 +8,11 @@ import '../settings/settings_screen.dart';
 import '../shared/audio/menu_music.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../sobre/sobre_screen.dart';
-import 'character_select_screen.dart';
 import 'how_to_play_screen.dart';
 import 'menu_assets.dart';
 import 'menu_layout.dart';
 import 'menu_pixel_text.dart';
+import 'save_slots_screen.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key, this.onPlay, this.onExit});
@@ -49,7 +49,7 @@ class _MenuScreenState extends State<MenuScreen> {
       callback();
       return;
     }
-    Navigator.of(context).pushNamed(CharacterSelectScreen.routeName);
+    Navigator.of(context).pushNamed(SaveSlotsScreen.routeName);
   }
 
   Future<void> _showHowToPlay(BuildContext context) async {

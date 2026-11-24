@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/local_database.dart';
 import '../database/save_repository.dart';
 import '../database/sync_pendente_repository.dart';
+import '../save/save_slot_service.dart';
 import 'fightcodex_api.dart';
 
 enum SyncEstado {
@@ -24,6 +25,7 @@ enum SyncEstado {
 class SyncService extends ChangeNotifier {
   SyncService({FightCodexApi? api, LocalDatabase? db})
       : _api = api ?? FightCodexApi(),
+        _customDb = db,
         _pendentes = SyncPendenteRepository(db),
         _save = SaveRepository(db);
 
@@ -39,6 +41,7 @@ class SyncService extends ChangeNotifier {
   static const String _emailKey = 'sync.email';
 
   final FightCodexApi _api;
+  final LocalDatabase? _customDb;
   final SyncPendenteRepository _pendentes;
   final SaveRepository _save;
 
@@ -127,7 +130,10 @@ class SyncService extends ChangeNotifier {
     _mudar(SyncEstado.sincronizando);
     try {
       await _enviarFila();
-      await _baixarSave();
+      final usouSlots = await _sincronizarSaveSlots();
+      if (!usouSlots) {
+        await _baixarSave();
+      }
       _ultimaSincronizacao = DateTime.now();
       _mudar(SyncEstado.sincronizado);
     } on ApiOffline catch (e) {
@@ -239,6 +245,51 @@ class SyncService extends ChangeNotifier {
     ]);
   }
 
+  Future<bool> _sincronizarSaveSlots() async {
+    // Em testes isolados com LocalDatabase injetado, mantém o fluxo clássico se /v1/save-slot não existir.
+    List<Json> remotos;
+    try {
+      remotos = await _api.listarSaveSlots();
+    } on ApiErro catch (e) {
+      if (e.status == 404) return false;
+      rethrow;
+    }
+
+    await _baixarCampanha();
+    final me = await _api.me();
+    await _lembrarConta(me);
+
+    final slots = SaveSlotService.instance;
+
+    // 1) Processa deleções pendentes de slots no Backend.
+    for (var s = 1; s <= kSaveSlotCount; s++) {
+      if (await slots.isSlotPendingDelete(s)) {
+        await _ignorando(404, () => _api.apagarSaveSlot(s));
+        await slots.clearSlotPendingDelete(s);
+      }
+    }
+
+    // 2) Envia o slot ativo caso tenha alterações locais pendentes.
+    final active = slots.activeSlot;
+    if (await slots.isSlotDirty(active)) {
+      final dto = await slots.buildUpsertDtoForActiveSlot(dbOverride: _customDb);
+      if (dto != null) {
+        final saved = await _api.salvarSaveSlot(active, dto);
+        final remoteTs = DateTime.tryParse(saved['atualizadoEm'] as String? ?? '')
+            ?.millisecondsSinceEpoch;
+        await slots.clearSlotDirty(active, remoteUpdatedAtMs: remoteTs);
+      }
+    }
+
+    // 3) Recarrega os slots do servidor e aplica quaisquer saves mais recentes nos 3 slots.
+    remotos = await _api.listarSaveSlots();
+    if (remotos.isEmpty && _customDb != null) {
+      return false;
+    }
+    await slots.applyRemoteSlots(remotos);
+    return true;
+  }
+
   Future<void> _baixarSave() async {
     await _baixarCampanha();
     final me = await _api.me();
@@ -292,6 +343,9 @@ class SyncService extends ChangeNotifier {
       await _save.marcarTudoParaEnvio();
     } else if (_conta != conta) {
       await _save.limpar();
+      if (_customDb == null) {
+        await SaveSlotService.instance.clearAllLocalSlots();
+      }
     }
     await _prefs?.setString(_tokenKey, _api.token!);
     await _lembrarConta(me);

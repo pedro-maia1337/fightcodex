@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/database/quiz_repository.dart';
 import '../../shared/player/playable_character.dart';
+import '../../shared/save/save_slot_service.dart';
 import '../npc_component.dart';
 
 class HubQuest {
@@ -547,6 +548,11 @@ class HubQuestService extends ChangeNotifier {
   static const String _hasItemKey = 'hub.quests.has_item';
   static const String _giverLastTierKey = 'hub.quests.giver_tiers';
 
+  String get _scopedCompletedKey => SaveSlotService.instance.key(_completedKey);
+  String get _scopedActiveKey => SaveSlotService.instance.key(_activeKey);
+  String get _scopedHasItemKey => SaveSlotService.instance.key(_hasItemKey);
+  String get _scopedGiverLastTierKey => SaveSlotService.instance.key(_giverLastTierKey);
+
   final PerfilRepository perfilRepository;
   final bool persist;
 
@@ -583,9 +589,9 @@ class HubQuestService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _completed
         ..clear()
-        ..addAll(prefs.getStringList(_completedKey) ?? const []);
+        ..addAll(prefs.getStringList(_scopedCompletedKey) ?? const []);
       _giverLastTier.clear();
-      for (final entry in prefs.getStringList(_giverLastTierKey) ?? const <String>[]) {
+      for (final entry in prefs.getStringList(_scopedGiverLastTierKey) ?? const <String>[]) {
         final sep = entry.lastIndexOf(':');
         if (sep <= 0) continue;
         final tier = int.tryParse(entry.substring(sep + 1));
@@ -593,9 +599,9 @@ class HubQuestService extends ChangeNotifier {
           _giverLastTier[entry.substring(0, sep)] = tier;
         }
       }
-      final activeId = prefs.getString(_activeKey);
+      final activeId = prefs.getString(_scopedActiveKey);
       _active = activeId == null ? null : _byId(activeId);
-      _hasItem = prefs.getBool(_hasItemKey) ?? false;
+      _hasItem = prefs.getBool(_scopedHasItemKey) ?? false;
       final chosenNpc = SelectedCharacterService.instance.current.npcName;
       if (_active == null ||
           _completed.contains(_active!.id) ||
@@ -738,10 +744,10 @@ class HubQuestService extends ChangeNotifier {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_completedKey);
-      await prefs.remove(_activeKey);
-      await prefs.remove(_hasItemKey);
-      await prefs.remove(_giverLastTierKey);
+      await prefs.remove(_scopedCompletedKey);
+      await prefs.remove(_scopedActiveKey);
+      await prefs.remove(_scopedHasItemKey);
+      await prefs.remove(_scopedGiverLastTierKey);
     } catch (_) {}
   }
 
@@ -749,17 +755,17 @@ class HubQuestService extends ChangeNotifier {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_completedKey, _completed.toList()..sort());
+      await prefs.setStringList(_scopedCompletedKey, _completed.toList()..sort());
       await prefs.setStringList(
-        _giverLastTierKey,
+        _scopedGiverLastTierKey,
         [for (final e in _giverLastTier.entries) '${e.key}:${e.value}']..sort(),
       );
       if (_active == null) {
-        await prefs.remove(_activeKey);
-        await prefs.remove(_hasItemKey);
+        await prefs.remove(_scopedActiveKey);
+        await prefs.remove(_scopedHasItemKey);
       } else {
-        await prefs.setString(_activeKey, _active!.id);
-        await prefs.setBool(_hasItemKey, _hasItem);
+        await prefs.setString(_scopedActiveKey, _active!.id);
+        await prefs.setBool(_scopedHasItemKey, _hasItem);
       }
     } catch (_) {}
   }

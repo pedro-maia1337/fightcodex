@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/local_database.dart';
 import '../database/progresso_repository.dart';
 import '../database/save_repository.dart';
+import '../save/save_slot_service.dart';
 
 class ProgressionService extends ChangeNotifier {
   ProgressionService({LocalDatabase? db, this.lembrarNoAparelho = true}) : _repo = ProgressoRepository(db);
@@ -136,6 +137,16 @@ class ProgressionService extends ChangeNotifier {
     if (_concluidas.add(idFase)) notifyListeners();
   }
 
+  /// Limpa o cache em memória (fases concluídas na sessão e áreas reveladas) e
+  /// recarrega tudo a partir do banco do slot atual.
+  Future<void> resetSession() async {
+    _sessao.clear();
+    _concluidas.clear();
+    _reveladas = null;
+    _carregado = false;
+    await recarregar();
+  }
+
   Future<Set<String>> reveladas() async {
     final memoria = _reveladas;
     if (memoria != null) return {...memoria};
@@ -143,7 +154,7 @@ class ProgressionService extends ChangeNotifier {
     if (lembrarNoAparelho) {
       try {
         final prefs = await SharedPreferences.getInstance();
-        lidas = {...?prefs.getStringList(_reveladasKey)};
+        lidas = {...?prefs.getStringList(SaveSlotService.instance.key(_reveladasKey))};
       } catch (e) {
         developer.log('áreas reveladas não lidas: $e', name: 'Progression');
       }
@@ -157,7 +168,7 @@ class ProgressionService extends ChangeNotifier {
     if (!lembrarNoAparelho) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_reveladasKey, ids.toList()..sort());
+      await prefs.setStringList(SaveSlotService.instance.key(_reveladasKey), ids.toList()..sort());
     } catch (e) {
       developer.log('áreas reveladas não gravadas: $e', name: 'Progression');
     }

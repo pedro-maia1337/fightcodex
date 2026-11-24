@@ -7,6 +7,7 @@ import '../database/conquista_repository.dart';
 import '../database/progresso_repository.dart';
 import '../player/player.dart';
 import '../progression/progression_service.dart';
+import '../save/save_slot_service.dart';
 import 'phase_definition.dart';
 
 /// The game a phase runs. Every phase's game extends this, so the app (and,
@@ -69,6 +70,7 @@ abstract class PhaseGame extends FlameGame {
         developer.log('Falha ao registrar a conquista', name: 'PhaseGame', error: e, stackTrace: st);
       }
     }
+    await SaveSlotService.instance.syncActiveSummaryFromState();
     this.resultado.value = resultado;
   }
 

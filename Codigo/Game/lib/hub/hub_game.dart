@@ -22,6 +22,7 @@ import '../shared/input/touch_input.dart';
 import '../shared/player/playable_character.dart';
 import '../shared/progression/campaign_reset.dart';
 import '../shared/progression/progression_service.dart';
+import '../shared/save/save_slot_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../shared/settings/held_keys.dart';
 import 'collision_map.dart';
@@ -235,13 +236,18 @@ class HubGame extends FlameGame
   double _posSaveTimer = 0;
   double? _lastSavedX;
   double? _lastSavedY;
+  bool _skipSaveOnRemove = false;
 
   static const String _kIntroSeenKey = 'hub.intro.seen';
   static const String _kPlayerPosXKey = 'hub.player.x';
   static const String _kPlayerPosYKey = 'hub.player.y';
 
+  String get _scopedIntroSeenKey => SaveSlotService.instance.key(_kIntroSeenKey);
+  String get _scopedPlayerPosXKey => SaveSlotService.instance.key(_kPlayerPosXKey);
+  String get _scopedPlayerPosYKey => SaveSlotService.instance.key(_kPlayerPosYKey);
+
   Future<void> savePlayerPosition() async {
-    if (!isLoaded || isIndoor) return;
+    if (!isLoaded || isIndoor || _skipSaveOnRemove) return;
     final px = player.position.x;
     final py = player.position.y;
     if (_lastSavedX != null &&
@@ -254,8 +260,8 @@ class HubGame extends FlameGame
     _lastSavedY = py;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_kPlayerPosXKey, px);
-      await prefs.setDouble(_kPlayerPosYKey, py);
+      await prefs.setDouble(_scopedPlayerPosXKey, px);
+      await prefs.setDouble(_scopedPlayerPosYKey, py);
     } catch (_) {}
   }
 
@@ -293,9 +299,9 @@ class HubGame extends FlameGame
     bool introAlreadySeen = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      introAlreadySeen = prefs.getBool(_kIntroSeenKey) ?? false;
-      final savedX = prefs.getDouble(_kPlayerPosXKey);
-      final savedY = prefs.getDouble(_kPlayerPosYKey);
+      introAlreadySeen = prefs.getBool(_scopedIntroSeenKey) ?? false;
+      final savedX = prefs.getDouble(_scopedPlayerPosXKey);
+      final savedY = prefs.getDouble(_scopedPlayerPosYKey);
       if (savedX != null && savedY != null) {
         final candidate = Vector2(savedX, savedY);
         final footRect = Rect.fromLTWH(
@@ -381,7 +387,10 @@ class HubGame extends FlameGame
       npc.ensureReachable();
     }
     _trackActiveQuestRoute();
+    await _reconcileEarnedAchievements(skipPeriod: completedPeriod);
     if (periodInfo != null) {
+      // Desbloqueia e persiste no banco imediatamente ao concluir o período.
+      _pendingPeriodAchievement = await const ConquistaRepository().unlock(periodInfo.achievementId);
       periodBanner.value = periodInfo;
     } else if (playGraduationCutscene) {
       _startGraduationCutscene();
@@ -389,7 +398,7 @@ class HubGame extends FlameGame
       unawaited(() async {
         try {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool(_kIntroSeenKey, true);
+          await prefs.setBool(_scopedIntroSeenKey, true);
         } catch (_) {}
       }());
       introCutscene.value = HubIntroCutsceneController(
@@ -397,11 +406,30 @@ class HubGame extends FlameGame
         onFinish: () => introCutscene.value = null,
       );
     }
+    unawaited(SaveSlotService.instance.syncActiveSummaryFromState(clock: time));
   }
+
+  Conquista? _pendingPeriodAchievement;
 
   static const String _kHubMusic = 'hub_medieval_theme.mp3';
   static const String _kGraduationMusic = 'graduation_theme.mp3';
   static const String _kPeriodFanfare = 'period_victory_fanfare.mp3';
+
+  Future<void> _reconcileEarnedAchievements({int? skipPeriod}) async {
+    const repo = ConquistaRepository();
+    final beaten = beatenPhaseCount;
+    for (var period = 1; period <= beaten && period <= 4; period++) {
+      if (period == skipPeriod) continue;
+      final info = kPeriodCompletionByNumber[period];
+      if (info != null) {
+        await repo.unlock(info.achievementId);
+      }
+    }
+    final completedQuests = quests.completed.length;
+    if (completedQuests >= 1) await repo.unlock('c2000001-7d3b-4e91-8a52-6c0f9e2b4d01');
+    if (completedQuests >= 5) await repo.unlock('c2000002-7d3b-4e91-8a52-6c0f9e2b4d02');
+    if (completedQuests >= 10) await repo.unlock('c2000003-7d3b-4e91-8a52-6c0f9e2b4d03');
+  }
 
   void setPeriodBannerZoom(double factor) {
     camera.viewfinder.zoom = kZoom * (1.0 + 0.42 * factor.clamp(0.0, 1.0));
@@ -411,10 +439,15 @@ class HubGame extends FlameGame
     final finished = periodBanner.value;
     camera.viewfinder.zoom = kZoom;
     periodBanner.value = null;
-    if (finished != null) {
+    if (_pendingPeriodAchievement != null) {
+      unlockedAchievement.value = _pendingPeriodAchievement;
+      _pendingPeriodAchievement = null;
+      unawaited(SaveSlotService.instance.syncActiveSummaryFromState(clock: time));
+    } else if (finished != null) {
       unawaited(
         const ConquistaRepository().unlock(finished.achievementId).then((conquista) {
           if (conquista != null) unlockedAchievement.value = conquista;
+          return SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
         }),
       );
     }
@@ -431,6 +464,7 @@ class HubGame extends FlameGame
       character: SelectedCharacterService.instance.current,
       onFinish: () {
         graduationCutscene.value = null;
+        _skipSaveOnRemove = true;
         unawaited(
           CampaignReset.resetForNewGame(quests: quests, clock: time).whenComplete(() {
             onReturnToMenu?.call();
@@ -455,8 +489,11 @@ class HubGame extends FlameGame
   @override
   void onRemove() {
     progression.removeListener(_onProgression);
-    unawaited(savePlayerPosition());
-    unawaited(time.save());
+    if (!_skipSaveOnRemove) {
+      unawaited(savePlayerPosition());
+      unawaited(time.save());
+      unawaited(SaveSlotService.instance.syncActiveSummaryFromState(clock: time));
+    }
     _audio?.dispose();
     super.onRemove();
   }
@@ -793,11 +830,14 @@ class HubGame extends FlameGame
       return;
     }
     if (atIndoorExit.value) atIndoorExit.value = false;
+    // Infla a área dos pés em 8px do mapa para detectar prédios encostados,
+    // já que a colisão impede que o jogador sobreponha os pixels opacos do prédio.
+    final probe = mapFeet.inflate(8);
     final hit = collision?.buildingTouchingRect(
-      mapFeet.left,
-      mapFeet.top,
-      mapFeet.right,
-      mapFeet.bottom,
+      probe.left,
+      probe.top,
+      probe.right,
+      probe.bottom,
     );
     if (nearBuilding.value != hit) {
       nearBuilding.value = hit;
@@ -1096,17 +1136,22 @@ class HubGame extends FlameGame
               unawaited(
                 quests.completeActive(unlockedTier: beatenPhaseCount).then((_) async {
                   final count = quests.completed.length;
-                  final achievementId = switch (count) {
-                    >= 10 => 'c2000003-7d3b-4e91-8a52-6c0f9e2b4d03',
-                    >= 5 => 'c2000002-7d3b-4e91-8a52-6c0f9e2b4d02',
-                    >= 1 => 'c2000001-7d3b-4e91-8a52-6c0f9e2b4d01',
-                    _ => null,
-                  };
-                  if (achievementId == null) return;
-                  final conquista = await const ConquistaRepository().unlock(achievementId);
-                  if (conquista != null) {
-                    unlockedAchievement.value = conquista;
+                  const milestones = [
+                    (1, 'c2000001-7d3b-4e91-8a52-6c0f9e2b4d01'),
+                    (5, 'c2000002-7d3b-4e91-8a52-6c0f9e2b4d02'),
+                    (10, 'c2000003-7d3b-4e91-8a52-6c0f9e2b4d03'),
+                  ];
+                  Conquista? latestUnlocked;
+                  for (final (threshold, id) in milestones) {
+                    if (count >= threshold) {
+                      final c = await const ConquistaRepository().unlock(id);
+                      if (c != null) latestUnlocked = c;
+                    }
                   }
+                  if (latestUnlocked != null) {
+                    unlockedAchievement.value = latestUnlocked;
+                  }
+                  await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
                 }),
               );
             }

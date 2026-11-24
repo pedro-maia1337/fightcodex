@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/save/save_slot_service.dart';
 import '../phone/hub_shop.dart';
 
 class InventoryItem {
@@ -75,6 +76,10 @@ class HubInventoryService extends ChangeNotifier {
   static const String _equippedKey = 'hub.inventory.equipped_sword';
   static const String _consumedHpKey = 'hub.inventory.consumed_hp';
 
+  String get _scopedStorageKey => SaveSlotService.instance.key(_storageKey);
+  String get _scopedEquippedKey => SaveSlotService.instance.key(_equippedKey);
+  String get _scopedConsumedHpKey => SaveSlotService.instance.key(_consumedHpKey);
+
   final bool persist;
   final List<InventoryItem> _items = [];
   String? _equippedSwordId;
@@ -96,19 +101,18 @@ class HubInventoryService extends ChangeNotifier {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
+      _items.clear();
+      final raw = prefs.getString(_scopedStorageKey);
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
-          _items
-            ..clear()
-            ..addAll(decoded.map(InventoryItem.fromJson).whereType<InventoryItem>());
+          _items.addAll(decoded.map(InventoryItem.fromJson).whereType<InventoryItem>());
         }
       }
-      final savedSword = prefs.getString(_equippedKey);
+      final savedSword = prefs.getString(_scopedEquippedKey);
       _equippedSwordId =
           savedSword != null && _items.any((e) => e.id == savedSword) ? savedSword : null;
-      _consumedHpBonus = (prefs.getInt(_consumedHpKey) ?? 0).clamp(0, kMaxBonusHp);
+      _consumedHpBonus = (prefs.getInt(_scopedConsumedHpKey) ?? 0).clamp(0, kMaxBonusHp);
       _syncBonuses();
       notifyListeners();
     } catch (_) {}
@@ -231,9 +235,9 @@ class HubInventoryService extends ChangeNotifier {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_storageKey);
-      await prefs.remove(_equippedKey);
-      await prefs.remove(_consumedHpKey);
+      await prefs.remove(_scopedStorageKey);
+      await prefs.remove(_scopedEquippedKey);
+      await prefs.remove(_scopedConsumedHpKey);
     } catch (_) {}
   }
 
@@ -241,13 +245,13 @@ class HubInventoryService extends ChangeNotifier {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
+      await prefs.setString(_scopedStorageKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
       if (_equippedSwordId == null) {
-        await prefs.remove(_equippedKey);
+        await prefs.remove(_scopedEquippedKey);
       } else {
-        await prefs.setString(_equippedKey, _equippedSwordId!);
+        await prefs.setString(_scopedEquippedKey, _equippedSwordId!);
       }
-      await prefs.setInt(_consumedHpKey, _consumedHpBonus);
+      await prefs.setInt(_scopedConsumedHpKey, _consumedHpBonus);
     } catch (_) {}
   }
 }

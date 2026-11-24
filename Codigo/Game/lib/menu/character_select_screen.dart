@@ -13,6 +13,7 @@ import '../hub/hub_screen.dart';
 import '../settings/settings_widgets.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/player/playable_character.dart';
+import '../shared/save/save_slot_service.dart';
 import '../shared/settings/game_settings.dart';
 import '../sobre/sobre_assets.dart';
 import 'menu_assets.dart';
@@ -58,11 +59,22 @@ class _CharacterSelectScreenState extends State<CharacterSelectScreen> {
     setState(() => _selected = clamped);
   }
 
-  void _confirm() {
+  bool _starting = false;
+
+  Future<void> _confirm() async {
+    if (_starting) return;
+    _starting = true;
     final chosen = kPlayableCharacters[_selected];
-    SelectedCharacterService.instance.select(chosen);
     UiSounds.instance.play(UiSound.confirm);
-    Navigator.of(context).pushReplacementNamed(HubScreen.routeName);
+    await SaveSlotService.instance.startNewGameInSlot(
+      SaveSlotService.instance.activeSlot,
+      chosen,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      HubScreen.routeName,
+      (route) => route.isFirst,
+    );
   }
 
   void _back() {

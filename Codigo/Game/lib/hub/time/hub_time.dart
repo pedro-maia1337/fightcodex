@@ -6,6 +6,8 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/save/save_slot_service.dart';
+
 /// Minutos de jogo que passam por segundo real.
 const double kHubTimeScale = 1;
 
@@ -107,6 +109,9 @@ class HubClock extends ValueNotifier<HubTime> {
   static const String _dayKey = 'hub.clock.day';
   static const String _minutesKey = 'hub.clock.minutes';
 
+  String get _scopedDayKey => SaveSlotService.instance.key(_dayKey);
+  String get _scopedMinutesKey => SaveSlotService.instance.key(_minutesKey);
+
   /// Salva automaticamente a cada 10 minutos de jogo para não sobrecarregar o disco.
   static const int kAutoSaveInterval = 10;
 
@@ -125,9 +130,15 @@ class HubClock extends ValueNotifier<HubTime> {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedDay = prefs.getInt(_dayKey);
-      final savedMinutes = prefs.getDouble(_minutesKey);
-      if (savedDay == null || savedMinutes == null) return;
+      final savedDay = prefs.getInt(_scopedDayKey);
+      final savedMinutes = prefs.getDouble(_scopedMinutesKey);
+      if (savedDay == null || savedMinutes == null) {
+        _day = 0;
+        _minutes = 8 * 60.0;
+        _lastSavedMinute = 8 * 60;
+        _publish();
+        return;
+      }
       _day = savedDay.clamp(0, kHubWeekDays - 1);
       _minutes = savedMinutes.clamp(kHubDayStart, kHubDayEnd - 1);
       _lastSavedMinute = _minutes.floor();
@@ -143,8 +154,8 @@ class HubClock extends ValueNotifier<HubTime> {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_dayKey);
-      await prefs.remove(_minutesKey);
+      await prefs.remove(_scopedDayKey);
+      await prefs.remove(_scopedMinutesKey);
     } catch (_) {}
   }
 
@@ -152,8 +163,8 @@ class HubClock extends ValueNotifier<HubTime> {
     if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_dayKey, _day);
-      await prefs.setDouble(_minutesKey, _minutes);
+      await prefs.setInt(_scopedDayKey, _day);
+      await prefs.setDouble(_scopedMinutesKey, _minutes);
       _lastSavedMinute = _minutes.floor();
     } catch (_) {}
   }

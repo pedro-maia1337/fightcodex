@@ -85,6 +85,17 @@ class FightCodexApi {
 
   Future<List<Json>> fases() async => ((await _send('GET', '/v1/fase') as List?) ?? const []).cast<Json>();
 
+  Future<List<Json>> listarSaveSlots() async =>
+      ((await _send('GET', '/v1/save-slot') as List?) ?? const []).cast<Json>();
+
+  Future<Json> buscarSaveSlot(int slot) async =>
+      await _send('GET', '/v1/save-slot/$slot') as Json;
+
+  Future<Json> salvarSaveSlot(int slot, Json body) async =>
+      await _send('PUT', '/v1/save-slot/$slot', body: body) as Json;
+
+  Future<void> apagarSaveSlot(int slot) => _send('DELETE', '/v1/save-slot/$slot');
+
   Future<List<Json>> _listarTudo(String path) async {
     final itens = <Json>[];
     for (var pagina = 0;; pagina++) {

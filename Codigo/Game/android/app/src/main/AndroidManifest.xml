@@ -4,6 +4,8 @@
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:label="FightCodex"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

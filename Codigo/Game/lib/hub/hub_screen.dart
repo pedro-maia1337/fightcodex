@@ -24,6 +24,7 @@ import '../shared/input/touch_input.dart';
 import '../shared/phases/phase_complete_overlay.dart';
 import '../shared/phases/phase_game.dart';
 import '../shared/progression/progression_service.dart';
+import '../shared/save/save_slot_service.dart';
 import '../shared/sync/sync_service.dart';
 import '../shared/phases/phase_definition.dart';
 import 'achievements/achievement_wall.dart';
@@ -88,6 +89,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
       if (_game case final HubGame hub) {
         unawaited(hub.savePlayerPosition());
         unawaited(hub.time.save());
+        unawaited(SaveSlotService.instance.syncActiveSummaryFromState(clock: hub.time));
       }
     }
   }
@@ -209,6 +211,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
     setState(() => _game = _newHub(playGraduation: beatFinalBoss, completedPeriod: completedPeriod));
+    unawaited(SaveSlotService.instance.syncActiveSummaryFromState(completed: beatFinalBoss ? true : null));
     unawaited(SyncService.instance.sincronizar());
   }
 
@@ -262,7 +265,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             ),
           if (_game case final HubGame hub)
             Positioned(
-              bottom: 24,
+              bottom: 32,
               left: 0,
               right: 0,
               child: SafeArea(

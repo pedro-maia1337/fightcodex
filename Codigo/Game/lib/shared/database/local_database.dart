@@ -51,7 +51,7 @@ const List<String> kMigrations = [
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';
-const String _kDatabaseName = 'fightcodex.db';
+const String _kDefaultDatabaseName = 'fightcodex.db';
 
 class LocalDatabase {
   LocalDatabase._();
@@ -62,9 +62,50 @@ class LocalDatabase {
 
   static final LocalDatabase instance = LocalDatabase._();
 
+  static String databaseNameForSlot(int slot) => 'fightcodex_slot$slot.db';
+
+  String _databaseName = _kDefaultDatabaseName;
   Future<Database?>? _opening;
 
+  String get databaseName => _databaseName;
+
   Future<Database?> get database => _opening ??= _open();
+
+  /// Troca o arquivo SQLite ativo (um banco isolado por slot de save).
+  Future<void> useDatabase(String dbName) async {
+    if (_databaseName == dbName && _opening != null) return;
+    final previous = _opening;
+    _opening = null;
+    _databaseName = dbName;
+    if (previous != null) {
+      try {
+        final db = await previous;
+        await db?.close();
+      } catch (_) {}
+    }
+  }
+
+  /// Remove o arquivo SQLite de um slot (usado ao apagar um save ou iniciar novo jogo).
+  Future<void> deleteDatabaseFile(String dbName) async {
+    if (_databaseName == dbName) {
+      final previous = _opening;
+      _opening = null;
+      if (previous != null) {
+        try {
+          final db = await previous;
+          await db?.close();
+        } catch (_) {}
+      }
+    }
+    final factory = platformDatabaseFactory();
+    if (factory == null) return;
+    try {
+      final path = p.join(await platformDatabasesPath(factory), dbName);
+      await factory.deleteDatabase(path);
+    } catch (e, st) {
+      developer.log('Falha ao apagar o banco $dbName', name: 'LocalDatabase', error: e, stackTrace: st);
+    }
+  }
 
   Future<Database?> _open() async {
     final factory = platformDatabaseFactory();
@@ -73,7 +114,7 @@ class LocalDatabase {
       return null;
     }
     try {
-      final path = p.join(await platformDatabasesPath(factory), _kDatabaseName);
+      final path = p.join(await platformDatabasesPath(factory), _databaseName);
       return await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
