@@ -6,6 +6,7 @@ import 'package:linked_list_first_phase/phases/binary_tree/binary_tree_game.dart
 import 'package:linked_list_first_phase/phases/grafos/grafos_game.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
 import 'package:linked_list_first_phase/phases/logica/logica_game.dart';
+import 'package:linked_list_first_phase/phases/logica/world/bridge_arena.dart';
 import 'package:linked_list_first_phase/shared/mobs/phase_mob.dart';
 
 void main() {
@@ -98,10 +99,17 @@ void main() {
     await game.world.add(mob);
     game.update(1 / 60);
 
+    // Surge parado (intro de spawn) e só depois começa a se mover.
     final startX = mob.position.x;
+    expect(mob.isSpawning, isTrue);
     for (var i = 0; i < 15; i++) {
       game.update(1 / 60);
     }
+    expect(mob.position.x, closeTo(startX, 1e-3));
+    for (var i = 0; i < 40; i++) {
+      game.update(1 / 60);
+    }
+    expect(mob.isSpawning, isFalse);
     expect(mob.position.x, isNot(closeTo(startX, 1e-3)));
 
     final initialHp = mob.hp;
@@ -112,5 +120,58 @@ void main() {
       mob.takeDamage(1, fromX: game.player.position.x);
     }
     expect(mob.state, MobState.death);
+  });
+
+  test('mob strike area ends at the tip of the attack art (no hits from afar)', () async {
+    final game = LogicaGame();
+    game.onGameResize(Vector2(1280, 720));
+    // ignore: invalid_use_of_internal_member
+    await game.load();
+    // ignore: invalid_use_of_internal_member
+    game.mount();
+    await game.ready();
+
+    final player = game.player;
+    final reach = kBugSintaxeSpec.worldReach;
+    final mob = PhaseMob(
+      spec: kBugSintaxeSpec,
+      player: player,
+      position: Vector2(player.position.x - 200, player.position.y),
+      minX: player.position.x - 200,
+      maxX: player.position.x - 200,
+    );
+    await game.world.add(mob);
+    game.update(1 / 60);
+
+    // Virado para a direita: o golpe vai do quadril até a ponta da arte.
+    final strike = mob.strikeRect;
+    expect(strike.left, greaterThanOrEqualTo(mob.position.x));
+    expect(strike.right, closeTo(mob.position.x + reach, 1e-6));
+    // Altura limitada ao corpo do mob: pular por cima escapa do golpe.
+    expect(strike.bottom, mob.position.y);
+    expect(mob.position.y - strike.top, lessThan(80));
+    // A 200 px o golpe nunca chega no jogador.
+    expect(strike.right, lessThan(player.position.x - 17));
+  });
+
+  test('logica mobs never spawn on the Sentinel floor', () async {
+    final game = LogicaGame();
+    game.onGameResize(Vector2(1280, 720));
+    // ignore: invalid_use_of_internal_member
+    await game.load();
+    // ignore: invalid_use_of_internal_member
+    game.mount();
+    await game.ready();
+
+    const centerLeft = LogicBridgeArena.centerX - LogicBridgeArena.centerWidth / 2;
+    const centerRight = LogicBridgeArena.centerX + LogicBridgeArena.centerWidth / 2;
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final point = game.mobSpawner.spawnProvider(attempt);
+      expect(point, isNotNull);
+      final x = point!.position.x;
+      expect(x < centerLeft || x > centerRight, isTrue, reason: 'x=$x');
+      expect(point.minX < centerLeft || point.minX > centerRight, isTrue);
+      expect(point.maxX < centerLeft || point.maxX > centerRight, isTrue);
+    }
   });
 }

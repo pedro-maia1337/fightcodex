@@ -16,6 +16,7 @@ import 'package:flame/components.dart';
 
 import '../boss/sentinel_config.dart';
 import '../code/code_programs.dart';
+import '../fx/attack_fx.dart';
 import '../fx/logic_fx.dart';
 import '../fx/logica_clips.dart';
 import '../fx/projectile_fx.dart';
@@ -25,9 +26,11 @@ import '../world/bridge_arena.dart';
 import '../world/code_rune.dart';
 import 'sentinel_attack.dart';
 
-/// O disparo do `while`: sai do peito com um clarão, acelera, deixa um
-/// rastro que afina e esfria, solta brasas e estoura no jogador ou no chão
-/// (os níveis de baixo: as pontes suspensas não seguram o tiro).
+/// O disparo do `while`: sai do peito com um clarão e um "pop" de escala,
+/// acelera, com um núcleo branco-quente que pulsa dentro de um halo de
+/// magma e faíscas girando, solta brasas e estoura no jogador ou no chão
+/// (os níveis de baixo: as pontes suspensas não seguram o tiro). Sem a
+/// fita de rastro: a cauda é só a da própria arte e as brasas.
 class WhileBolt extends PositionComponent {
   WhileBolt({
     required Vector2 position,
@@ -46,12 +49,17 @@ class WhileBolt extends PositionComponent {
   double _age = 0;
   double _emberClock = 0;
   SpriteAnimationComponent? _sprite;
-  final TrailRibbon _trail = TrailRibbon(
-    head: logicAmber,
-    tail: logicMagma,
-    width: 15,
-  );
   final Paint _glow = Paint()..blendMode = BlendMode.plus;
+  final Paint _spike = Paint()
+    ..blendMode = BlendMode.plus
+    ..strokeCap = StrokeCap.round;
+
+  /// Escala de entrada: nasce em 35% e passa um pouco do tamanho cheio.
+  double get _pop {
+    if (_age >= 0.12) return 1;
+    final k = _age / 0.12;
+    return 0.35 + 0.65 * k + 0.18 * math.sin(k * math.pi);
+  }
 
   /// Escala da arte do tiro (77x22 na folha).
   static const double artScale = 1.9;
@@ -73,7 +81,6 @@ class WhileBolt extends PositionComponent {
     sprite.position = -direction * (LogicaClip.bolt.width * artScale * 0.3);
     _sprite = sprite;
     await add(sprite);
-    _trail.push(position);
   }
 
   @override
@@ -83,23 +90,23 @@ class WhileBolt extends PositionComponent {
     _age += dt;
     final before = position.y;
     position += velocity * dt;
-    _trail.push(position);
-    // Um leve estica-e-encolhe no sentido do voo.
-    final pulse = 1 + 0.07 * math.sin(_age * 34);
-    _sprite?.scale = Vector2(pulse, 2 - pulse);
+    // Nasce pequeno e "estoura" para o tamanho cheio; depois estica e
+    // encolhe no sentido do voo.
+    final pulse = 1 + 0.09 * math.sin(_age * 34);
+    _sprite?.scale = Vector2(pulse * _pop, (2 - pulse) * _pop);
     _emberClock -= dt;
     if (_emberClock <= 0) {
-      _emberClock = 0.035;
+      _emberClock = 0.05;
       context.world.add(
         SparkBurst(
-          position: position - direction * 10,
+          position: position - direction * 14,
           color: logicMagma,
           hotColor: logicAmberHot,
           count: 2,
-          speed: 70,
+          speed: 55,
           spread: math.pi * 2,
-          gravity: -60,
-          life: 0.32,
+          gravity: -40,
+          life: 0.26,
           priority: logicPriorityProjectile - 1,
         ),
       );
@@ -135,7 +142,7 @@ class WhileBolt extends PositionComponent {
     final tops = <double>[
       if ((x - LogicBridgeArena.centerX).abs() <= LogicBridgeArena.centerWidth / 2)
         logicFloorTop,
-      for (final p in [...arena.refuges, for (final b in arena.banks) ...b.platforms])
+      for (final p in arena.platforms)
         if (p.isSolid && !p.suspended && x >= p.position.x && x <= p.position.x + p.size.x)
           p.position.y,
     ];
@@ -178,33 +185,54 @@ class WhileBolt extends PositionComponent {
           angle: ground ? -math.pi / 2 : math.atan2(-direction.y, -direction.x),
           life: 0.4,
         ),
-      );
-    if (ground) {
-      context.world.add(
+      )
+      ..add(
         ShockRing(
           position: at,
-          color: logicAmber,
-          width: 110,
-          height: 22,
+          color: hitPlayer ? logicDanger : logicAmber,
+          width: ground ? 130 : 90,
+          height: ground ? 24 : 60,
+          thickness: 4,
           duration: 0.3,
+          priority: logicPriorityImpactFx,
         ),
       );
-    }
     if (hitPlayer) context.audio.boltHit();
     removeFromParent();
   }
 
   @override
   void render(Canvas canvas) {
-    _trail.render(canvas, position);
-    // Halo quente em volta da cabeça.
-    final r = 30 + 4 * math.sin(_age * 22);
-    _glow.shader = Gradient.radial(Offset.zero, r, [
-      logicAmberHot.withValues(alpha: 0.55),
-      logicAmber.withValues(alpha: 0.2),
+    final pop = _pop;
+    final flicker = math.sin(_age * 22);
+    // Halo de magma, largo e fraco.
+    final outer = (38 + 5 * flicker) * pop;
+    _glow.shader = Gradient.radial(Offset.zero, outer, [
+      logicMagma.withValues(alpha: 0.4),
+      logicMagma.withValues(alpha: 0.12),
+      logicMagma.withValues(alpha: 0),
+    ], const [0, 0.45, 1]);
+    canvas.drawCircle(Offset.zero, outer, _glow);
+    // Núcleo branco-quente que pulsa.
+    final core = (13 + 3 * math.sin(_age * 40)) * pop;
+    _glow.shader = Gradient.radial(Offset.zero, core, [
+      const Color(0xFFFFFFFF).withValues(alpha: 0.95),
+      logicAmberHot.withValues(alpha: 0.75),
       logicAmber.withValues(alpha: 0),
     ], const [0, 0.4, 1]);
-    canvas.drawCircle(Offset.zero, r, _glow);
+    canvas.drawCircle(Offset.zero, core, _glow);
+    _glow.shader = null;
+    // Quatro faíscas em cruz girando em volta da cabeça.
+    final spin = _age * 9;
+    for (var i = 0; i < 4; i++) {
+      final a = spin + i * math.pi / 2;
+      final u = Offset(math.cos(a), math.sin(a));
+      final reach = (i.isEven ? 24.0 : 16.0) * pop;
+      _spike
+        ..strokeWidth = i.isEven ? 2.5 : 1.8
+        ..color = logicAmberHot.withValues(alpha: 0.7);
+      canvas.drawLine(u * (core * 0.6), u * reach, _spike);
+    }
   }
 }
 
@@ -444,6 +472,9 @@ class WhileCrystalAttack extends _WhileBase {
 
   static const program = WhileProgram(WhileVariant.crystal);
 
+  /// O destaque do cristal laranja (a condição do laço).
+  LoopTargetMarker? marker;
+
   @override
   Future<void> onLoad() async {
     final ctx = context;
@@ -457,6 +488,15 @@ class WhileCrystalAttack extends _WhileBase {
       ..write('cristal_laranja', 'true');
     raiseShield();
     ctx.announce('while (cristal_laranja): golpeie o cristal!');
+    final crystal = ctx.arena.orangeCrystal;
+    crystal.hint = false;
+    marker = LoopTargetMarker(
+      target: () => crystal.position - Vector2(0, crystal.size.y / 2),
+      source: () => ctx.boss.corePosition,
+      camera: ctx.camera.camera,
+      label: 'GOLPEIE O CRISTAL',
+    );
+    await ctx.world.add(marker!);
     gun = BoltGun(
       context: ctx,
       warning: (t) => math.max(
@@ -492,19 +532,39 @@ class WhileCrystalAttack extends _WhileBase {
     }
     if (!ctx.arena.orangeActive) {
       ctx.board.write('cristal_laranja', 'false');
+      _dismissMarker();
       breakLoop('cristal_laranja = false: o laco acaba');
     }
+  }
+
+  void _dismissMarker() {
+    marker?.dismiss();
+    marker = null;
+    context.arena.orangeCrystal.hint = true;
+  }
+
+  @override
+  void cleanUp() {
+    super.cleanUp();
+    _dismissMarker();
   }
 }
 
 /// Onde a runa `x = x + 1` pode aparecer (no alcance da espada).
 const List<(double, double)> runeSpots = [
   (735, 600),
-  (925, 480),
-  (1085, 600),
-  (1315, 600),
-  (1475, 480),
+  (930, 465),
+  // Nas pontes baixas (o chão central é da Sentinela).
+  (925, 685),
+  (1475, 685),
+  (1470, 465),
   (1670, 600),
+  // Nas pontes suspensas das pontas.
+  (395, 460),
+  (2005, 460),
+  // Nos degraus de pedra das pontas.
+  (555, 550),
+  (1845, 550),
 ];
 
 /// A runa num lugar longe do jogador (e diferente do atual).
@@ -534,6 +594,10 @@ class CounterLoop {
   CodeRune? rune;
   SpriteAnimationComponent? _glitch;
 
+  /// O destaque da runa `x = x + 1` (segue a runa quando ela muda de
+  /// lugar).
+  LoopTargetMarker? marker;
+
   bool get solved => !program.condition;
 
   Future<void> start() async {
@@ -545,6 +609,15 @@ class CounterLoop {
       caption: 'GOLPEIE (x < 3)',
     );
     await ctx.world.add(rune!);
+    final r = rune!;
+    marker = LoopTargetMarker(
+      target: () => r.position,
+      source: () => ctx.boss.corePosition,
+      camera: ctx.camera.camera,
+      label: 'GOLPEIE x = x + 1',
+      radius: 44,
+    );
+    await ctx.world.add(marker!);
     _glitch = ctx.clips.make(
       LogicaClip.glitchLoop,
       ctx.boss.position - Vector2(0, sentinelStandingWorldHeight + 45),
@@ -570,6 +643,8 @@ class CounterLoop {
       ),
     );
     if (solved) {
+      marker?.dismiss();
+      marker = null;
       r.solve(after: 0.6);
       ctx.audio.runeSolved();
       _glitch?.removeFromParent();
@@ -584,6 +659,8 @@ class CounterLoop {
   }
 
   void stop() {
+    marker?.dismiss();
+    marker = null;
     _glitch?.removeFromParent();
     _glitch = null;
     final r = rune;

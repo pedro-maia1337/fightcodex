@@ -41,6 +41,17 @@ const double sentinelDeflectRecoil = 14;
 /// Pausa entre um ataque e o próximo (e depois de um golpe que acertou).
 const double sentinelAttackGap = 0.9;
 
+/// Golpe de repulsão no fim do repouso: a Sentinela ergue o martelo por
+/// [sentinelRepelWindup] s e bate no próprio chão, arremessando para fora
+/// quem estiver na plataforma dela (sem dano). Depois, [sentinelRepelAfter]
+/// s até o próximo ataque.
+const double sentinelRepelWindup = 0.55;
+const double sentinelRepelAfter = 0.55;
+
+/// Altura extra do arco do arremesso para fora do chão dela: alto o
+/// bastante para passar por cima das pontes e pousar no refúgio.
+const double sentinelRepelRise = 200;
+
 /// Abaixo desta vida, no Ato III, ela entra na fúria final (os três
 /// ataques juntos).
 const int sentinelFuryHp = 6;
