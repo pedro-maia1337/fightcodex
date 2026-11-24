@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flame/components.dart';
 
 import '../../../hub/phone/hub_shop.dart';
@@ -1171,7 +1172,10 @@ class AttackDirector extends Component with GameTimeWaits {
     }
   }
 
+  /// Só em debug: em release, `print` vai para o logcat do Android de forma
+  /// síncrona e pesa no frame em que o ataque acontece.
   void _log(String message) {
+    if (!kDebugMode) return;
     developer.log(message, name: 'AttackDirector');
     // ignore: avoid_print
     print('[AttackDirector] $message');

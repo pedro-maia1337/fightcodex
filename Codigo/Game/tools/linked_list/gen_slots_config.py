@@ -45,7 +45,13 @@ DECK_Y = 690                     # tampo da doca = pé visível do boss
 # a borda. O vagão encosta no começo do tampo e cobre as correntes da doca
 # — a doca "engata" na cabeça da lista. A altura faz as correntes baterem
 # no corpo do vagão.
-SLOT0_TO_BOSS = 150
+# Ajuste: 130px (era 150). Com 150 sobrava um vão de ~10-20px entre o teto
+# do vagão da cabeça (52px à direita do centro) e o pilar frontal do tampo
+# da doca (nativo x=272 -> 2716px no mundo). Agora o vagão encosta na doca;
+# o player é impedido de subir no tampo por uma DockBarrier (ver
+# fx/dock_barrier.dart). A trilha inteira anda 20px junto, sem mudar o
+# espaçamento entre os vagões.
+SLOT0_TO_BOSS = 130
 # Vagão de 84px (corpo de 21 a 105px acima do chão): com o chão 100px abaixo
 # do tampo, as correntes da doca (30 e 66px abaixo do tampo) batem no corpo.
 SLOT0_GROUND_BELOW_DECK = 100

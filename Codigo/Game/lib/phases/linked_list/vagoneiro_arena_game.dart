@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
@@ -20,7 +22,6 @@ import '../../shared/fx/glow_light.dart';
 import '../../shared/fx/parallax_backdrop.dart';
 import '../../shared/fx/sprite_burst.dart';
 import '../../shared/hud/combat_hud.dart';
-import '../../shared/mobs/phase_mob.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
@@ -37,6 +38,7 @@ import 'config/arena_config.dart';
 import 'fx/ambient_light.dart';
 import 'fx/arena_cinematics.dart';
 import 'fx/boss_dock.dart';
+import 'fx/dock_barrier.dart';
 import 'fx/lava_floor.dart';
 import 'fx/overhead_rail.dart';
 import 'fx/boss_overheat_fx.dart';
@@ -49,6 +51,7 @@ import 'fx/list_plaques.dart';
 import 'fx/linked_list_particles.dart';
 import 'fx/wagon_fx_observer.dart';
 import 'linked_list_phase.dart';
+import 'linked_list_preload.dart';
 import 'player_tuning.dart';
 import 'track/linear_track.dart';
 import 'track/slot.dart';
@@ -152,7 +155,6 @@ class VagoneiroArenaGame extends PhaseGame
   /// player exist, since they read (and only read) both.
   late final CombatHud combatHud;
   late final AttackDirector attackDirector;
-  late final PhaseMobSpawner mobSpawner;
 
   /// Módulo 16 — the cinematic toolkit shared with binary_tree: the game
   /// clock (hit-stop / slow motion), the screen overlay (letterbox, cards,
@@ -227,7 +229,10 @@ class VagoneiroArenaGame extends PhaseGame
   Future<void> onLoad() async {
     images.prefix = 'assets/';
     arenaConfig = await ArenaConfig.load();
-    await audio.load();
+    // Decodifica já as imagens que a luta só usaria depois de começar
+    // (tremor/queda dos vagões, brasas, elo solto, partículas), em paralelo
+    // com o áudio, para o primeiro ataque de cada tipo não travar o frame.
+    await Future.wait([audio.load(), preloadLinkedListImages()]);
 
     // Módulo 12, item 5 ("leve zoom"): frame `view / arenaCameraZoom`.
     // Kept as `visibleGameSize` rather than a raw `zoom` value so Flame
@@ -378,7 +383,6 @@ class VagoneiroArenaGame extends PhaseGame
       movement: linkedListMovement,
       sword: linkedListSword,
       onSwordContact: (target) {
-        if (mobSpawner.handleSwordContact(target)) return;
         if (target is VagoneiroBoss) {
           attackDirector.resolvePlayerAttack();
         }
@@ -405,48 +409,6 @@ class VagoneiroArenaGame extends PhaseGame
     await add(cameraDirector);
 
     await _addCinematics();
-
-    mobSpawner = PhaseMobSpawner(
-      world: world,
-      player: player,
-      spec: kNoCorrompidoSpec,
-      maxAlive: 2,
-      initialDelay: 2.5,
-      staggerDelay: 2.6,
-      respawnDelay: 9.5,
-      isFightActive: () =>
-          !cinematics.introPlaying &&
-          attackDirector.autoSchedule &&
-          !boss.isDefeated &&
-          !player.controlsLocked,
-      isVictory: () => boss.isDefeated,
-      isSolidUnder: (pos) => track.slots.any((slot) {
-        final wagon = slot.vagao;
-        if (wagon == null || !wagon.isSolid) return false;
-        final halfW = wagon.size.x * 0.55;
-        return (pos.x - wagon.position.x).abs() <= halfW &&
-            (pos.y - wagon.platformTopY).abs() <= 24;
-      }),
-      spawnProvider: (attempt) {
-        final solidWagons = [
-          for (final slot in track.slots)
-            if (slot.vagao != null && slot.vagao!.isSolid) slot.vagao!,
-        ];
-        if (solidWagons.isEmpty) return null;
-        // Prefere vagões do meio da trilha para não nascer em cima do jogador.
-        final preferred = solidWagons.length > 2
-            ? solidWagons.sublist(1, solidWagons.length - 1)
-            : solidWagons;
-        final wagon = preferred[attempt % preferred.length];
-        final half = wagon.size.x * 0.36;
-        return MobSpawnPoint(
-          position: Vector2(wagon.position.x, wagon.platformTopY),
-          minX: wagon.position.x - half,
-          maxX: wagon.position.x + half,
-        );
-      },
-    );
-    await add(mobSpawner);
 
     // Suavização das texturas de tudo no mundo, menos o personagem.
     await add(TextureSmoothing(root: world));
@@ -728,6 +690,32 @@ class VagoneiroArenaGame extends PhaseGame
         thickness: thickness,
       ),
     );
+    // O vagão da cabeça encosta no tampo da doca; a barreira impede o
+    // player de seguir para cima dele (o tampo não é plataforma).
+    await world.add(
+      DockBarrier(
+        left: bossDock.position.x +
+            bossDockDeckFrontNativeX * bossDockRenderScale,
+        height: height,
+        onBump: _onDockBarrierBump,
+      ),
+    );
+  }
+
+  /// O player encostou na barreira da doca: faíscas no ponto de contato,
+  /// voltando para a trilha, e o mesmo "tinido" do elo rebatido.
+  void _onDockBarrierBump(Vector2 contact) {
+    world.add(
+      SparkSpray(
+        origin: contact,
+        angle: math.pi,
+        spread: math.pi / 2,
+        count: 10,
+        maxSpeed: 360,
+        lifetime: 0.35,
+      ),
+    );
+    audio.deflect();
   }
 
   /// The player's logical position in the list: the index of the slot
@@ -853,7 +841,6 @@ class VagoneiroArenaGame extends PhaseGame
     // The attack in flight is cancelled first, so it cannot land on the
     // restored track; then every hole the last fight left is refilled.
     attackDirector.restart();
-    mobSpawner.reset();
     boss.resetCombat();
     boss.restoreFullTrack();
     player.resetCombat();
@@ -1380,6 +1367,7 @@ class VagoneiroArenaGame extends PhaseGame
   }
 
   void _logLoadedArenaConfig() {
+    if (!kDebugMode) return;
     final buffer = StringBuffer()
       ..writeln('=== ArenaConfig loaded from $arenaConfigAssetPath ===')
       ..writeln(

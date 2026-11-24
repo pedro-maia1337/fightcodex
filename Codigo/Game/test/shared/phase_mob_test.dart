@@ -40,7 +40,7 @@ void main() {
     expect(deathFx.width, 1536);
   });
 
-  test('each phase registers its corresponding secondary boss mob spawner', () async {
+  test('each phase registers its secondary mob spawner (linked_list has none)', () async {
     final logica = LogicaGame();
     logica.onGameResize(Vector2(1280, 720));
     // ignore: invalid_use_of_internal_member
@@ -57,7 +57,8 @@ void main() {
     // ignore: invalid_use_of_internal_member
     linked.mount();
     await linked.ready();
-    expect(linked.mobSpawner.spec.id, 'no_corrompido');
+    // A fase da lista encadeada não tem mais mobs secundários.
+    expect(linked.children.whereType<PhaseMobSpawner>(), isEmpty);
 
     final tree = BinaryTreeGame();
     tree.onGameResize(Vector2(1280, 720));

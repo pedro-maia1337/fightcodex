@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 import 'dart:ui' show BlendMode, Canvas, Color, ColorFilter;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
@@ -851,8 +852,15 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     onOperation?.call('removerNo(slot[$index]) -> tremor -> falling');
     _log('removerNo($index) -> tremor started');
     vagao.playVagaoFantasmaSequence(() {
-      _log('removerNo($index) -> falling finished, clearing slot');
-      clearSlot(index);
+      // Um InserirNo pode ter relabelado a lista durante o tremor/queda e
+      // posto um vagão NOVO neste slot. Só limpa o slot se ele ainda é deste
+      // vagão — senão o vagão novo (sólido) sumiria sob o jogador.
+      if (identical(slot.vagao, vagao)) {
+        _log('removerNo($index) -> falling finished, clearing slot');
+        clearSlot(index);
+      } else {
+        vagao.removeFromParent();
+      }
     });
   }
 
@@ -924,6 +932,18 @@ class VagoneiroBoss extends SpriteAnimationComponent {
 
     final wasOccupied = [for (var i = 0; i < count; i++) occupied(i)];
 
+    // Vagões já em queda (RemoverNo em andamento) saem do slot agora: a
+    // queda continua só como visual, e o slot fica livre para o relabel.
+    // Antes eles continuavam registrados no slot, `occupySlot` era ignorado
+    // e o slot que deveria ganhar um vagão ficava vazio — o jogador era
+    // arremessado para lá e caía direto no buraco.
+    for (var i = 0; i < count; i++) {
+      final vagao = slots[i].vagao;
+      if (vagao != null && !vagao.isSolid) {
+        slots[i].vagao = null;
+      }
+    }
+
     // "Cai do fim da linha": the content at the far end has nowhere to be
     // relabelled to, so it falls instead of overflowing the track.
     if (wasOccupied[endIndex]) {
@@ -986,7 +1006,9 @@ class VagoneiroBoss extends SpriteAnimationComponent {
     }
   }
 
+  /// Só em debug (ver `AttackDirector._log`).
   void _log(String message) {
+    if (!kDebugMode) return;
     developer.log(message, name: 'VagoneiroBoss');
     // ignore: avoid_print
     print('[VagoneiroBoss] $message');

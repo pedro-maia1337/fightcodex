@@ -545,6 +545,51 @@ void main() {
           reason: 'the new node belongs at slot 0');
       expect(game.track.slotAt(5).vagao, isNull);
     });
+
+    test('a slot whose wagon is mid-fall is refilled by the relabel',
+        () async {
+      final game = await bootGame();
+      await settle(game);
+
+      // Slot 3 is falling (RemoverNo in progress) while 2 is solid, so the
+      // relabel must put 2's content into 3. Before the fix the falling
+      // wagon kept the slot, occupySlot(3) was ignored and slot 3 ended up
+      // an invisible hole the player was thrown into.
+      final falling = game.track.slotAt(3).vagao!;
+      falling.playFall(() {});
+      expect(falling.isSolid, isFalse);
+
+      game.boss.insertAtHead();
+
+      final refilled = game.track.slotAt(3).vagao;
+      expect(refilled, isNotNull);
+      expect(identical(refilled, falling), isFalse);
+      expect(refilled!.isSolid, isTrue);
+    });
+
+    test('a finished RemoverNo never clears a wagon relabelled into its slot',
+        () async {
+      final game = await bootGame();
+      await settle(game);
+
+      game.boss.removerNo(3);
+      final removed = game.track.slotAt(3).vagao!;
+      // Let the tremor end and the fall start, then shove the list.
+      while (removed.isSolid) {
+        game.update(1 / 60);
+        await Future<void>.delayed(Duration.zero);
+      }
+      game.boss.insertAtHead();
+      final replacement = game.track.slotAt(3).vagao;
+      expect(replacement, isNotNull);
+
+      // Run the fall to its end: its callback must not take the new wagon.
+      for (var i = 0; i < 120 && !removed.isRemoved; i++) {
+        game.update(1 / 60);
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(identical(game.track.slotAt(3).vagao, replacement), isTrue);
+    });
   });
 
   group('the operation HUD', () {
@@ -714,8 +759,8 @@ void main() {
       expect(cadenceFase1.telegraphMin, 1.2);
       expect(cadenceFase1.telegraphMax, 1.5);
 
-      // Phase 2 is "~30% mais rápido".
-      expect(cadenceFase2.interval / cadenceFase1.interval, closeTo(0.7, 1e-9));
+      // Phase 2 is "~22% mais rápido".
+      expect(cadenceFase2.interval / cadenceFase1.interval, closeTo(0.78, 1e-9));
 
       // What each phase permits, as the brief words it.
       expect(cadenceFase1.maxSimultaneousHoles, 1);

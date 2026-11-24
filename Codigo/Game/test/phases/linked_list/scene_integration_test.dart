@@ -9,6 +9,8 @@ import 'package:linked_list_first_phase/phases/linked_list/fx/boss_rim_light.dar
 import 'package:linked_list_first_phase/shared/fx/glow_light.dart';
 import 'package:linked_list_first_phase/phases/linked_list/vagoneiro_arena_game.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/boss_dock.dart';
+import 'package:linked_list_first_phase/phases/linked_list/fx/dock_barrier.dart';
+import 'package:linked_list_first_phase/phases/linked_list/linked_list_preload.dart';
 import 'package:linked_list_first_phase/phases/linked_list/wagon/chain_anchor.dart';
 import 'package:linked_list_first_phase/phases/linked_list/wagon/vagao.dart';
 import 'package:linked_list_first_phase/phases/linked_list/fx/linked_list_fx_config.dart';
@@ -196,6 +198,49 @@ void main() {
     // And the list itself is untouched: slot 0 is the head, slot 7 the tail.
     expect(game.track.slotAt(7).next, isNull);
     expect(game.track.slotAt(0).prev, isNull);
+  });
+
+  test('as imagens usadas só no meio da luta já estão no cache ao carregar',
+      () async {
+    await bootGame();
+    expect(linkedListDeferredImages, isNotEmpty);
+    for (final path in linkedListDeferredImages) {
+      expect(Flame.images.containsKey(path), isTrue, reason: path);
+    }
+  });
+
+  test('o vagão da cabeça encosta na doca e o player não sobe no tampo',
+      () async {
+    final game = await bootGame();
+    final dock = game.world.children.whereType<BossDock>().single;
+    final barrier = game.world.children.whereType<DockBarrier>().single;
+    final slot0 = game.track.slotAt(0);
+    final deckFront =
+        dock.position.x + bossDockDeckFrontNativeX * bossDockRenderScale;
+
+    // Sem vão: a borda do teto do vagão (172px de corpo nativo) alcança o
+    // pilar frontal do tampo.
+    final roofRight = slot0.x + 172 / 2 * vagaoDisplayScale;
+    expect(deckFront - roofRight, lessThan(4));
+    expect(barrier.position.x, closeTo(deckFront, 0.01));
+    // A barreira não come o colisor do vagão: dá para pisar nele inteiro
+    // até a borda (meia largura do pé do player = 25px).
+    expect(slot0.x + 25, lessThan(barrier.position.x));
+
+    // Empurrado para dentro do tampo, o player é devolvido para a trilha.
+    game.cinematics.skipIntro();
+    game.attackDirector.autoSchedule = false;
+    Future<void> settle(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        game.update(1 / 60);
+        await Future<void>.delayed(const Duration(milliseconds: 3));
+      }
+    }
+
+    await settle(60);
+    game.player.position.setValues(deckFront + 30, slot0.y - 300);
+    await settle(10);
+    expect(game.player.position.x, lessThan(deckFront));
   });
 
   test('the ambient tint is a low-opacity wash, not a repaint', () async {

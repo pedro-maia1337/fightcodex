@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import '../config/arena_config.dart';
 import 'slot.dart';
 
@@ -70,6 +72,7 @@ class LinearTrack {
   /// plus the terminal condition (`next == null`), so a circular regression
   /// would be visible immediately (repeated indices / index 0 recurring).
   void debugLogTraversal() {
+    if (!kDebugMode) return;
     final visited = traverseFromHead();
     final isLinear = visited.toSet().length == visited.length;
     final buffer = StringBuffer()
