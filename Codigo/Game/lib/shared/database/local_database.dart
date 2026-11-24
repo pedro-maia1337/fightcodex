@@ -47,6 +47,7 @@ const List<String> kMigrations = [
   'V35__insert_period_achievements.sql',
   'V36__insert_conquista_logica.sql',
   'V37__repair_npc_raphael_jamil.sql',
+  'V38__insert_quest_achievements.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

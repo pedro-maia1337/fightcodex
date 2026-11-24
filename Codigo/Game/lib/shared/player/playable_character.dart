@@ -14,6 +14,7 @@ class PlayableCharacter {
     required this.tagline,
     this.combatSpritesheetDir = 'shared/player/spritesheets',
     this.hubWalkDir = 'assetsPuc/player/walk/',
+    this.hubStudentSheetPath,
     this.portraitAsset,
     this.npcName,
     this.sheetSlug,
@@ -24,13 +25,16 @@ class PlayableCharacter {
   final String role;
   final String tagline;
 
-  /// Pasta das 16 spritesheets de combate (idle, walk, dash, pulos e ataques).
+  /// Pasta das 16 spritesheets de combate (forma heróica nas batalhas contra bosses).
   final String combatSpritesheetDir;
 
-  /// Pasta das 8 spritesheets de caminhada direcional no Hub da PUC.
+  /// Pasta das 8 spritesheets de caminhada direcional (fallback).
   final String hubWalkDir;
 
-  /// Retrato opcional; quando null usa o sprite de combate `idle_east.png`.
+  /// Spritesheet 4x3 (192x288) da versão estudante usada no campus (Hub).
+  final String? hubStudentSheetPath;
+
+  /// Retrato de exibição (seleção de personagem, diálogos e cutscenes).
   final String? portraitAsset;
 
   /// Nome exato do NPC no hub, para não duplicar o personagem escolhido no mapa.
@@ -45,28 +49,34 @@ class PlayableCharacter {
 const List<PlayableCharacter> kPlayableCharacters = [
   PlayableCharacter(
     id: 'hero',
-    name: 'Aventureiro',
-    role: 'ESCOLHIDO DO FIGHTCODEX',
-    tagline: 'O herói clássico de capuz azul-marinho pronto para enfrentar todos os professores da PUC.',
-    portraitAsset: 'assets/shared/player/portraits/hero_portrait.png',
+    name: 'Thiago',
+    role: 'ESTUDANTE • AVENTUREIRO',
+    tagline:
+        'Estudante dedicado de Ciência da Computação que desperta como o Aventureiro ao enfrentar os chefes da PUC.',
+    portraitAsset: 'assets/hub/students/thiago_portrait.png',
+    hubStudentSheetPath: 'students/thiago_sheet.png',
     combatSpritesheetDir: 'shared/player/spritesheets',
     hubWalkDir: 'assetsPuc/player/walk/',
   ),
   PlayableCharacter(
     id: 'cavaleiro',
-    name: 'Cavaleiro',
-    role: 'CAVALEIRO CARMESIM',
-    tagline: 'Destemido e veloz com manto carmesim e lâmina rubi, encara qualquer algoritmo na raça.',
-    portraitAsset: 'assets/shared/player/portraits/cavaleiro_portrait.png',
+    name: 'Arthur',
+    role: 'ESTUDANTE • CAVALEIRO',
+    tagline:
+        'Calouro destemido e competitivo que se transforma no Cavaleiro Carmesim nas arenas contra os chefes.',
+    portraitAsset: 'assets/hub/students/arthur_portrait.png',
+    hubStudentSheetPath: 'students/arthur_sheet.png',
     combatSpritesheetDir: 'shared/player_cavaleiro/spritesheets',
     hubWalkDir: 'assetsPuc/player_cavaleiro/walk/',
   ),
   PlayableCharacter(
     id: 'guardia',
-    name: 'Guardiã',
-    role: 'GUARDIÃ ARCANA',
-    tagline: 'Ágil, estratégica e imbatível nas provas, domina código e lâmina cristalina com precisão.',
-    portraitAsset: 'assets/shared/player/portraits/guardia_portrait.png',
+    name: 'Sofia',
+    role: 'ESTUDANTE • GUARDIÃ',
+    tagline:
+        'Estrategista brilhante nas provas que assume a forma da Guardiã Arcana com lâmina cristalina contra os chefes.',
+    portraitAsset: 'assets/hub/students/sofia_portrait.png',
+    hubStudentSheetPath: 'students/sofia_sheet.png',
     combatSpritesheetDir: 'shared/player_guardia/spritesheets',
     hubWalkDir: 'assetsPuc/player_guardia/walk/',
   ),

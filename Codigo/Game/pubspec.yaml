@@ -173,6 +173,7 @@ flutter:
     - assets/SpritesNPC/ane/individual/idle_up/
     - assets/hub/audio/
     - assets/hub/items/
+    - assets/hub/students/
     - assets/database/migrations/
     - assets/achievements/
     - assets/hub/assetsPuc/

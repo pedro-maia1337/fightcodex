@@ -910,7 +910,22 @@ class HubGame extends FlameGame
               if (hubMap.value?.navigator.destination?.kind == DestinationKind.quest) {
                 hubMap.value?.navigator.clear();
               }
-              unawaited(quests.completeActive(unlockedTier: beatenPhaseCount));
+              unawaited(
+                quests.completeActive(unlockedTier: beatenPhaseCount).then((_) async {
+                  final count = quests.completed.length;
+                  final achievementId = switch (count) {
+                    >= 10 => 'c2000003-7d3b-4e91-8a52-6c0f9e2b4d03',
+                    >= 5 => 'c2000002-7d3b-4e91-8a52-6c0f9e2b4d02',
+                    >= 1 => 'c2000001-7d3b-4e91-8a52-6c0f9e2b4d01',
+                    _ => null,
+                  };
+                  if (achievementId == null) return;
+                  final conquista = await const ConquistaRepository().unlock(achievementId);
+                  if (conquista != null) {
+                    unlockedAchievement.value = conquista;
+                  }
+                }),
+              );
             }
           case DialogAction.close:
             break;
@@ -1284,6 +1299,7 @@ const Map<Facing, String> _kFacingFiles = {
 
 class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final Map<Facing, SpriteAnimationTicker> _animations = {};
+  final Map<String, Sprite> _swordSprites = {};
   final Set<Facing> _mirroredFacings = {};
   Facing _facing = Facing.down;
   bool _moving = false;
@@ -1292,13 +1308,49 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   double _npcAspect = 192 / 288;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
+  static const Map<String, String> _kHubSwordAssets = {
+    'shop_espada_ferro': 'items/espada_ferro.png',
+    'shop_espada_grafos': 'items/espada_grafos.png',
+    'shop_espada_lendaria': 'items/espada_lendaria.png',
+    'shop_espada_quantica': 'items/espada_quantica.png',
+  };
+
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
 
   Facing get facing => _facing;
 
   @override
   Future<void> onLoad() async {
+    for (final entry in _kHubSwordAssets.entries) {
+      try {
+        final image = await game.images.load(entry.value);
+        _swordSprites[entry.key] = Sprite(image);
+      } catch (_) {}
+    }
+
     final selected = SelectedCharacterService.instance.current;
+    final studentPath = selected.hubStudentSheetPath;
+    if (studentPath != null) {
+      final studentSheet = NpcSheet(
+        studentPath,
+        frameW: 192,
+        frameH: 288,
+        bodyH: 256,
+        footY: 276,
+      );
+      final studentDef = NpcSpriteDef(
+        front: NpcAnim(studentSheet, const [(0, 0)], stepTime: 1),
+        walkDown: NpcAnim(studentSheet, const [(0, 1), (0, 0), (0, 2), (0, 0)], stepTime: 0.14),
+        walkLeft: NpcAnim(studentSheet, const [(1, 0), (1, 1), (1, 0), (1, 2)], stepTime: 0.14),
+        walkRight: NpcAnim(studentSheet, const [(2, 0), (2, 1), (2, 0), (2, 2)], stepTime: 0.14),
+        walkUp: NpcAnim(studentSheet, const [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
+      );
+      if (await _loadFromNpcDef(studentDef)) {
+        _usesNpcSheet = true;
+        return;
+      }
+    }
+
     final npcDef = selected.npcName == null ? null : kNpcSprites[selected.npcName!];
     if (npcDef != null && await _loadFromNpcDef(npcDef)) {
       _usesNpcSheet = true;
@@ -1478,10 +1530,44 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     }
   }
 
+  void _renderEquippedSword(Canvas canvas, {required bool behind}) {
+    final swordId = game.inventory.equippedSwordId;
+    if (swordId == null) return;
+    final sword = _swordSprites[swordId];
+    if (sword == null) return;
+
+    final facingBack = _facing == Facing.up || _facing == Facing.upLeft || _facing == Facing.upRight;
+    if (behind == facingBack) return;
+
+    final flipX = _facing == Facing.left || _facing == Facing.downLeft || _facing == Facing.upLeft;
+    const drawSize = 15.0;
+
+    canvas.save();
+    canvas.translate(kPlayerW / 2, kPlayerH - 12);
+    if (flipX) canvas.scale(-1, 1);
+    if (facingBack) {
+      // Nas costas do manto quando andando para cima.
+      canvas.translate(2.5, -1.5);
+      canvas.rotate(-0.15);
+    } else {
+      // Aparecendo diagonalmente atrás do ombro/capa quando de frente ou lado.
+      canvas.translate(5.5, -3.5);
+      canvas.rotate(0.12);
+    }
+    sword.render(
+      canvas,
+      position: Vector2(-drawSize / 2, -drawSize / 2),
+      size: Vector2.all(drawSize),
+      overridePaint: _paint,
+    );
+    canvas.restore();
+  }
+
   @override
   void render(Canvas canvas) {
     final sprite = _animations[_facing]?.getSprite();
     if (sprite != null) {
+      _renderEquippedSword(canvas, behind: true);
       if (_usesNpcSheet) {
         const drawH = 26.0;
         final drawW = drawH * _npcAspect;
@@ -1497,6 +1583,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         } else {
           sprite.render(canvas, position: Vector2(left, top), size: Vector2(drawW, drawH), overridePaint: _paint);
         }
+        _renderEquippedSword(canvas, behind: false);
         return;
       }
       sprite.render(
@@ -1505,6 +1592,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         size: Vector2.all(kPlayerDrawSize),
         overridePaint: _paint,
       );
+      _renderEquippedSword(canvas, behind: false);
     } else {
       canvas.drawRect(const Rect.fromLTWH(0, 0, kPlayerW, kPlayerH), Paint()..color = Colors.amber);
     }

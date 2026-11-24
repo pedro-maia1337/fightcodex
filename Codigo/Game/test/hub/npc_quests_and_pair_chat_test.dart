@@ -220,15 +220,16 @@ void main() {
       for (final c in kPlayableCharacters) {
         expect(c.portraitAsset, isNotNull);
         expect(File(c.portraitAsset!).existsSync(), isTrue, reason: c.portraitAsset);
+        expect(c.hubStudentSheetPath, isNotNull);
+        expect(
+          File('assets/hub/${c.hubStudentSheetPath!}').existsSync(),
+          isTrue,
+          reason: '${c.id} student sheet',
+        );
         expect(
           File('assets/${c.combatSpritesheetDir}/idle_east.png').existsSync(),
           isTrue,
           reason: '${c.id} idle_east.png',
-        );
-        expect(
-          File('assets/hub/${c.hubWalkDir}down.png').existsSync(),
-          isTrue,
-          reason: '${c.id} walk/down.png',
         );
       }
 

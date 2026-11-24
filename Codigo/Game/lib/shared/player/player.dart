@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:ui' show Canvas, Color, FilterQuality, Paint;
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flame/effects.dart';
 
+import '../../hub/inventory/hub_inventory.dart';
 import '../../hub/phone/hub_shop.dart';
 import '../fx/contact_shadow.dart';
 import '../fx/fx_config.dart';
@@ -247,6 +249,7 @@ class Player extends PositionComponent with CollisionCallbacks {
   double _squashElapsed = 0;
 
   late final ContactShadow _contactShadow;
+  late final _EquippedSwordVisual _equippedSwordVisual;
 
   Player({
     required Vector2 position,
@@ -360,6 +363,9 @@ class Player extends PositionComponent with CollisionCallbacks {
       position: Vector2(0, playerVisualYOffset),
     );
     await add(_visual);
+
+    _equippedSwordVisual = _EquippedSwordVisual(player: this, priority: 1);
+    await add(_equippedSwordVisual);
 
     _feetHitbox = RectangleHitbox(
       size: Vector2(playerHitboxWidth, playerHitboxHeight),
@@ -633,6 +639,14 @@ class Player extends PositionComponent with CollisionCallbacks {
     return attack.press(grounded: _isOnGround);
   }
 
+  static Color? _equippedSwordSlashTint() => switch (HubInventoryService.instance.equippedSwordId) {
+        'shop_espada_ferro' => const Color(0xFFD8F3FF),
+        'shop_espada_grafos' => const Color(0xFF38BDF8),
+        'shop_espada_lendaria' => const Color(0xFFFF6B35),
+        'shop_espada_quantica' => const Color(0xFFE879F9),
+        _ => null,
+      };
+
   void _onSwingStarted(SwordSwing swing) {
     onSwing?.call(swing);
     if (!_isOnGround && _verticalVelocity > 0) {
@@ -660,6 +674,7 @@ class Player extends PositionComponent with CollisionCallbacks {
                         PlayerFx.slashArcContentOffsetY[row]) *
                     slashScale,
               ),
+              tint: _equippedSwordSlashTint(),
             ),
           );
         },
@@ -1108,5 +1123,94 @@ class Player extends PositionComponent with CollisionCallbacks {
     _currentSlotIndex = 0;
     _visual.opacity = 1;
     _resetToRespawn();
+  }
+}
+
+/// Desenha a espada comprada na loja e equipada na mochila diretamente no
+/// personagem durante as batalhas contra chefes (nas costas ao andar/parado
+/// e empunhada em arco durante os golpes).
+class _EquippedSwordVisual extends Component {
+  _EquippedSwordVisual({required this.player, super.priority});
+
+  final Player player;
+  final Map<String, Sprite> _sprites = {};
+  final Paint _paint = Paint()..filterQuality = FilterQuality.none;
+
+  static const Map<String, String> _kSwordAssets = {
+    'shop_espada_ferro': 'hub/items/espada_ferro.png',
+    'shop_espada_grafos': 'hub/items/espada_grafos.png',
+    'shop_espada_lendaria': 'hub/items/espada_lendaria.png',
+    'shop_espada_quantica': 'hub/items/espada_quantica.png',
+  };
+
+  @override
+  Future<void> onLoad() async {
+    for (final entry in _kSwordAssets.entries) {
+      try {
+        final image = await Flame.images.load(entry.value);
+        _sprites[entry.key] = Sprite(image);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (player.isRespawning) return;
+    final equippedId = HubInventoryService.instance.equippedSwordId;
+    if (equippedId == null) return;
+    final sprite = _sprites[equippedId];
+    if (sprite == null) return;
+
+    final s = player.displayScale;
+    final facingLeft = player.facing == PlayerFacing.west;
+    final attacking = player.attack.isAttacking;
+    final isSecondSwing = player.attack.swing == SwordSwing.second;
+
+    canvas.save();
+    if (facingLeft) {
+      canvas.scale(-1, 1);
+    }
+
+    if (attacking) {
+      // Empunhada à frente do corpo durante o golpe, rotacionando conforme a fase do ataque.
+      final double angle;
+      final double ox;
+      final double oy;
+      if (player.attack.inWindup) {
+        angle = isSecondSwing ? 1.15 : -1.05;
+        ox = 12 * s;
+        oy = -62 * s;
+      } else if (player.attack.isHitboxActive) {
+        angle = isSecondSwing ? -0.35 : 0.72;
+        ox = 38 * s;
+        oy = -56 * s;
+      } else {
+        angle = isSecondSwing ? -0.85 : 1.05;
+        ox = 26 * s;
+        oy = -48 * s;
+      }
+      final drawSize = 56 * s;
+      canvas.translate(ox, oy);
+      canvas.rotate(angle);
+      sprite.render(
+        canvas,
+        position: Vector2(-drawSize * 0.5, -drawSize * 0.5),
+        size: Vector2.all(drawSize),
+        overridePaint: _paint,
+      );
+    } else {
+      // Presa diagonalmente nas costas/cintura enquanto corre, pula ou descansa.
+      final drawSize = 44 * s;
+      canvas.translate(-14 * s, -54 * s);
+      canvas.rotate(-0.55);
+      sprite.render(
+        canvas,
+        position: Vector2(-drawSize * 0.5, -drawSize * 0.5),
+        size: Vector2.all(drawSize),
+        overridePaint: _paint,
+      );
+    }
+
+    canvas.restore();
   }
 }

@@ -129,7 +129,12 @@ class PlayerFx {
 
   /// The slash arc for swing [row] (0 = golpe 1, 1 = golpe 2), in the
   /// player's local space.
-  PlayerFxSprite slashArc(PlayerFacing facing, int row, Vector2 position) =>
+  PlayerFxSprite slashArc(
+    PlayerFacing facing,
+    int row,
+    Vector2 position, {
+    Color? tint,
+  }) =>
       PlayerFxSprite(
         kind: PlayerFxKind.slashArc,
         animation: _slashArc[(facing, row)]!,
@@ -138,6 +143,7 @@ class PlayerFx {
         anchor: Anchor.center,
         // Above the player's own art (a sibling child at priority 0).
         priority: 1,
+        tint: tint,
       );
 }
 
@@ -154,9 +160,12 @@ class PlayerFxSprite extends SpriteAnimationComponent {
     required super.size,
     required super.anchor,
     super.priority,
+    Color? tint,
   }) : super(removeOnFinish: true) {
     paint = Paint()
       ..filterQuality = FilterQuality.none
-      ..isAntiAlias = false;
+      ..isAntiAlias = false
+      ..colorFilter =
+          tint == null ? null : ColorFilter.mode(tint, BlendMode.modulate);
   }
 }
