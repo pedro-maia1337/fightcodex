@@ -1687,6 +1687,8 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   bool _spawned = false;
   bool _usesNpcSheet = false;
   double _npcAspect = 192 / 288;
+  final Map<Facing, Sprite> _idleSprites = {};
+  HubDirectionalSheetLayout? _directionalLayout;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
   static const Map<String, String> _kHubSwordAssets = {
@@ -1711,7 +1713,14 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
 
     final selected = SelectedCharacterService.instance.current;
     final studentPath = selected.hubStudentSheetPath;
-    if (studentPath != null) {
+    final directionalLayout = selected.hubStudentDirectionalLayout;
+    if (studentPath != null &&
+        directionalLayout != null &&
+        await _loadDirectionalSheet(studentPath, directionalLayout)) {
+      _directionalLayout = directionalLayout;
+      return;
+    }
+    if (studentPath != null && directionalLayout == null) {
       final studentSheet = NpcSheet(
         studentPath,
         frameW: 192,
@@ -1751,6 +1760,27 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
           ),
         ).createTicker();
       } catch (_) {}
+    }
+  }
+
+  Future<bool> _loadDirectionalSheet(String path, HubDirectionalSheetLayout layout) async {
+    try {
+      final img = await game.images.load(path);
+      final size = Vector2.all(layout.frameSize);
+      for (final f in Facing.values) {
+        final rowY = f.index * layout.frameSize;
+        _idleSprites[f] = Sprite(img, srcPosition: Vector2(0, rowY), srcSize: size);
+        final walk = [
+          for (var i = 1; i <= layout.walkFrames; i++)
+            Sprite(img, srcPosition: Vector2(i * layout.frameSize, rowY), srcSize: size),
+        ];
+        _animations[f] = SpriteAnimation.spriteList(walk, stepTime: layout.stepTime).createTicker();
+      }
+      return true;
+    } catch (_) {
+      _idleSprites.clear();
+      _animations.clear();
+      return false;
     }
   }
 
@@ -1949,6 +1979,17 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     final sprite = _animations[_facing]?.getSprite();
     if (sprite != null) {
       _renderEquippedSword(canvas, behind: true);
+      final layout = _directionalLayout;
+      if (layout != null) {
+        const bodyOnScreen = 19.0;
+        final drawSize = layout.frameSize * bodyOnScreen / layout.bodyH;
+        final left = (kPlayerW - drawSize) / 2;
+        final top = kPlayerH + 1 - layout.footY * drawSize / layout.frameSize;
+        final frame = _moving ? sprite : (_idleSprites[_facing] ?? sprite);
+        frame.render(canvas, position: Vector2(left, top), size: Vector2.all(drawSize), overridePaint: _paint);
+        _renderEquippedSword(canvas, behind: false);
+        return;
+      }
       if (_usesNpcSheet) {
         const drawH = 26.0;
         final drawW = drawH * _npcAspect;

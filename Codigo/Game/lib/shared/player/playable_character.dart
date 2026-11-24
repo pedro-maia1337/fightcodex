@@ -8,6 +8,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../save/save_slot_service.dart';
 
+class HubDirectionalSheetLayout {
+  const HubDirectionalSheetLayout({
+    required this.frameSize,
+    required this.walkFrames,
+    required this.bodyH,
+    required this.footY,
+    this.stepTime = 0.1,
+  });
+
+  final double frameSize;
+  final int walkFrames;
+  final double bodyH;
+  final double footY;
+  final double stepTime;
+}
+
 class PlayableCharacter {
   const PlayableCharacter({
     required this.id,
@@ -17,6 +33,7 @@ class PlayableCharacter {
     this.combatSpritesheetDir = 'shared/player/spritesheets',
     this.hubWalkDir = 'assetsPuc/player/walk/',
     this.hubStudentSheetPath,
+    this.hubStudentDirectionalLayout,
     this.portraitAsset,
     this.npcName,
     this.sheetSlug,
@@ -35,6 +52,8 @@ class PlayableCharacter {
 
   /// Spritesheet 4x3 (192x288) da versão estudante usada no campus (Hub).
   final String? hubStudentSheetPath;
+
+  final HubDirectionalSheetLayout? hubStudentDirectionalLayout;
 
   /// Retrato de exibição (seleção de personagem, diálogos e cutscenes).
   final String? portraitAsset;
@@ -79,6 +98,12 @@ const List<PlayableCharacter> kPlayableCharacters = [
         'Estrategista brilhante nas provas que assume a forma da Guardiã Arcana com lâmina cristalina contra os chefes.',
     portraitAsset: 'assets/hub/students/sofia_portrait.png',
     hubStudentSheetPath: 'students/sofia_sheet.png',
+    hubStudentDirectionalLayout: HubDirectionalSheetLayout(
+      frameSize: 96,
+      walkFrames: 6,
+      bodyH: 66,
+      footY: 81,
+    ),
     combatSpritesheetDir: 'shared/player_guardia/spritesheets',
     hubWalkDir: 'assetsPuc/player_guardia/walk/',
   ),

@@ -1,0 +1,103 @@
+{
+  "group_id": "ffaeef96-d7c5-45d7-8b0c-480a852053d1",
+  "states": [
+    {
+      "character": {
+        "id": "8c04c5a2-b664-41be-ba1e-f11ee747a600",
+        "name": "Idle",
+        "prompt": "# Sofia \u2014 especifica\u00e7\u00e3o visual para gera\u00e7\u00e3o de sprites 2D\n\n## 1. Objetivo e fidelidade \u00e0 refer\u00eancia\n\nGerar sprites de corpo inteiro da mesma personagem feminina representada no retrato de refer\u00eancia `sofia_portrait.png`. Preservar sua identidade visual em todas as poses, dire\u00e7\u00f5es, express\u00f5es e anima\u00e7\u00f5es. A refer\u00eancia \u00e9 uma imagem RGBA de 512 \u00d7 512 pixels, com fundo transparente e enquadramento da cabe\u00e7a at\u00e9 parte inferior do tronco. O nome Sofia deriva do nome do arquivo. As caracter\u00edsticas abaixo identificadas como propostas n\u00e3o est\u00e3o confirmadas pela imagem original.\n\n## 2. Apar\u00eancia geral\n\n- Personagem feminina de apar\u00eancia jovem adulta, com idade visual sugerida de 18\u201325 anos (estimativa art\u00edstica, n\u00e3o uma idade confirmada).\n- Apar\u00eancia humana, propor\u00e7\u00f5es estilizadas de anime, sem caracter\u00edsticas sobrenaturais.\n- Pele clara, quente, em tonalidade p\u00eassego, com sombras rosadas e avermelhadas.\n- Cabelos longos, volumosos, loiro-dourados, presos em rabo de cavalo alto.\n- Olhos grandes verde-turquesa, expressivos e brilhantes.\n- Rosto delicado, express\u00e3o simp\u00e1tica, sorriso discreto com dentes superiores vis\u00edveis.\n- Moletom roxo vibrante com detalhes ciano/turquesa e mochila escura nos dois ombros.\n- Est\u00e9tica casual, esportiva e aventureira, compat\u00edvel com uma protagonista de RPG contempor\u00e2neo.\n\n## 3. Anatomia e propor\u00e7\u00f5es vis\u00edveis\n\n- Cabe\u00e7a relativamente grande em rela\u00e7\u00e3o ao tronco, conforme estiliza\u00e7\u00e3o anime, sem propor\u00e7\u00f5es chibi extremas.\n- Rosto oval, ligeiramente afunilado em dire\u00e7\u00e3o ao queixo; mand\u00edbula suave e arredondada.\n- Bochechas suaves e discretamente arredondadas.\n- Pesco\u00e7o fino, parcialmente vis\u00edvel na abertura do moletom.\n- Ombros de largura moderada, com contorno arredondado pelo tecido e pelas al\u00e7as da mochila.\n- Tronco de silhueta feminina, com cintura aparentemente mais estreita que a regi\u00e3o tor\u00e1cica; o vestu\u00e1rio impede determinar medidas corporais precisas.\n- Bra\u00e7os de espessura moderada, sem musculatura destacada; mangas compridas ocultam sua ana",
+        "size": {
+          "width": 64,
+          "height": 64
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-24T14:13:06.336961+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Walk": {
+            "north": [
+              "Idle/animations/Walk/north/frame_000.png",
+              "Idle/animations/Walk/north/frame_001.png",
+              "Idle/animations/Walk/north/frame_002.png",
+              "Idle/animations/Walk/north/frame_003.png",
+              "Idle/animations/Walk/north/frame_004.png",
+              "Idle/animations/Walk/north/frame_005.png"
+            ],
+            "west": [
+              "Idle/animations/Walk/west/frame_000.png",
+              "Idle/animations/Walk/west/frame_001.png",
+              "Idle/animations/Walk/west/frame_002.png",
+              "Idle/animations/Walk/west/frame_003.png",
+              "Idle/animations/Walk/west/frame_004.png",
+              "Idle/animations/Walk/west/frame_005.png"
+            ],
+            "south": [
+              "Idle/animations/Walk/south/frame_000.png",
+              "Idle/animations/Walk/south/frame_001.png",
+              "Idle/animations/Walk/south/frame_002.png",
+              "Idle/animations/Walk/south/frame_003.png",
+              "Idle/animations/Walk/south/frame_004.png",
+              "Idle/animations/Walk/south/frame_005.png"
+            ],
+            "north-east": [
+              "Idle/animations/Walk/north-east/frame_000.png",
+              "Idle/animations/Walk/north-east/frame_001.png",
+              "Idle/animations/Walk/north-east/frame_002.png",
+              "Idle/animations/Walk/north-east/frame_003.png",
+              "Idle/animations/Walk/north-east/frame_004.png",
+              "Idle/animations/Walk/north-east/frame_005.png"
+            ],
+            "south-east": [
+              "Idle/animations/Walk/south-east/frame_000.png",
+              "Idle/animations/Walk/south-east/frame_001.png",
+              "Idle/animations/Walk/south-east/frame_002.png",
+              "Idle/animations/Walk/south-east/frame_003.png",
+              "Idle/animations/Walk/south-east/frame_004.png",
+              "Idle/animations/Walk/south-east/frame_005.png"
+            ],
+            "east": [
+              "Idle/animations/Walk/east/frame_000.png",
+              "Idle/animations/Walk/east/frame_001.png",
+              "Idle/animations/Walk/east/frame_002.png",
+              "Idle/animations/Walk/east/frame_003.png",
+              "Idle/animations/Walk/east/frame_004.png",
+              "Idle/animations/Walk/east/frame_005.png"
+            ],
+            "north-west": [
+              "Idle/animations/Walk/north-west/frame_000.png",
+              "Idle/animations/Walk/north-west/frame_001.png",
+              "Idle/animations/Walk/north-west/frame_002.png",
+              "Idle/animations/Walk/north-west/frame_003.png",
+              "Idle/animations/Walk/north-west/frame_004.png",
+              "Idle/animations/Walk/north-west/frame_005.png"
+            ],
+            "south-west": [
+              "Idle/animations/Walk/south-west/frame_000.png",
+              "Idle/animations/Walk/south-west/frame_001.png",
+              "Idle/animations/Walk/south-west/frame_002.png",
+              "Idle/animations/Walk/south-west/frame_003.png",
+              "Idle/animations/Walk/south-west/frame_004.png",
+              "Idle/animations/Walk/south-west/frame_005.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-11-24T14:26:45.109639"
+}
