@@ -446,6 +446,7 @@ NpcDialogScript resolveNpcDialog({
   required ProgressionService progression,
   int completedQuests = 0,
   int turn = 0,
+  bool lessonSeen = false,
   bool quizPassed = false,
 }) {
   final student = kStudentContextLines[npcName];
@@ -497,29 +498,29 @@ NpcDialogScript resolveNpcDialog({
     );
   }
 
-  // Professores:
+  // Professores (fluxo: 1º Aula -> 2º Sentinela/Boss -> 3º Prova):
   final place = stop?.place;
   final placeIntro = place == null ? null : _kProfessorPlaceIntros[npcName]?[place];
   final zone = hubZoneForNpc(npcName);
   final phaseId = zone?.faseId ?? (npcName == 'Theldo' ? logicaPhase.faseId : null);
   final alreadyBeat = phaseId != null && progression.concluida(phaseId);
 
-  // Fase já concluída: apenas parabeniza e informa que não precisa mais jogar.
-  if (alreadyBeat) {
+  // 1) Fase vencida E prova aprovada: disciplina 100% concluída.
+  if (alreadyBeat && quizPassed) {
     final doneText = switch (npcName) {
       'Theldo' =>
-        'Parabéns! Você já concluiu Fundamentos e derrotou a Sentinela do Fluxo. '
-            'Não precisa refazer esta fase — siga para o próximo desafio do campus!',
+        'Parabéns! Você já assistiu à aula, derrotou a Sentinela do Fluxo e foi aprovado na prova de Fundamentos. '
+            'Siga firme para o próximo período!',
       'Ilo' =>
-        'Excelente trabalho! Você já concluiu Listas Encadeadas e venceu o Vagoneiro. '
-            'Esta etapa está concluída — siga firme para o próximo período!',
+        'Excelente trabalho! Você já venceu o Vagoneiro e passou na prova de Listas Encadeadas. '
+            'Siga firme para o próximo período!',
       'Max' =>
-        'Mandou muito bem! Você já concluiu Árvore Binária e venceu o desafio de AEDS II. '
-            'Não precisa jogar esta fase novamente — o Silvio já te espera!',
+        'Mandou muito bem! Você já venceu o Guardião da Raiz e passou na prova de AEDS II. '
+            'O Silvio já te espera na etapa final!',
       'Silvio' =>
-        'Incrível! Você já concluiu Grafos e venceu o desafio final do curso. '
+        'Incrível! Você já concluiu a aula, o desafio e a prova final de Grafos. '
             'Todas as etapas da minha disciplina estão concluídas!',
-      _ => 'Você já concluiu esta fase e não precisa mais jogar novamente. Parabéns!',
+      _ => 'Você já concluiu todas as etapas desta disciplina. Parabéns!',
     };
     return NpcDialogScript(
       speaker: base.speaker,
@@ -532,28 +533,61 @@ NpcDialogScript resolveNpcDialog({
     );
   }
 
-  // Prova já aprovada (nota >= 6): permite enfrentar o chefe direto sem refazer a prova.
-  if (quizPassed) {
+  // 2) Fase do boss já vencida, faltando fazer/aprovar a prova.
+  if (alreadyBeat && !quizPassed) {
+    final examText = switch (npcName) {
+      'Theldo' =>
+        'Mandou muito bem derrotando a Sentinela do Fluxo! Agora só falta fazer a prova de Fundamentos '
+            '(nota mínima 6,0) para concluir o 1º período.',
+      'Ilo' =>
+        'Excelente vitória contra o Vagoneiro! Agora faça a prova de Listas Encadeadas '
+            '(nota mínima 6,0) para concluir o 2º período.',
+      'Max' =>
+        'Grande vitória na Árvore Binária! Agora faça a prova de AEDS II '
+            '(nota mínima 6,0) para concluir o 3º período.',
+      'Silvio' =>
+        'Incrível vitória contra o Cartógrafo Perdido! Agora faça a prova final de Grafos '
+            '(nota mínima 6,0) para concluir o 4º período e se formar!',
+      _ => 'Você venceu o desafio prático! Agora faça a prova final da disciplina.',
+    };
+    return NpcDialogScript(
+      speaker: base.speaker,
+      role: base.role,
+      portrait: base.portrait,
+      text: examText,
+      options: const [
+        DialogOption('Fazer a prova agora', DialogAction.quiz),
+        DialogOption('Revisar a aula', DialogAction.learn),
+      ],
+    );
+  }
+
+  // 3) Aula já assistida, pronto para enfrentar a Sentinela / Boss.
+  if (lessonSeen) {
     final (bossLabel, bossAction, readyText) = switch (npcName) {
       'Theldo' => (
           'Enfrentar a Sentinela do Fluxo',
           DialogAction.fightLogicBoss,
-          'Você já passou na prova de Fundamentos! Pode ir direto enfrentar a Sentinela do Fluxo quando estiver pronto.',
+          'Você já assistiu à aula de Fundamentos! Agora enfrente a Sentinela do Fluxo. '
+              'Assim que passar da fase, aplico a sua prova!',
         ),
       'Ilo' => (
           'Enfrentar o Vagoneiro',
           DialogAction.fightLinkedListBoss,
-          'Você já passou na prova de Listas Encadeadas! Pode ir direto enfrentar o Vagoneiro.',
+          'Você já assistiu à aula de Listas Encadeadas! Agora enfrente o Vagoneiro. '
+              'Assim que vencer a fase, você faz a prova!',
         ),
       'Max' => (
-          'Enfrentar o boss da Árvore Binária',
+          'Enfrentar o Guardião da Raiz',
           DialogAction.fightBinaryTreeBoss,
-          'Você já passou na prova de AEDS II! Pode ir direto enfrentar o boss da Árvore Binária.',
+          'Você já assistiu à aula de Árvores Binárias! Agora enfrente o Guardião da Raiz. '
+              'Assim que vencer a fase, você faz a prova!',
         ),
       'Silvio' => (
-          'Enfrentar o boss dos Grafos',
+          'Enfrentar o Cartógrafo Perdido',
           DialogAction.fightGraphsBoss,
-          'Você já passou na prova de Grafos! Pode ir direto enfrentar o boss dos Grafos.',
+          'Você já assistiu à aula de Grafos! Agora enfrente o Cartógrafo Perdido. '
+              'Assim que vencer a fase, você faz a prova final!',
         ),
       _ => (null, null, null),
     };
@@ -565,7 +599,7 @@ NpcDialogScript resolveNpcDialog({
         text: readyText,
         options: [
           DialogOption(bossLabel, bossAction),
-          const DialogOption('Quero revisar a aula', DialogAction.learn),
+          const DialogOption('Revisar a aula', DialogAction.learn),
         ],
       );
     }

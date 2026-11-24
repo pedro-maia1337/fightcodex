@@ -10,14 +10,25 @@ import 'chalkboard.dart';
 import 'lessons.dart';
 
 /// O que o jogador escolheu no fim da aula.
-enum LessonEnd { quiz, close }
+enum LessonEnd { boss, quiz, close }
 
 class LessonController extends ChangeNotifier {
-  LessonController(this.lesson, this.teacher, {required this.onFinish}) {
+  LessonController(
+    this.lesson,
+    this.teacher, {
+    required this.onFinish,
+    this.bossAlreadyBeaten = false,
+  }) {
     _typewriter.restart(current.text);
   }
 
-  static const List<String> endOptions = [
+  static const List<String> endOptionsBeforeBoss = [
+    'Enfrentar a Sentinela agora',
+    'Rever a aula do começo',
+    'Voltar para o campus',
+  ];
+
+  static const List<String> endOptionsAfterBoss = [
     'Fazer a prova agora',
     'Rever a aula do começo',
     'Voltar para o campus',
@@ -26,6 +37,10 @@ class LessonController extends ChangeNotifier {
   final Lesson lesson;
   final NpcDialogScript teacher;
   final void Function(LessonEnd end) onFinish;
+  final bool bossAlreadyBeaten;
+
+  List<String> get endOptions =>
+      bossAlreadyBeaten ? endOptionsAfterBoss : endOptionsBeforeBoss;
 
   final Typewriter _typewriter = Typewriter();
 
@@ -171,7 +186,7 @@ class LessonController extends ChangeNotifier {
     UiSounds.instance.play(UiSound.confirm);
     switch (index) {
       case 0:
-        onFinish(LessonEnd.quiz);
+        onFinish(bossAlreadyBeaten ? LessonEnd.quiz : LessonEnd.boss);
       case 1:
         _go(0);
       default:

@@ -41,6 +41,7 @@ class QuizController extends ChangeNotifier {
     required this.onGraded,
     required this.onExit,
     this.onContinue,
+    this.continueLabel = 'CONCLUIR PERÍODO',
     this.previousScore,
     math.Random? random,
     DateTime? date,
@@ -70,6 +71,7 @@ class QuizController extends ChangeNotifier {
   final void Function(Map<String, String> answers) onGraded;
   final VoidCallback onExit;
   final VoidCallback? onContinue;
+  final String continueLabel;
 
   bool get canContinue => phase == QuizPhase.review && passed && onContinue != null;
 

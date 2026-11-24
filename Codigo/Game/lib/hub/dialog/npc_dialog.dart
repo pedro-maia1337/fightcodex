@@ -67,18 +67,13 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE AEDS II',
     portrait: 'assets/hub/npcs/max/max_portrait.png',
     text:
-        'Olá! Eu sou o Max, professor de AEDS II. Por aqui a gente '
-        'aprende estruturas de dados na prática, e hoje o assunto é '
-        'árvore binária. Depois de passar na prova com nota 6, você enfrenta o boss. '
-        'O que você quer fazer?',
+        'Olá! Eu sou o Max, professor de AEDS II. Primeiro assista à minha aula '
+        'sobre árvore binária para liberar a batalha contra o Guardião da Raiz. '
+        'Depois de vencer a fase, você faz a prova final!',
     options: [
       DialogOption(
-        'Quero uma aula de árvores binárias',
+        'Assistir à aula de árvores binárias',
         DialogAction.learn,
-      ),
-      DialogOption(
-        'Quero fazer a prova e enfrentar o boss da árvore',
-        DialogAction.quiz,
       ),
     ],
   ),
@@ -87,18 +82,13 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE FUNDAMENTOS',
     portrait: 'assets/hub/npcs/theldo/theldo_portrait.png',
     text:
-        'Olá! Eu sou o Theldo, professor de fundamentos de programação. Antes '
-        'das estruturas de dados vem a base: if/else, for e while. '
-        'Depois de passar na prova com nota 6, você pode enfrentar a Sentinela do Fluxo. '
-        'O que você quer fazer?',
+        'Olá! Eu sou o Theldo, professor de fundamentos de programação. Primeiro '
+        'assista à aula sobre if/else, for e while para liberar a Sentinela do Fluxo. '
+        'Depois de vencer a fase, aplico a sua prova!',
     options: [
       DialogOption(
-        'Quero uma aula de fundamentos',
+        'Assistir à aula de fundamentos',
         DialogAction.learn,
-      ),
-      DialogOption(
-        'Quero fazer a prova e enfrentar a Sentinela',
-        DialogAction.quiz,
       ),
     ],
   ),
@@ -107,17 +97,13 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE LISTAS',
     portrait: 'assets/hub/npcs/ilo/ilo_portrait.png',
     text:
-        'Olá! Eu sou o Ilo. Hoje o assunto é lista encadeada: cada nó '
-        'guarda um valor e aponta para o próximo da fila. Depois de passar '
-        'na prova com nota 6, você pode enfrentar o Vagoneiro. O que você quer fazer?',
+        'Olá! Eu sou o Ilo. Primeiro assista à aula sobre lista encadeada para '
+        'liberar o desafio contra o Vagoneiro. Depois de passar da fase, você faz '
+        'a prova da disciplina!',
     options: [
       DialogOption(
-        'Quero uma aula de listas encadeadas',
+        'Assistir à aula de listas encadeadas',
         DialogAction.learn,
-      ),
-      DialogOption(
-        'Quero fazer a prova e enfrentar o Vagoneiro',
-        DialogAction.quiz,
       ),
     ],
   ),
@@ -126,17 +112,13 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     role: 'PROFESSOR DE GRAFOS',
     portrait: 'assets/hub/npcs/silvio/silvio_portrait.png',
     text:
-        'Olá! Eu sou o Silvio, professor de grafos. Vértices ligados por '
-        'arestas modelam mapas, redes e até este campus. Depois de passar na '
-        'prova com nota 6, você enfrenta o boss dos grafos. O que você quer fazer?',
+        'Olá! Eu sou o Silvio, professor de grafos. Primeiro assista à aula de '
+        'grafos para liberar o desafio contra o Cartógrafo Perdido. Depois de '
+        'vencer a fase, você faz a prova final do curso!',
     options: [
       DialogOption(
-        'Quero uma aula de grafos',
+        'Assistir à aula de grafos',
         DialogAction.learn,
-      ),
-      DialogOption(
-        'Quero fazer a prova e enfrentar o boss dos grafos',
-        DialogAction.quiz,
       ),
     ],
   ),

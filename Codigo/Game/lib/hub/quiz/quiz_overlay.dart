@@ -668,7 +668,7 @@ class _SheetButtons extends StatelessWidget {
             ),
             SizedBox(height: 10 * s),
             _PaperButton(
-              label: c.canContinue ? 'ENFRENTAR A SENTINELA' : 'SAIR',
+              label: c.canContinue ? c.continueLabel : 'SAIR',
               selected: c.cursor == 1,
               s: s,
               u: u,

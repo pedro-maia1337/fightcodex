@@ -376,6 +376,7 @@ class SaveSlotService extends ChangeNotifier {
       'playerX': prefs?.getDouble(keyFor(slot, 'hub.player.x')),
       'playerY': prefs?.getDouble(keyFor(slot, 'hub.player.y')),
       'introSeen': prefs?.getBool(keyFor(slot, 'hub.intro.seen')) ?? false,
+      'lessonsSeen': prefs?.getStringList(keyFor(slot, 'hub.lessons.seen')) ?? const <String>[],
       'reveladas': prefs?.getStringList(keyFor(slot, 'progressao.reveladas')) ?? const <String>[],
     };
 
@@ -502,6 +503,8 @@ class SaveSlotService extends ChangeNotifier {
         await prefs.remove(keyFor(slot, 'hub.player.y'));
       }
       await prefs.setBool(keyFor(slot, 'hub.intro.seen'), decoded['introSeen'] == true);
+      final lessonsSeen = (decoded['lessonsSeen'] as List?)?.whereType<String>().toList() ?? const <String>[];
+      await prefs.setStringList(keyFor(slot, 'hub.lessons.seen'), lessonsSeen);
       final reveladas = (decoded['reveladas'] as List?)?.whereType<String>().toList() ?? const <String>[];
       await prefs.setStringList(keyFor(slot, 'progressao.reveladas'), reveladas);
     } catch (_) {}

@@ -2,11 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
 import 'package:linked_list_first_phase/hub/hub_game.dart';
 import 'package:linked_list_first_phase/hub/quiz/quiz_controller.dart';
+import 'package:linked_list_first_phase/phases/binary_tree/binary_tree_phase.dart';
 import 'package:linked_list_first_phase/phases/logica/logica_phase.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
 import 'package:linked_list_first_phase/shared/database/npc_repository.dart';
 import 'package:linked_list_first_phase/shared/database/progresso_repository.dart';
 import 'package:linked_list_first_phase/shared/database/quiz_repository.dart';
+import 'package:linked_list_first_phase/shared/progression/progression_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -14,10 +17,12 @@ void main() {
   sqfliteFfiInit();
   late Database db;
   late LocalDatabase local;
+  late ProgressionService progression;
   late HubGame hub;
   late List<DialogAction> routes;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
@@ -28,11 +33,14 @@ void main() {
       ),
     );
     local = LocalDatabase.withDatabase(db);
+    progression = ProgressionService(db: local, lembrarNoAparelho: false);
+    await progression.recarregar();
     routes = [];
     hub = HubGame(
       onDialogAction: routes.add,
       quizRepository: QuizRepository(local),
       perfilRepository: PerfilRepository(local),
+      progression: progression,
     );
   });
   tearDown(() => db.close());
@@ -60,22 +68,42 @@ void main() {
   }
 
   test(
-    'aprovação do Theldo libera a Sentinela apenas após confirmar',
+    'fluxo Aula -> Sentinela -> Prova: concluir aula libera a Sentinela, e após vencer a fase a aprovação na prova conclui o período',
     () async {
+      final theldo = (await NpcRepository(local).findAll()).firstWhere((n) => n.nome == 'Theldo');
+
+      // 1º: Assistir à aula e ir direto enfrentar a Sentinela.
+      hub.openLesson(theldo);
+      final lesson = hub.lesson.value!;
+      for (var guard = 0; guard < 200 && !lesson.isLast; guard++) {
+        lesson.skip();
+        final check = lesson.current.check;
+        if (check != null && lesson.options.isNotEmpty && lesson.text == lesson.current.text) {
+          lesson.choose(check.answer);
+          lesson.skip();
+        }
+        lesson.advance();
+      }
+      lesson.skip();
+      lesson.choose(0);
+      expect(hub.lesson.value, isNull);
+      expect(routes, [DialogAction.fightLogicBoss]);
+
+      // 2º: Venceu a Sentinela -> agora a prova conclui o 1º período ao tirar nota >= 6.
+      progression.registrarConclusao(logicaPhase.faseId);
       final c = await exam('Theldo');
       await grade(c, 3);
       expect(c.grade, '6,0');
       expect(c.canContinue, isTrue);
-      expect(routes, isEmpty);
       c.hover(1);
       c.interact();
       expect(hub.quiz.value, isNull);
-      expect(routes, [DialogAction.fightLogicBoss]);
       expect(await QuizRepository(local).lastScore(c.quiz.id), 3);
     },
   );
 
-  test('reprovar, refazer ou fechar a prova não inicia o combate', () async {
+  test('reprovar na prova não permite concluir o período até refazer com nota >= 6', () async {
+    progression.registrarConclusao(logicaPhase.faseId);
     final c = await exam('Theldo');
     await grade(c, 2);
     expect(c.canContinue, isFalse);
@@ -85,17 +113,16 @@ void main() {
     expect(c.canContinue, isTrue);
     c.exit();
     expect(hub.quiz.value, isNull);
-    expect(routes, isEmpty);
   });
 
-  test('aprovação nos outros professores também libera o boss após nota >= 6', () async {
+  test('outros professores também seguem o fluxo após vencer o respectivo boss', () async {
+    progression.registrarConclusao(binaryTreePhase.faseId);
     final c = await exam('Max');
     await grade(c, 5);
     expect(c.canContinue, isTrue);
     c.hover(1);
     c.interact();
     expect(hub.quiz.value, isNull);
-    expect(routes, [DialogAction.fightBinaryTreeBoss]);
   });
 
   test(
@@ -130,6 +157,6 @@ void main() {
       await db.query('fase', where: 'id = ?', whereArgs: [logicaPhase.faseId]),
       hasLength(1),
     );
-    expect(await NpcRepository(local).findAll(), hasLength(23));
+    expect(await NpcRepository(local).findAll(), hasLength(25));
   });
 }

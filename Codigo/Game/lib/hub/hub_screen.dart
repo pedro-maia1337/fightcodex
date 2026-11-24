@@ -193,25 +193,15 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     setState(() => _game = create());
   }
 
-  int? _periodForPhase(PhaseGame phase) {
-    if (!phase.isCompleted) return null;
-    final id = phase.definition.faseId;
-    if (id == logicaPhase.faseId) return 1;
-    if (id == linkedListPhase.faseId) return 2;
-    if (id == binaryTreePhase.faseId) return 3;
-    if (id == grafosPhase.faseId) return 4;
-    return null;
-  }
-
   void _backToHub() {
     if (_game is HubGame) return;
     _phaseInventoryOpen.value = false;
-    final completedPeriod = _game is PhaseGame ? _periodForPhase(_game as PhaseGame) : null;
-    final beatFinalBoss = completedPeriod == 4;
     _game.pauseEngine();
     TouchInput.instance.releaseAll();
-    setState(() => _game = _newHub(playGraduation: beatFinalBoss, completedPeriod: completedPeriod));
-    unawaited(SaveSlotService.instance.syncActiveSummaryFromState(completed: beatFinalBoss ? true : null));
+    // No novo fluxo (Aula -> Sentinela -> Prova), vencer a Sentinela volta ao campus
+    // para o aluno fazer a prova com o professor e então concluir o período / se formar.
+    setState(() => _game = _newHub());
+    unawaited(SaveSlotService.instance.syncActiveSummaryFromState());
     unawaited(SyncService.instance.sincronizar());
   }
 

@@ -37,11 +37,11 @@ const SwordTuning linkedListSword = SwordTuning(
   inputBuffer: 0.22,
   recoveryCancel: true,
   turnDuringWindup: true,
-  groundMoveFactor: 0.25,
+  groundMoveFactor: 0,
   airMoveFactor: 0.85,
   airAttackFallDamping: 0.25,
   airAttackGravityFactor: 0.45,
-  lunge: 20,
+  lunge: 0,
   reachFactor: 1.0,
   heightFactor: 1.15,
 );

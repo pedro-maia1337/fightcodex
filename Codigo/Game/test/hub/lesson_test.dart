@@ -65,7 +65,7 @@ void main() {
     expect(end, isNull);
   });
 
-  test('no fim da aula dá para ir direto para a prova', () {
+  test('no fim da aula dá para ir direto enfrentar a Sentinela (e fazer a prova após vencer o boss)', () {
     final lesson = kLessons['Silvio']!;
     LessonEnd? end;
     final c = LessonController(lesson, kNpcDialogs['Silvio']!, onFinish: (e) => end = e);
@@ -80,8 +80,29 @@ void main() {
     }
     expect(c.isLast, isTrue);
     c.skip();
-    expect(c.options, LessonController.endOptions);
+    expect(c.options, LessonController.endOptionsBeforeBoss);
     c.choose(0);
-    expect(end, LessonEnd.quiz);
+    expect(end, LessonEnd.boss);
+
+    LessonEnd? afterBossEnd;
+    final review = LessonController(
+      lesson,
+      kNpcDialogs['Silvio']!,
+      bossAlreadyBeaten: true,
+      onFinish: (e) => afterBossEnd = e,
+    );
+    for (var guard = 0; guard < 200 && !review.isLast; guard++) {
+      review.skip();
+      final check = review.current.check;
+      if (check != null && review.options.isNotEmpty && review.text == review.current.text) {
+        review.choose(check.answer);
+        review.skip();
+      }
+      review.advance();
+    }
+    review.skip();
+    expect(review.options, LessonController.endOptionsAfterBoss);
+    review.choose(0);
+    expect(afterBossEnd, LessonEnd.quiz);
   });
 }

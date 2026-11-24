@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../phases/logica/logica_phase.dart';
 import '../shared/audio/game_audio.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/database/conquista_repository.dart';
@@ -233,16 +234,20 @@ class HubGame extends FlameGame
   final List<Npc> _allDbNpcs = [];
   final Set<String> _spawnedNpcNames = {};
   final Set<String> _passedQuizProfessors = {};
+  final Set<String> _seenLessonProfessors = {};
   double _posSaveTimer = 0;
   double? _lastSavedX;
   double? _lastSavedY;
   bool _skipSaveOnRemove = false;
+  bool _graduateAfterPeriodBanner = false;
 
   static const String _kIntroSeenKey = 'hub.intro.seen';
+  static const String _kLessonsSeenKey = 'hub.lessons.seen';
   static const String _kPlayerPosXKey = 'hub.player.x';
   static const String _kPlayerPosYKey = 'hub.player.y';
 
   String get _scopedIntroSeenKey => SaveSlotService.instance.key(_kIntroSeenKey);
+  String get _scopedLessonsSeenKey => SaveSlotService.instance.key(_kLessonsSeenKey);
   String get _scopedPlayerPosXKey => SaveSlotService.instance.key(_kPlayerPosXKey);
   String get _scopedPlayerPosYKey => SaveSlotService.instance.key(_kPlayerPosYKey);
 
@@ -300,6 +305,9 @@ class HubGame extends FlameGame
     try {
       final prefs = await SharedPreferences.getInstance();
       introAlreadySeen = prefs.getBool(_scopedIntroSeenKey) ?? false;
+      _seenLessonProfessors
+        ..clear()
+        ..addAll(prefs.getStringList(_scopedLessonsSeenKey) ?? const []);
       final savedX = prefs.getDouble(_scopedPlayerPosXKey);
       final savedY = prefs.getDouble(_scopedPlayerPosYKey);
       if (savedX != null && savedY != null) {
@@ -417,18 +425,90 @@ class HubGame extends FlameGame
 
   Future<void> _reconcileEarnedAchievements({int? skipPeriod}) async {
     const repo = ConquistaRepository();
-    final beaten = beatenPhaseCount;
-    for (var period = 1; period <= beaten && period <= 4; period++) {
+    const profByPeriod = {1: 'Theldo', 2: 'Ilo', 3: 'Max', 4: 'Silvio'};
+    for (final entry in profByPeriod.entries) {
+      final period = entry.key;
+      final prof = entry.value;
       if (period == skipPeriod) continue;
-      final info = kPeriodCompletionByNumber[period];
-      if (info != null) {
-        await repo.unlock(info.achievementId);
+      if (_isBossBeatenForProfessor(prof) && _passedQuizProfessors.contains(prof)) {
+        final info = kPeriodCompletionByNumber[period];
+        if (info != null) {
+          await repo.unlock(info.achievementId);
+        }
       }
     }
     final completedQuests = quests.completed.length;
     if (completedQuests >= 1) await repo.unlock('c2000001-7d3b-4e91-8a52-6c0f9e2b4d01');
     if (completedQuests >= 5) await repo.unlock('c2000002-7d3b-4e91-8a52-6c0f9e2b4d02');
     if (completedQuests >= 10) await repo.unlock('c2000003-7d3b-4e91-8a52-6c0f9e2b4d03');
+  }
+
+  static String? _phaseIdForProfessor(String npcName) => switch (npcName) {
+        'Theldo' => logicaPhase.faseId,
+        _ => hubZoneForNpc(npcName)?.faseId,
+      };
+
+  static int? _periodForProfessor(String npcName) => switch (npcName) {
+        'Theldo' => 1,
+        'Ilo' => 2,
+        'Max' => 3,
+        'Silvio' => 4,
+        _ => null,
+      };
+
+  static String? _previousProfessorFor(String npcName) => switch (npcName) {
+        'Ilo' => 'Theldo',
+        'Max' => 'Ilo',
+        'Silvio' => 'Max',
+        _ => null,
+      };
+
+  static DialogAction? _bossActionForProfessor(String npcName) => switch (npcName) {
+        'Theldo' => DialogAction.fightLogicBoss,
+        'Ilo' => DialogAction.fightLinkedListBoss,
+        'Max' => DialogAction.fightBinaryTreeBoss,
+        'Silvio' => DialogAction.fightGraphsBoss,
+        _ => null,
+      };
+
+  bool _isBossBeatenForProfessor(String npcName) {
+    final id = _phaseIdForProfessor(npcName);
+    return id != null && progression.concluida(id);
+  }
+
+  Future<void> _markLessonSeen(String npcName) async {
+    if (!_seenLessonProfessors.add(npcName)) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_scopedLessonsSeenKey, _seenLessonProfessors.toList()..sort());
+    } catch (_) {}
+    await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
+  }
+
+  Future<void> _completeProfessorPeriod(String npcName) async {
+    _passedQuizProfessors.add(npcName);
+    _syncUnlockedNpcs();
+    final period = _periodForProfessor(npcName);
+    if (period == null) return;
+    final info = kPeriodCompletionByNumber[period];
+    if (info == null) return;
+    _pendingPeriodAchievement = await const ConquistaRepository().unlock(info.achievementId);
+    _graduateAfterPeriodBanner = period == 4;
+    await SaveSlotService.instance.syncActiveSummaryFromState(
+      clock: time,
+      completed: period == 4 ? true : null,
+    );
+    unawaited(
+      _audio
+          ?.load(
+            sfx: const {},
+            streams: [_kPeriodFanfare, if (period == 4) _kGraduationMusic],
+          )
+          .then((_) {
+            _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
+          }),
+    );
+    periodBanner.value = info;
   }
 
   void setPeriodBannerZoom(double factor) {
@@ -451,7 +531,9 @@ class HubGame extends FlameGame
         }),
       );
     }
-    if (playGraduationCutscene) {
+    final shouldGraduate = playGraduationCutscene || _graduateAfterPeriodBanner;
+    _graduateAfterPeriodBanner = false;
+    if (shouldGraduate) {
       _startGraduationCutscene();
       unawaited(_audio?.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.4));
     } else {
@@ -578,11 +660,15 @@ class HubGame extends FlameGame
     return zone != null && (seals?.isSealed(zone.faseId) ?? false);
   }
 
-  /// Retorna a fase do professor se ele ainda estiver bloqueado pelo progresso.
+  /// Retorna a fase do professor se ele ainda estiver bloqueado pelo progresso
+  /// (precisa ter vencido a fase anterior E passado na prova do professor anterior).
   HubZone? lockedZoneForNpc(Npc npc) {
     final zone = hubZoneForNpc(npc.nome);
     if (zone == null) return null;
-    if (ProgressionService.desbloquearTudo || progression.desbloqueada(zone.faseId)) return null;
+    if (ProgressionService.desbloquearTudo) return null;
+    final prevProf = _previousProfessorFor(npc.nome);
+    final prevQuizOk = prevProf == null || _passedQuizProfessors.contains(prevProf);
+    if (progression.desbloqueada(zone.faseId) && prevQuizOk) return null;
     return zone;
   }
 
@@ -1106,6 +1192,7 @@ class HubGame extends FlameGame
         progression: progression,
         completedQuests: quests.completed.length,
         turn: turn,
+        lessonSeen: _seenLessonProfessors.contains(npc.npc.nome),
         quizPassed: _passedQuizProfessors.contains(npc.npc.nome),
       );
     }
@@ -1170,18 +1257,38 @@ class HubGame extends FlameGame
     if (script == null || content == null) return;
     keysPressed.clear();
     UiSounds.instance.play(UiSound.open);
+    final bossBeaten = _isBossBeatenForProfessor(npc.nome);
     lesson.value = LessonController(
       content,
       script,
+      bossAlreadyBeaten: bossBeaten,
       onFinish: (end) {
         lesson.value = null;
-        if (end == LessonEnd.quiz) openQuiz(npc);
+        unawaited(_markLessonSeen(npc.nome));
+        if (end == LessonEnd.boss) {
+          final bossAction = _bossActionForProfessor(npc.nome);
+          if (bossAction != null) {
+            keysPressed.clear();
+            onDialogAction?.call(bossAction);
+          }
+        } else if (end == LessonEnd.quiz) {
+          openQuiz(npc);
+        }
       },
     );
   }
 
   void closeLesson() {
-    if (lesson.value == null) return;
+    final current = lesson.value;
+    if (current == null) return;
+    if (current.isLast) {
+      for (final name in kLessons.keys) {
+        if (kNpcDialogs[name]?.speaker == current.teacher.speaker) {
+          unawaited(_markLessonSeen(name));
+          break;
+        }
+      }
+    }
     UiSounds.instance.play(UiSound.close);
     lesson.value = null;
   }
@@ -1200,19 +1307,17 @@ class HubGame extends FlameGame
       }
       final previous = await repository.lastScore(data.id);
       final student = await perfilRepository.nome();
-      final bossAction = switch (npc.nome) {
-        'Theldo' => DialogAction.fightLogicBoss,
-        'Ilo' => DialogAction.fightLinkedListBoss,
-        'Max' => DialogAction.fightBinaryTreeBoss,
-        'Silvio' => DialogAction.fightGraphsBoss,
-        _ => null,
-      };
+      final bossBeaten = _isBossBeatenForProfessor(npc.nome);
+      final wasAlreadyPassed = _passedQuizProfessors.contains(npc.nome);
+      var passedThisAttempt = false;
+      var periodTriggered = false;
       UiSounds.instance.play(UiSound.open);
       quiz.value = QuizController(
         data,
         teacher: script,
         student: student ?? 'Jogador',
         previousScore: previous,
+        continueLabel: npc.nome == 'Silvio' ? 'FORMAR-SE!' : 'CONCLUIR PERÍODO',
         onGraded: (answers) async {
           await repository.saveAnswers(data, answers);
           final total = data.perguntas.length;
@@ -1224,16 +1329,26 @@ class HubGame extends FlameGame
             }
           }
           if (total > 0 && acertos * 10 >= total * 6) {
+            passedThisAttempt = true;
             _passedQuizProfessors.add(npc.nome);
           }
+          await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
         },
-        onExit: () => quiz.value = null,
-        onContinue: bossAction != null
+        onExit: () {
+          quiz.value = null;
+          if (passedThisAttempt && !wasAlreadyPassed && !periodTriggered && bossBeaten) {
+            periodTriggered = true;
+            unawaited(_completeProfessorPeriod(npc.nome));
+          }
+        },
+        onContinue: bossBeaten
             ? () {
-                _passedQuizProfessors.add(npc.nome);
                 quiz.value = null;
                 keysPressed.clear();
-                onDialogAction?.call(bossAction);
+                if (!periodTriggered && !wasAlreadyPassed) {
+                  periodTriggered = true;
+                  unawaited(_completeProfessorPeriod(npc.nome));
+                }
               }
             : null,
       );
