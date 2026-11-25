@@ -656,7 +656,7 @@ void main() {
       expect(game.player.hp, playerMaxHp - 1);
     });
 
-    test('running out of HP restarts the fight from any damage source',
+    test('running out of HP opens the defeat window; retrying restarts the fight',
         () async {
       final game = await bootGame();
       await settle(game);
@@ -683,6 +683,15 @@ void main() {
         // Slightly more than `playerInvulnerabilityDuration` of game time.
         await settle(game, frames: 70);
       }
+
+      // After the defeat card the fight waits for the player's choice.
+      for (var i = 0; i < 600 && !game.derrotaPendente.value; i++) {
+        await settle(game, frames: 1);
+      }
+      expect(game.derrotaPendente.value, isTrue, reason: 'the defeat window opened');
+      expect(game.player.hp, 0, reason: 'nothing restarts before the choice');
+      game.recomecarFase();
+      await settle(game, frames: 10);
 
       expect(game.player.hp, playerMaxHp, reason: 'the fight restarted');
       expect(game.boss.hp, bossMaxHp);

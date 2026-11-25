@@ -260,6 +260,7 @@ class LogicaGame extends PhaseGame
         onPhaseCompleted();
       },
       onRestart: _onRestart,
+      onAwaitRetry: oferecerRecomeco,
       onActChanged: (index) => _skyAct3.target = index == sentinelActs.length - 1 ? 1 : 0,
       random: random,
     );

@@ -23,6 +23,7 @@ import '../shared/achievements/achievement_unlock_overlay.dart';
 import '../shared/input/touch_controls.dart';
 import '../shared/input/touch_input.dart';
 import '../shared/phases/phase_complete_overlay.dart';
+import '../shared/phases/phase_defeat_overlay.dart';
 import '../shared/phases/phase_game.dart';
 import '../shared/progression/progression_service.dart';
 import '../shared/save/save_slot_service.dart';
@@ -94,6 +95,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     _observedPhase = phase;
     phase.resultado.addListener(_syncPhaseTouchHidden);
     phase.unlockedAchievement.addListener(_syncPhaseTouchHidden);
+    phase.derrotaPendente.addListener(_onPhaseDefeatChanged);
     _syncPhaseTouchHidden();
   }
 
@@ -102,6 +104,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     if (phase == null) return;
     phase.resultado.removeListener(_syncPhaseTouchHidden);
     phase.unlockedAchievement.removeListener(_syncPhaseTouchHidden);
+    phase.derrotaPendente.removeListener(_onPhaseDefeatChanged);
     _observedPhase = null;
     _phaseTouchHidden.value = false;
   }
@@ -114,7 +117,14 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
     }
     _phaseTouchHidden.value = _phaseInventoryOpen.value ||
         phase.resultado.value != null ||
-        phase.unlockedAchievement.value != null;
+        phase.unlockedAchievement.value != null ||
+        phase.derrotaPendente.value;
+  }
+
+  /// A janela de derrota abriu: a mochila da fase fecha por baixo dela.
+  void _onPhaseDefeatChanged() {
+    if (_observedPhase?.derrotaPendente.value ?? false) _closePhaseInventory();
+    _syncPhaseTouchHidden();
   }
 
   @override
@@ -133,7 +143,9 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
   bool _onPhaseKey(KeyEvent event) {
     if (event is! KeyDownEvent || _game is! PhaseGame) return false;
     final phase = _game as PhaseGame;
-    if (phase.resultado.value != null || phase.unlockedAchievement.value != null) return false;
+    if (phase.resultado.value != null || phase.unlockedAchievement.value != null || phase.derrotaPendente.value) {
+      return false;
+    }
     if (event.logicalKey == LogicalKeyboardKey.keyI) {
       if (_phaseInventoryOpen.value) {
         _closePhaseInventory();
@@ -499,6 +511,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             ),
           if (_game case final PhaseGame phase) Positioned.fill(child: AchievementUnlockOverlay(unlocked: phase.unlockedAchievement)),
           if (_game case final PhaseGame phase) Positioned.fill(child: PhaseCompleteOverlay(game: phase)),
+          if (_game case final PhaseGame phase) Positioned.fill(child: PhaseDefeatOverlay(game: phase)),
           Positioned(
             top: _game is HubGame ? 68 : 12,
             left: 0,

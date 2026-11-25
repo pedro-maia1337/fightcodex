@@ -70,6 +70,7 @@ class SentinelDirector extends Component {
     required this.clips,
     required this.onVictory,
     required this.onRestart,
+    this.onAwaitRetry,
     this.onActChanged,
     math.Random? random,
   }) : random = random ?? math.Random();
@@ -90,6 +91,10 @@ class SentinelDirector extends Component {
 
   /// Põe o jogador de volta na arena depois de uma derrota.
   final void Function() onRestart;
+
+  /// Chamado quando o cartão de derrota termina, com a função que recomeça a
+  /// luta. Sem ele, a luta recomeça sozinha.
+  final void Function(void Function() restart)? onAwaitRetry;
 
   /// O ato [index] começou (o jogo troca o céu).
   final void Function(int index)? onActChanged;
@@ -746,6 +751,17 @@ class SentinelDirector extends Component {
   }
 
   /// Recomeça do Ato I na própria fase.
+  /// O cartão de derrota acabou: pergunta ao jogo (janela de derrota) ou
+  /// recomeça direto.
+  void _awaitRetry() {
+    final ask = onAwaitRetry;
+    if (ask == null) {
+      _restart();
+    } else {
+      ask(_restart);
+    }
+  }
+
   void _restart() {
     hp = sentinelMaxHp;
     player.resetCombat();
@@ -851,8 +867,10 @@ class SentinelDirector extends Component {
         _timer -= dt;
         if (_timer <= 0) _afterActBreak();
       case SentinelStage.defeated:
-        _timer -= dt;
-        if (_timer <= 0) _restart();
+        if (_timer > 0) {
+          _timer -= dt;
+          if (_timer <= 0) _awaitRetry();
+        }
       case SentinelStage.victory:
         _tickVictory(dt);
     }

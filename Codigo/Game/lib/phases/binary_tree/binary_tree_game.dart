@@ -334,6 +334,7 @@ class BinaryTreeGame extends PhaseGame
         registrarMorte();
         mobSpawner.reset();
       },
+      onAwaitRetry: oferecerRecomeco,
     );
     await camera.viewport.add(hud);
     await add(fury);

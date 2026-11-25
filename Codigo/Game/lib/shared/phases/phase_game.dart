@@ -40,6 +40,12 @@ abstract class PhaseGame extends FlameGame {
 
   final ValueNotifier<bool> aguardandoSaida = ValueNotifier(false);
 
+  /// O jogador foi derrotado e a fase espera ele escolher entre recomeçar
+  /// e voltar ao hub (ver `PhaseDefeatOverlay`).
+  final ValueNotifier<bool> derrotaPendente = ValueNotifier(false);
+
+  void Function()? _recomecar;
+
   final void Function()? onExit;
 
   int _mortes = 0;
@@ -72,6 +78,31 @@ abstract class PhaseGame extends FlameGame {
     final estavaFechada = proxima != null && !campanha.desbloqueada(proxima);
     campanha.registrarConclusao(definition.faseId);
     return estavaFechada && campanha.desbloqueada(proxima) ? campanha.nome(proxima) : null;
+  }
+
+  /// Chamado pela fase quando a cinemática de derrota termina: em vez de
+  /// recomeçar sozinha, ela guarda [recomecar] e abre a janela de derrota.
+  void oferecerRecomeco(void Function() recomecar) {
+    if (_concluida || derrotaPendente.value) return;
+    _recomecar = recomecar;
+    derrotaPendente.value = true;
+  }
+
+  /// "Recomeçar a fase": fecha a janela e reinicia a luta.
+  void recomecarFase() {
+    final recomecar = _recomecar;
+    if (!derrotaPendente.value || recomecar == null) return;
+    _recomecar = null;
+    derrotaPendente.value = false;
+    recomecar();
+  }
+
+  /// "Voltar ao hub": fecha a janela e sai da fase.
+  void sairAposDerrota() {
+    if (!derrotaPendente.value) return;
+    _recomecar = null;
+    derrotaPendente.value = false;
+    onExit?.call();
   }
 
   bool handleInteract() {
