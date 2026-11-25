@@ -179,12 +179,20 @@ class HubGame extends FlameGame
   /// Verdadeiro quando o jogador está na zona `entrada` dentro de uma interna (habilita o botão de porta para sair).
   final ValueNotifier<bool> atIndoorExit = ValueNotifier(false);
 
+  /// Task interna (`type="task"`) próxima ao jogador dentro de um prédio (habilita o botão de coleta).
+  final ValueNotifier<HubQuest?> nearIndoorTask = ValueNotifier(null);
+
+  final List<IndoorTaskSpot> _indoorTaskSpots = [];
+
   bool get isIndoor => currentIndoorBuilding.value != null;
 
   MapData? _outdoorMapData;
   CollisionMap? _outdoorCollision;
   Vector2? _savedOutdoorPosition;
+  Offset _indoorBackdropShift = Offset.zero;
+  final List<TileLayerComponent> _outdoorLayers = [];
   final List<TileLayerComponent> _indoorLayers = [];
+  _IndoorHubBackdropComponent? _indoorBackdrop;
   PlayableFogComponent? _fogComponent;
   AmbientLightingComponent? _lightingComponent;
   RouteTrailComponent? _routeTrailComponent;
@@ -282,8 +290,31 @@ class HubGame extends FlameGame
     return null;
   }
 
-  /// Verdadeiro quando o NPC saiu do campus externo e está dentro de um prédio aguardando ajuda.
+  /// Alunos fixos e exclusivos de cada interna (disjuntos entre si e separados
+  /// dos alunos que dão/recebem missões no campus externo, evitando repetição).
+  static const Map<String, List<String>> _kBuildingDedicatedNpcs = {
+    'biblioteca': ['Diogo Cesario', 'Mariana Temporini'],
+    'dce': ['Mateus Procopio', 'Vitor Hugo'],
+    'espo': ['Lucas Coelho', 'Pedro Felix'],
+    'predioGalpaoA': ['Daniel Santos', 'Eduardo Murta'],
+    'predioGalpaoB': ['Eduardo Viana', 'Flavio Magnani'],
+    'predio10': ['Eduardo Borges', 'Marcella Belchior'],
+    'predio24': ['Isabel Cristina', 'Maria Fernanda'],
+    'predio47': ['Michele Almeida', 'Pedro Niess'],
+    'predio84': ['Larissa Varella', 'Pedro Mattar'],
+    'predio34': ['Matheus Assis', 'Raphael Dantas'],
+    'predio43': ['Daniel Rocha', 'Heitor Lima'],
+    'san': ['Raphael Jamil'],
+  };
+
+  static final Set<String> _kAllDedicatedIndoorNpcs = {
+    for (final list in _kBuildingDedicatedNpcs.values) ...list,
+  };
+
+  /// Verdadeiro quando o NPC pertence exclusivamente a uma interna (ou está
+  /// aguardando monitoria dentro de um prédio) e não deve aparecer duplicado na rua.
   bool isNpcWaitingForTutoringIndoors(String npcName) {
+    if (_kAllDedicatedIndoorNpcs.contains(npcName)) return true;
     final m = currentPendingTutoringMission;
     return m != null && m.studentName == npcName;
   }
@@ -413,7 +444,9 @@ class HubGame extends FlameGame
     player = PlayerComponent()..position = startPos;
 
     final groundLayer = data.layers.firstWhere((l) => l.id == '1');
-    world.add(TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0);
+    final groundComp = TileLayerComponent(layer: groundLayer, mapData: data)..priority = 0;
+    _outdoorLayers.add(groundComp);
+    world.add(groundComp);
 
     world.add(player..priority = kPlayerPriority);
 
@@ -433,8 +466,13 @@ class HubGame extends FlameGame
 
     var p = 2;
     for (final layer in data.layers.where((l) => l.id != '1')) {
-      world.add(TileLayerComponent(layer: layer, mapData: data)..priority = p++);
+      final comp = TileLayerComponent(layer: layer, mapData: data)..priority = p++;
+      _outdoorLayers.add(comp);
+      world.add(comp);
     }
+
+    _indoorBackdrop = _IndoorHubBackdropComponent()..priority = -10;
+    world.add(_indoorBackdrop!);
 
     _fogComponent = PlayableFogComponent(area: data.playable, tileSize: data.tileWidth * kMapScale)..priority = 1000;
     world.add(_fogComponent!);
@@ -696,9 +734,24 @@ class HubGame extends FlameGame
   /// Verifica se um NPC está atualmente presente e acessível (não selado e não esperando em interna) no campus.
   bool isNpcAvailableForQuest(String npcName) {
     if (isNpcWaitingForTutoringIndoors(npcName)) return false;
-    final comp = _npcNamed(npcName);
-    if (comp == null) return false;
-    return !isNpcSealed(comp.npc);
+    for (final comp in npcs) {
+      if (comp.npc.nome == npcName && !comp.hasLeftCampus) {
+        return !isNpcSealed(comp.npc);
+      }
+    }
+    return false;
+  }
+
+  /// Verifica se um local do campus (ex.: BIBLIOTECA, PRÉDIO 43) está fora de zonas seladas.
+  bool isPlaceAvailableForQuest(String placeName) {
+    final place = placeNamed(placeName);
+    final data = _outdoorMapData ?? mapData;
+    if (place == null || data == null) return false;
+    final raw = Offset(
+      place.tileX * data.tileWidth * kMapScale,
+      place.tileY * data.tileHeight * kMapScale,
+    );
+    return seals?.sealedAtWorld(raw) == null;
   }
 
   void _syncUnlockedNpcs() {
@@ -708,7 +761,8 @@ class HubGame extends FlameGame
       final normalized = npc.nome.trim().toLowerCase();
       if (chosenNpc != null && normalized == chosenNpc) continue;
       if (_spawnedNpcNames.contains(normalized)) continue;
-      if (npcUnlockTier(npc.nome) > tier) continue;
+      final isDedicatedIndoor = _kAllDedicatedIndoorNpcs.contains(npc.nome);
+      if (!isDedicatedIndoor && npcUnlockTier(npc.nome) > tier) continue;
       _spawnedNpcNames.add(normalized);
       final component = NpcComponent(npc);
       component.setHidden(isIndoor || isNpcWaitingForTutoringIndoors(npc.nome));
@@ -726,6 +780,7 @@ class HubGame extends FlameGame
     quests.dropUnavailableActive(
       unlockedTier: tier,
       isNpcAvailable: isNpcAvailableForQuest,
+      isPlaceAvailable: isPlaceAvailableForQuest,
     );
   }
 
@@ -1008,6 +1063,7 @@ class HubGame extends FlameGame
     if (inputLocked) {
       if (nearBuilding.value != null) nearBuilding.value = null;
       if (atIndoorExit.value) atIndoorExit.value = false;
+      if (nearIndoorTask.value != null) nearIndoorTask.value = null;
       return;
     }
     final feet = player.footRectAt(player.position);
@@ -1024,12 +1080,30 @@ class HubGame extends FlameGame
       if (atIndoorExit.value != canExit) {
         atIndoorExit.value = canExit;
       }
+
+      HubQuest? closestTask;
+      var bestDist = double.infinity;
+      if (!quests.hasItem && _indoorTaskSpots.isNotEmpty) {
+        final feetWorld = playerFeet;
+        for (final spot in _indoorTaskSpots) {
+          final dist = (feetWorld - Offset(spot.position.x, spot.position.y)).distance;
+          final nearZone = spot.mapZone.inflate(22).overlaps(mapFeet) || dist <= 26;
+          if (nearZone && dist < bestDist) {
+            bestDist = dist;
+            closestTask = spot.quest;
+          }
+        }
+      }
+      if (nearIndoorTask.value != closestTask) {
+        nearIndoorTask.value = closestTask;
+      }
       return;
     }
     if (atIndoorExit.value) atIndoorExit.value = false;
-    // Infla a área dos pés em 8px do mapa para detectar prédios encostados,
-    // já que a colisão impede que o jogador sobreponha os pixels opacos do prédio.
-    final probe = mapFeet.inflate(8);
+    if (nearIndoorTask.value != null) nearIndoorTask.value = null;
+    // Infla a área dos pés em 26px do mapa (360 graus ao redor do personagem)
+    // para detectar a aproximação em qualquer face de qualquer prédio.
+    final probe = mapFeet.inflate(26);
     final hit = collision?.buildingTouchingRect(
       probe.left,
       probe.top,
@@ -1098,17 +1172,15 @@ class HubGame extends FlameGame
         player.position.setZero();
       }
       player.snapToFree();
+      final savedOutdoor = _savedOutdoorPosition;
+      _indoorBackdropShift = savedOutdoor == null
+          ? Offset.zero
+          : Offset(
+              player.position.x - savedOutdoor.x,
+              player.position.y - savedOutdoor.y,
+            );
       _populateIndoorNpcs(building, indoorData);
-      final activeQuest = quests.active;
-      if (activeQuest != null &&
-          !quests.hasItem &&
-          activeQuest.pickupPlace?.toUpperCase() == building.label.toUpperCase()) {
-        final taskSpots = _findIndoorNpcSpots(indoorData, 1);
-        if (taskSpots.isNotEmpty) {
-          questPickup.setIndoorPosition(taskSpots.first);
-          if (!questPickup.isMounted) world.add(questPickup);
-        }
-      }
+      _refreshIndoorTasks(building, indoorData);
       atIndoorExit.value = true;
       UiSounds.instance.play(UiSound.open);
     } finally {
@@ -1116,33 +1188,67 @@ class HubGame extends FlameGame
     }
   }
 
-  /// Seleciona os NPCs cuja rotina inclui [building] (priorizando quem está
-  /// agendado ali no horário atual) e os posiciona em pontos livres da interna.
+  /// Popula os itens de missão correspondentes aos objetos `type="task"` da interna atual.
+  void _refreshIndoorTasks(HubBuilding building, MapData indoorData) {
+    _indoorTaskSpots.clear();
+    nearIndoorTask.value = null;
+    if (!quests.hasItem && indoorData.taskZones.isNotEmpty) {
+      final singleZone = indoorData.taskZones.length == 1;
+      for (var i = 0; i < indoorData.taskZones.length; i++) {
+        final zone = indoorData.taskZones[i];
+        final q = quests.indoorTaskForBuilding(
+          building.label,
+          taskZoneIndex: singleZone ? null : i,
+          unlockedTier: beatenPhaseCount,
+          isNpcAvailable: isNpcAvailableForQuest,
+        );
+        if (q != null) {
+          _indoorTaskSpots.add(
+            IndoorTaskSpot(
+              quest: q,
+              position: Vector2(zone.center.dx * kMapScale, zone.center.dy * kMapScale),
+              mapZone: zone,
+            ),
+          );
+        }
+      }
+    }
+    questPickup.setIndoorTasks(_indoorTaskSpots);
+    if (_indoorTaskSpots.isNotEmpty && !questPickup.isMounted) {
+      world.add(questPickup);
+    }
+  }
+
+  /// Coleta o item do objeto `type="task"` próximo ao jogador dentro da interna atual.
+  void collectNearIndoorTask() {
+    final task = nearIndoorTask.value;
+    if (task == null || !isIndoor || quests.hasItem) return;
+    UiSounds.instance.play(UiSound.confirm);
+    _rewardNoticeTimer = 3.2;
+    quests.acceptAndCollect(task);
+    nearIndoorTask.value = null;
+    _indoorTaskSpots.clear();
+    questPickup.setIndoorTasks(const []);
+    _trackActiveQuestRoute();
+  }
+
+  /// Seleciona os NPCs exclusivos de [building] (sem repetir NPCs entre prédios
+  /// diferentes nem duplicar colegas que estão circulando no campus externo).
   void _populateIndoorNpcs(HubBuilding building, MapData indoorData) {
     final targetLabel = building.label.toUpperCase();
-    final currentMinutes = time.value.minutes;
-    final scheduledNow = <NpcComponent>[];
-    final frequentVisitors = <NpcComponent>[];
+    final dedicatedNames = _kBuildingDedicatedNpcs[building.id] ?? const <String>[];
+    final visitors = <NpcComponent>[];
 
-    for (final npc in npcs) {
-      if (npc.hasLeftCampus) continue;
-      final schedule = kNpcSchedules[npc.npc.nome];
-      if (schedule == null) continue;
-      final activeStop = schedule.at(currentMinutes);
-      if (activeStop.place?.toUpperCase() == targetLabel) {
-        scheduledNow.add(npc);
-      } else if (schedule.stops.any((s) => s.place?.toUpperCase() == targetLabel)) {
-        frequentVisitors.add(npc);
+    for (final name in dedicatedNames) {
+      for (final npc in npcs) {
+        if (!npc.hasLeftCampus && npc.npc.nome == name) {
+          visitors.add(npc);
+          break;
+        }
       }
     }
 
-    final visitors = <NpcComponent>[
-      ...scheduledNow,
-      if (scheduledNow.length < 3)
-        ...frequentVisitors.take(3 - scheduledNow.length),
-    ].take(6).toList();
-
-    // Garante que o colega da monitoria obrigatória deste prédio esteja sempre lá dentro.
+    // Garante que o colega da monitoria obrigatória deste prédio esteja lá dentro enquanto pendente.
     final pendingTutoring = currentPendingTutoringMission;
     if (pendingTutoring != null &&
         pendingTutoring.buildingLabel.toUpperCase() == targetLabel) {
@@ -1159,69 +1265,205 @@ class HubGame extends FlameGame
       }
     }
 
-    // Se o prédio não tinha ninguém naquele horário (ex.: Prédio 10/24/47/84/Santander/Complexo),
-    // escolhe até 4 colegas desbloqueados variando conforme o prédio e a faixa de horário do dia.
-    if (visitors.length < 3) {
-      final students = [
-        for (final n in npcs)
-          if (!n.hasLeftCampus &&
-              kNpcUnlockTier.containsKey(n.npc.nome) &&
-              !visitors.contains(n))
-            n,
-      ];
-      if (students.isNotEmpty) {
-        final hourBucket = currentMinutes ~/ 120;
-        final offset = (building.id.hashCode.abs() + hourBucket * 5) % students.length;
-        final needed = 4 - visitors.length;
-        for (var i = 0; i < needed && i < students.length; i++) {
-          visitors.add(students[(offset + i * 3) % students.length]);
-        }
-      }
-    }
-
-    final spots = _findIndoorNpcSpots(indoorData, visitors.length + 4);
-    for (var i = 0; i < visitors.length && i < spots.length; i++) {
+    final placements = _buildIndoorNpcPlacements(indoorData, visitors.length);
+    for (var i = 0; i < visitors.length && i < placements.length; i++) {
       final npc = visitors[i];
+      final placement = placements[i];
       npc.enterIndoorAt(
-        spots[i],
-        waypoints: spots,
+        placement.home,
+        waypoints: placement.waypoints,
         buildingLabel: building.label,
       );
     }
   }
 
-  /// Encontra [count] pontos livres e espaçados dentro do chão da interna,
-  /// priorizando áreas visíveis próximas à entrada da sala.
-  List<Vector2> _findIndoorNpcSpots(MapData indoorData, int count) {
+  /// Constrói até [count] pontos distribuídos pelo interior navegável da interna,
+  /// junto com a vizinhança conectada de waypoints locais de cada NPC, adaptando-se
+  /// ao formato e tamanho de cada `.tmx` sem atravessar `type="building"`.
+  List<({Vector2 home, List<Vector2> waypoints})> _buildIndoorNpcPlacements(
+    MapData indoorData,
+    int count,
+  ) {
     if (count <= 0) return const [];
     final tileW = indoorData.tileWidth * kMapScale;
     final tileH = indoorData.tileHeight * kMapScale;
     final entCenter = indoorData.entrance != null
-        ? Vector2(indoorData.entrance!.center.dx * kMapScale, indoorData.entrance!.center.dy * kMapScale)
-        : player.position.clone();
-    final candidates = <Vector2>[];
+        ? Vector2(
+            indoorData.entrance!.center.dx * kMapScale,
+            indoorData.entrance!.center.dy * kMapScale,
+          )
+        : Vector2(
+            player.position.x + kPlayerW / 2,
+            player.position.y + kPlayerH - kFootH / 2,
+          );
 
-    for (final key in indoorData.occupiedTiles) {
-      final tx = (key >> 16) - 32768;
-      final ty = (key & 0xFFFF) - 32768;
-      final pos = Vector2((tx + 0.5) * tileW, (ty + 0.8) * tileH);
-      if (pos.distanceTo(entCenter) < 26) continue;
-      final feet = Rect.fromLTWH(pos.x - kNpcFootW / 2, pos.y - kNpcFootH, kNpcFootW, kNpcFootH);
-      if (!groundFree(feet)) continue;
-      candidates.add(pos);
+    final tiles = indoorData.groundTiles.isNotEmpty
+        ? indoorData.groundTiles
+        : indoorData.occupiedTiles;
+
+    Vector2 keyWorldPos(int key) {
+      final (tx, ty) = MapData.decodeTileKey(key);
+      return Vector2((tx + 0.5) * tileW, (ty + 0.8) * tileH);
     }
 
-    candidates.sort((a, b) => a.distanceTo(entCenter).compareTo(b.distanceTo(entCenter)));
-    final spots = <Vector2>[];
-    for (final pos in candidates) {
-      if (spots.length >= count) break;
-      if (spots.any((s) => s.distanceTo(pos) < 24)) continue;
-      spots.add(pos);
+    Rect feetAt(Vector2 pos) => Rect.fromLTWH(
+          pos.x - kNpcFootW / 2,
+          pos.y - kNpcFootH,
+          kNpcFootW,
+          kNpcFootH,
+        );
+
+    bool canStandAt(Vector2 pos, {double margin = 1.2}) =>
+        groundFree(feetAt(pos).inflate(margin));
+
+    bool stepFreeBetween(Vector2 a, Vector2 b) {
+      for (final t in const [0.25, 0.5, 0.75]) {
+        final p = a + (b - a) * t;
+        if (!canStandAt(p, margin: 1.2)) return false;
+      }
+      return true;
     }
-    if (spots.isEmpty) {
-      spots.add(entCenter + Vector2(0, -28));
+
+    int? startKey;
+    var bestStartDist = double.infinity;
+    for (final key in tiles) {
+      final pos = keyWorldPos(key);
+      if (!canStandAt(pos, margin: 0.4)) continue;
+      final d = pos.distanceTo(entCenter);
+      if (d < bestStartDist) {
+        bestStartDist = d;
+        startKey = key;
+      }
     }
-    return spots;
+
+    final bfsDist = <int, int>{};
+    final adj = <int, List<int>>{};
+    if (startKey != null) {
+      final queue = <int>[startKey];
+      bfsDist[startKey] = 0;
+      var head = 0;
+      const dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+      while (head < queue.length) {
+        final curKey = queue[head++];
+        final (cx, cy) = MapData.decodeTileKey(curKey);
+        final curPos = keyWorldPos(curKey);
+        final neighbors = adj.putIfAbsent(curKey, () => <int>[]);
+        for (final (dx, dy) in dirs) {
+          final nx = cx + dx;
+          final ny = cy + dy;
+          final nKey = ((nx + 32768) * 65536) + (ny + 32768);
+          if (!tiles.contains(nKey)) continue;
+          final nextPos = keyWorldPos(nKey);
+          if (!canStandAt(nextPos, margin: 1.2)) continue;
+          if (!stepFreeBetween(curPos, nextPos)) continue;
+          neighbors.add(nKey);
+          if (!bfsDist.containsKey(nKey)) {
+            bfsDist[nKey] = bfsDist[curKey]! + 1;
+            queue.add(nKey);
+          }
+        }
+      }
+    }
+
+    bool notOnTask(int key) {
+      final pos = keyWorldPos(key);
+      final mapPoint = Offset(pos.x / kMapScale, pos.y / kMapScale);
+      return !indoorData.taskZones.any((z) => z.inflate(16).contains(mapPoint));
+    }
+
+    // Prioriza tiles abertos no interior da sala (grau 4 com vizinhos livres),
+    // evitando corredores estreitos de entrada ou cantos colados na porta.
+    var pool = <int>[
+      for (final entry in adj.entries)
+        if ((bfsDist[entry.key] ?? 0) >= 4 &&
+            entry.value.length == 4 &&
+            notOnTask(entry.key) &&
+            entry.value.fold<int>(0, (sum, n) => sum + (adj[n]?.length ?? 0)) >= 14)
+          entry.key,
+    ];
+    if (pool.length < count) {
+      pool = <int>[
+        for (final entry in adj.entries)
+          if ((bfsDist[entry.key] ?? 0) >= 3 &&
+              entry.value.length >= 3 &&
+              notOnTask(entry.key))
+            entry.key,
+      ];
+    }
+    if (pool.isEmpty) {
+      pool = <int>[
+        for (final key in bfsDist.keys)
+          if ((bfsDist[key] ?? 0) >= 2 && notOnTask(key)) key,
+      ];
+    }
+
+    pool.sort((a, b) => (bfsDist[a] ?? 0).compareTo(bfsDist[b] ?? 0));
+
+    final chosenKeys = <int>[];
+    if (pool.isNotEmpty) {
+      final minD = bfsDist[pool.first] ?? 4;
+      final rawMaxD = bfsDist[pool.last] ?? minD;
+      final maxD = rawMaxD > 45 ? 45 : rawMaxD;
+      final denom = count > 1 ? count - 1 : 1;
+
+      for (var i = 0; i < count; i++) {
+        final targetD = minD + (maxD - minD) * (i / denom);
+        final ranked = List<int>.from(pool)
+          ..sort(
+            (a, b) => ((bfsDist[a] ?? 0) - targetD)
+                .abs()
+                .compareTo(((bfsDist[b] ?? 0) - targetD).abs()),
+          );
+        for (final candidateKey in ranked) {
+          final candidatePos = keyWorldPos(candidateKey);
+          if (chosenKeys.any((k) => keyWorldPos(k).distanceTo(candidatePos) < 26)) {
+            continue;
+          }
+          chosenKeys.add(candidateKey);
+          break;
+        }
+      }
+      // Caso a sala seja muito compacta (ex.: Santander), reduz espaçamento mínimo para preencher.
+      if (chosenKeys.length < count) {
+        for (final candidateKey in pool) {
+          if (chosenKeys.length >= count) break;
+          final candidatePos = keyWorldPos(candidateKey);
+          if (chosenKeys.any((k) => keyWorldPos(k).distanceTo(candidatePos) < 18)) {
+            continue;
+          }
+          chosenKeys.add(candidateKey);
+        }
+      }
+    }
+
+    List<Vector2> localWaypointsFor(int homeKey) {
+      final result = <Vector2>[];
+      final visitedLocal = <int>{homeKey};
+      final q = <(int, int)>[(homeKey, 0)];
+      var head = 0;
+      while (head < q.length) {
+        final (cur, depth) = q[head++];
+        if (depth >= 1) {
+          result.add(keyWorldPos(cur));
+        }
+        if (depth < 4) {
+          for (final next in adj[cur] ?? const <int>[]) {
+            if (visitedLocal.add(next) && notOnTask(next)) {
+              q.add((next, depth + 1));
+            }
+          }
+        }
+      }
+      return result;
+    }
+
+    return [
+      for (final key in chosenKeys)
+        (
+          home: keyWorldPos(key),
+          waypoints: localWaypointsFor(key),
+        ),
+    ];
   }
 
   /// Sai da interna atual e volta para o Hub na frente do prédio correspondente.
@@ -1240,6 +1482,8 @@ class HubGame extends FlameGame
       collision = _outdoorCollision;
       currentIndoorBuilding.value = null;
       atIndoorExit.value = false;
+      nearIndoorTask.value = null;
+      _indoorTaskSpots.clear();
 
       for (final npc in npcs) {
         npc.exitIndoor();
@@ -1254,7 +1498,7 @@ class HubGame extends FlameGame
       if (_routeTrailComponent != null && !_routeTrailComponent!.isMounted) {
         world.add(_routeTrailComponent!);
       }
-      questPickup.setIndoorPosition(null);
+      questPickup.setIndoorTasks(const []);
       if (!questPickup.isMounted) {
         world.add(questPickup);
       }
@@ -1334,7 +1578,10 @@ class HubGame extends FlameGame
 
   NpcComponent? _npcNamed(String name) {
     for (final npc in npcs) {
-      if (npc.npc.nome == name && npc.isActiveInScene) return npc;
+      if (npc.npc.nome == name &&
+          (npc.isActiveInScene || (isIndoor && !npc.hasLeftCampus))) {
+        return npc;
+      }
     }
     return null;
   }
@@ -1347,13 +1594,15 @@ class HubGame extends FlameGame
       if (active.pickupNpc != null) {
         final npc = _npcNamed(active.pickupNpc!);
         if (npc == null) return null;
+        final pos = npc.mapOutdoorPosition;
         return (
-          position: Offset(npc.position.x, npc.position.y - kNpcFootH / 2),
+          position: Offset(pos.x, pos.y - kNpcFootH / 2),
           label: 'PEGAR: ${active.itemName.toUpperCase()} (${active.pickupNpc!.toUpperCase()})',
           isPickup: true,
         );
       }
-      final spot = questPickup.worldCenter ?? _placeWorldOffset(active.pickupPlace);
+      final spot = (!isIndoor ? questPickup.worldCenter : null) ??
+          _placeWorldOffset(active.pickupPlace);
       if (spot == null) return null;
       return (
         position: spot,
@@ -1363,8 +1612,9 @@ class HubGame extends FlameGame
     }
     final target = _npcNamed(active.target);
     if (target == null) return null;
+    final pos = target.mapOutdoorPosition;
     return (
-      position: Offset(target.position.x, target.position.y - kNpcFootH / 2),
+      position: Offset(pos.x, pos.y - kNpcFootH / 2),
       label: 'ENTREGAR: ${active.target.toUpperCase()}',
       isPickup: false,
     );
@@ -1372,35 +1622,49 @@ class HubGame extends FlameGame
 
   Offset? _placeWorldOffset(String? placeName) {
     final place = placeNamed(placeName);
-    final data = mapData;
+    final data = _outdoorMapData ?? mapData;
     if (place == null || data == null) return null;
-    final snapped = snapToReachable(
-      Vector2(place.tileX * data.tileWidth * kMapScale, place.tileY * data.tileHeight * kMapScale),
+    final raw = Offset(
+      place.tileX * data.tileWidth * kMapScale,
+      place.tileY * data.tileHeight * kMapScale,
     );
-    return Offset(snapped.x, snapped.y);
+    final nav = hubMap.value?.nav;
+    if (nav == null) return raw;
+    // Faz snap apenas localmente (até ~4 tiles da entrada do prédio) para nunca
+    // deslocar o marcador de um prédio para outra região do campus.
+    final v = nav.nearestVertex(raw, inComponent: _playerNavComponent, maxRing: 8) ??
+        nav.nearestVertex(raw, maxRing: 8);
+    return v == null ? raw : nav.positionOf(v);
   }
 
   void _trackActiveQuestRoute() {
     final nav = hubMap.value?.navigator;
     final active = quests.active;
     if (nav == null || active == null) return;
+    final startFeet = isIndoor && _savedOutdoorPosition != null
+        ? Offset(
+            _savedOutdoorPosition!.x + kPlayerW / 2,
+            _savedOutdoorPosition!.y + kPlayerH - kFootH / 2,
+          )
+        : playerFeet;
     if (!quests.hasItem) {
       if (active.pickupNpc != null) {
         final npc = _npcNamed(active.pickupNpc!);
         if (npc != null) {
-          nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupNpc!.toUpperCase()}', npc: npc), playerFeet);
+          nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupNpc!.toUpperCase()}', npc: npc), startFeet);
         }
         return;
       }
-      final spot = questPickup.worldCenter ?? _placeWorldOffset(active.pickupPlace);
+      final spot = (!isIndoor ? questPickup.worldCenter : null) ??
+          _placeWorldOffset(active.pickupPlace);
       if (spot != null) {
-        nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupPlace!}', position: spot), playerFeet);
+        nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupPlace!}', position: spot), startFeet);
       }
       return;
     }
     final target = _npcNamed(active.target);
     if (target != null) {
-      nav.navigateTo(NavDestination.quest('ENTREGAR: ${active.target.toUpperCase()}', npc: target), playerFeet);
+      nav.navigateTo(NavDestination.quest('ENTREGAR: ${active.target.toUpperCase()}', npc: target), startFeet);
     }
   }
 
@@ -1444,6 +1708,7 @@ class HubGame extends FlameGame
             npc.npc.nome,
             unlockedTier: beatenPhaseCount,
             isNpcAvailable: isNpcAvailableForQuest,
+            isPlaceAvailable: isPlaceAvailableForQuest,
           )
         : null;
 
@@ -1504,6 +1769,9 @@ class HubGame extends FlameGame
             if (offer != null) {
               _rewardNoticeTimer = 3.2;
               quests.accept(offer);
+              if (isIndoor && currentIndoorBuilding.value != null && mapData != null) {
+                _refreshIndoorTasks(currentIndoorBuilding.value!, mapData!);
+              }
               _trackActiveQuestRoute();
             }
           case DialogAction.collectQuestItem:
@@ -2314,6 +2582,10 @@ class TileLayerComponent extends PositionComponent with HasGameReference<HubGame
   })  : _renderer = LayerRenderer(mapData, layer),
         super(scale: Vector2.all(kMapScale));
 
+  void renderDirect(Canvas canvas, Rect mapView) {
+    _renderer.render(canvas, mapView);
+  }
+
   @override
   void render(Canvas canvas) {
     if (isIndoorLayer != game.isIndoor) return;
@@ -2333,5 +2605,41 @@ class TileLayerComponent extends PositionComponent with HasGameReference<HubGame
   void onRemove() {
     _renderer.dispose();
     super.onRemove();
+  }
+}
+
+/// Renderiza o Hub externo desfocado ao fundo quando o jogador está dentro de
+/// uma interna (`.tmx`), eliminando o fundo preto (void) ao redor da sala.
+class _IndoorHubBackdropComponent extends Component with HasGameReference<HubGame> {
+  final Paint _blurPaint = Paint()
+    ..imageFilter = ImageFilter.blur(
+      sigmaX: 4.5,
+      sigmaY: 4.5,
+      tileMode: TileMode.decal,
+    );
+  final Paint _dimPaint = Paint()..color = const Color(0x5A060D1A);
+
+  @override
+  void render(Canvas canvas) {
+    if (!game.isIndoor || game._outdoorLayers.isEmpty) return;
+    final view = game.camera.visibleWorldRect.inflate(20);
+    final shift = game._indoorBackdropShift;
+    final outdoorView = view.shift(-shift);
+    final mapView = Rect.fromLTRB(
+      outdoorView.left / kMapScale,
+      outdoorView.top / kMapScale,
+      outdoorView.right / kMapScale,
+      outdoorView.bottom / kMapScale,
+    );
+
+    canvas.saveLayer(view, _blurPaint);
+    canvas.translate(shift.dx, shift.dy);
+    canvas.scale(kMapScale, kMapScale);
+    for (final comp in game._outdoorLayers) {
+      comp.renderDirect(canvas, mapView);
+    }
+    canvas.restore();
+
+    canvas.drawRect(view, _dimPaint);
   }
 }

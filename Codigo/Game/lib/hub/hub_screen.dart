@@ -664,17 +664,37 @@ class _HubDoorButton extends StatelessWidget {
         game.nearBuilding,
         game.currentIndoorBuilding,
         game.atIndoorExit,
+        game.nearIndoorTask,
+        game.quests,
       ]),
       builder: (context, _) {
         final indoor = game.currentIndoorBuilding.value;
         if (indoor != null) {
-          if (!game.atIndoorExit.value) return const SizedBox.shrink();
-          return _DoorActionCard(
-            icon: Icons.meeting_room_outlined,
-            actionLabel: 'SAIR DO PRÉDIO',
-            buildingLabel: indoor.label,
-            accent: const Color(0xFF73EFF7),
-            onTap: game.exitIndoorBuilding,
+          final task = game.nearIndoorTask.value;
+          final canExit = game.atIndoorExit.value;
+          if (task == null && !canExit) return const SizedBox.shrink();
+          return Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              if (task != null)
+                _DoorActionCard(
+                  icon: Icons.pan_tool_alt_outlined,
+                  actionLabel: 'PEGAR ITEM · ENTREGAR A ${task.target.toUpperCase()}',
+                  buildingLabel: '${task.itemName.toUpperCase()} (+${task.reward} MOEDAS)',
+                  accent: const Color(0xFFFFD54F),
+                  onTap: game.collectNearIndoorTask,
+                ),
+              if (canExit)
+                _DoorActionCard(
+                  icon: Icons.meeting_room_outlined,
+                  actionLabel: 'SAIR DO PRÉDIO',
+                  buildingLabel: indoor.label,
+                  accent: const Color(0xFF73EFF7),
+                  onTap: game.exitIndoorBuilding,
+                ),
+            ],
           );
         }
         final near = game.nearBuilding.value;
@@ -682,13 +702,27 @@ class _HubDoorButton extends StatelessWidget {
         final pending = game.currentPendingTutoringMission;
         final hasTutoringInside = pending != null &&
             pending.buildingLabel.toUpperCase() == near.label.toUpperCase();
+        final activeQuest = game.quests.active;
+        final hasQuestPickupInside = activeQuest != null &&
+            !game.quests.hasItem &&
+            activeQuest.pickupPlace?.toUpperCase() == near.label.toUpperCase();
+        final String actionLabel;
+        final Color accent;
+        if (hasTutoringInside) {
+          actionLabel = 'ENTRAR · AJUDAR ${pending.studentName.toUpperCase()}';
+          accent = const Color(0xFF4ADE80);
+        } else if (hasQuestPickupInside) {
+          actionLabel = 'ENTRAR · BUSCAR ${activeQuest.itemName.toUpperCase()}';
+          accent = const Color(0xFFFFD54F);
+        } else {
+          actionLabel = 'ENTRAR';
+          accent = const Color(0xFFFFD54F);
+        }
         return _DoorActionCard(
           icon: Icons.door_front_door_outlined,
-          actionLabel: hasTutoringInside
-              ? 'ENTRAR · AJUDAR ${pending.studentName.toUpperCase()}'
-              : 'ENTRAR',
+          actionLabel: actionLabel,
           buildingLabel: near.label,
-          accent: hasTutoringInside ? const Color(0xFF4ADE80) : const Color(0xFFFFD54F),
+          accent: accent,
           onTap: game.enterNearBuilding,
         );
       },
