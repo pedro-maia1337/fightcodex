@@ -363,6 +363,36 @@ void main() {
     },
   );
 
+  test(
+    'Ato III: a runa x = x + 1 sempre aparece dentro da tela',
+    () async {
+      final game = await boot();
+      await enterFight(game);
+      await goToAct(game, 2);
+      final director = game.director;
+      director.debugNextAttack(SentinelAttack.whileCounter);
+      director.onSwordContact(game.arena.orangeCrystal);
+      await pumpUntil(game, () => director.attack is WhileCounterAttack);
+      final attack = director.attack! as WhileCounterAttack;
+      // O jogador nas pontas da arena: a tomada aberta não o acompanha até
+      // lá, e a runa não pode nascer fora do quadro.
+      for (final x in [60.0, LogicBridgeArena.width - 60, 60.0]) {
+        game.player.position.x = x;
+        await pump(game, 90);
+        final rune = attack.loop.rune!;
+        final view = game.camera.visibleWorldRect;
+        expect(
+          view.contains(rune.position.toOffset()),
+          isTrue,
+          reason: 'runa em ${rune.position} fora de $view',
+        );
+        if (attack.loop.solved) break;
+        director.onSwordContact(rune);
+        await pump(game, 60);
+      }
+    },
+  );
+
   test('Ato III com pouca vida: a fúria junta os três ataques', () async {
     final game = await boot();
     await enterFight(game);

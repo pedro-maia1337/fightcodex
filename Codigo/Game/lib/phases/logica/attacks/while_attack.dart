@@ -551,6 +551,11 @@ class WhileCrystalAttack extends _WhileBase {
 }
 
 /// Onde a runa `x = x + 1` pode aparecer (no alcance da espada).
+///
+/// Só no miolo da arena: durante o `while` a câmera fica na tomada aberta,
+/// puxada para o centro, e quase não acompanha o jogador. As pontes
+/// suspensas e os degraus de pedra das pontas ficam fora da tela, e uma
+/// runa lá não dá para ver nem quando o jogador a golpeia.
 const List<(double, double)> runeSpots = [
   (735, 600),
   (930, 465),
@@ -559,15 +564,14 @@ const List<(double, double)> runeSpots = [
   (1475, 685),
   (1470, 465),
   (1670, 600),
-  // Nas pontes suspensas das pontas.
-  (395, 460),
-  (2005, 460),
-  // Nos degraus de pedra das pontas.
-  (555, 550),
-  (1845, 550),
 ];
 
-/// A runa num lugar longe do jogador (e diferente do atual).
+/// Folga mínima entre a runa e a borda da tela (a arte, o brilho e a
+/// legenda).
+const double runeScreenMargin = 110;
+
+/// A runa num lugar longe do jogador (e diferente do atual), de preferência
+/// um que a câmera esteja mostrando agora.
 Vector2 pickRuneSpot(AttackContext ctx, {Vector2? avoid}) {
   final px = ctx.player.position.x;
   final options = [
@@ -576,7 +580,13 @@ Vector2 pickRuneSpot(AttackContext ctx, {Vector2? avoid}) {
         Vector2(x, y),
   ];
   if (options.isEmpty) return Vector2(runeSpots.first.$1, runeSpots.first.$2);
-  return options[ctx.random.nextInt(options.length)];
+  final view = ctx.camera.camera.visibleWorldRect.deflate(runeScreenMargin);
+  final onScreen = [
+    for (final spot in options)
+      if (view.contains(spot.toOffset())) spot,
+  ];
+  final pool = onScreen.isEmpty ? options : onScreen;
+  return pool[ctx.random.nextInt(pool.length)];
 }
 
 /// A metade "laço infinito" do while (x < 3): a runa, o x e os tiros. Usada
