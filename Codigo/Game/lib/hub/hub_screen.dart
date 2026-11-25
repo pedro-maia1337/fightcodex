@@ -675,14 +675,16 @@ class _HubDoorButton extends StatelessWidget {
         game.currentIndoorBuilding,
         game.atIndoorExit,
         game.nearIndoorTask,
+        game.nearIndoorEgg,
         game.quests,
       ]),
       builder: (context, _) {
         final indoor = game.currentIndoorBuilding.value;
         if (indoor != null) {
           final task = game.nearIndoorTask.value;
+          final nearEgg = game.nearIndoorEgg.value;
           final canExit = game.atIndoorExit.value;
-          if (task == null && !canExit) return const SizedBox.shrink();
+          if (task == null && !nearEgg && !canExit) return const SizedBox.shrink();
           return Wrap(
             spacing: 12,
             runSpacing: 8,
@@ -695,6 +697,14 @@ class _HubDoorButton extends StatelessWidget {
                   buildingLabel: '${task.itemName.toUpperCase()} (+${task.reward} MOEDAS)',
                   accent: const Color(0xFFFFD54F),
                   onTap: game.collectNearIndoorTask,
+                ),
+              if (nearEgg)
+                _DoorActionCard(
+                  icon: Icons.auto_awesome_outlined,
+                  actionLabel: 'SEGREDO ENCONTRADO',
+                  buildingLabel: 'DESBLOQUEAR ???',
+                  accent: const Color(0xFFFF9E64),
+                  onTap: game.triggerIndoorEasterEgg,
                 ),
               if (canExit)
                 _DoorActionCard(
