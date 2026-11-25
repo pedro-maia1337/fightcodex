@@ -44,6 +44,9 @@ class GraphIsland extends PositionComponent implements PlayerPlatform {
 
   bool get isCollapsed => _collapsed > 0;
 
+  /// Tremendo: vai ceder em breve.
+  bool get isWarning => _shake > 0;
+
   /// Começa a tremer (aviso de que vai ceder).
   void warn() => _shake = math.max(_shake, 0.1);
 

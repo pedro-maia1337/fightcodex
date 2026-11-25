@@ -455,23 +455,56 @@ class GrafosGame extends PhaseGame
       isFightActive: () =>
           !director.isDefeated && !cinematicOverlay.isActive && !player.controlsLocked,
       isVictory: () => director.isDefeated,
-      spawnProvider: (attempt) {
-        final solid = [
-          for (var i = 0; i < islands.length; i++)
-            if (islands[i].isSolid) islands[i],
-        ];
-        if (solid.isEmpty) return null;
-        final island = solid[(attempt + 1) % solid.length];
-        final minX = math.max(80.0, island.position.x - 180.0);
-        final maxX = math.min(layout.canvas.width - 80.0, island.position.x + 180.0);
-        return MobSpawnPoint(
-          position: Vector2(island.position.x, island.position.y - 52),
-          minX: minX,
-          maxX: maxX,
-        );
-      },
+      spawnProvider: _mobSpawnPoint,
     );
     await add(mobSpawner);
+  }
+
+  /// Altura em que o Vértice Isolado flutua acima do chão da ilha.
+  static const double _mobHoverHeight = 46;
+
+  /// Quanto ele pode passar da borda da ilha (flutua, não cai).
+  static const double _mobEdgeOverhang = 24;
+
+  /// Ilha firme, sem mob, que não está tremendo, não é a do jogador nem a
+  /// do Cartógrafo e fica longe o bastante para o mob não nascer em cima
+  /// do jogador — mas perto o bastante para entrar na luta.
+  MobSpawnPoint? _mobSpawnPoint(int attempt) {
+    final pending = mobSpawner.pendingSpawn?.platform;
+    final taken = <PositionComponent>{
+      for (final mob in mobSpawner.aliveMobs)
+        if (mob.platform != null) mob.platform!,
+      ?pending,
+    };
+    final free = [
+      for (final island in islands)
+        if (island.isSolid &&
+            !island.isWarning &&
+            !taken.contains(island) &&
+            island.index != archipelago.standingIsland &&
+            island.index != director.bossIsland)
+          island,
+    ];
+    if (free.isEmpty) return null;
+
+    double distance(GraphIsland i) =>
+        (i.position.x - player.position.x).abs() +
+        (i.position.y - player.position.y).abs() * 0.6;
+    free.sort((a, b) => distance(a).compareTo(distance(b)));
+    final inRange = free
+        .where((i) => distance(i) > 220 && distance(i) < 760)
+        .toList();
+    final island = inRange.isNotEmpty
+        ? inRange[attempt % math.min(3, inRange.length)]
+        : free.last;
+
+    final half = island.size.x / 2;
+    return MobSpawnPoint(
+      position: Vector2(island.position.x, island.position.y - _mobHoverHeight),
+      minX: island.position.x - half - _mobEdgeOverhang,
+      maxX: island.position.x + half + _mobEdgeOverhang,
+      platform: island,
+    );
   }
 
   /// Onde o alvo da caçada aparece na tela (para a seta do HUD).
