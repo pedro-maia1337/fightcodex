@@ -105,7 +105,7 @@ class _LessonOverlayState extends State<LessonOverlay> with TickerProviderStateM
                       child: Image.asset(
                         controller.teacher.portrait,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.none,
                       ),
                     ),
                   ),

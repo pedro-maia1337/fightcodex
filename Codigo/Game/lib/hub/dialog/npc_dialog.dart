@@ -27,6 +27,9 @@ enum DialogAction {
   /// Conclui a entrega de uma mini-missão e recebe moedas.
   completeQuest,
 
+  /// Abre a monitoria em pixel art (quadro-negro ou caderno) com um colega dentro de um prédio.
+  startTutoring,
+
   /// Apenas encerra a conversa (NPCs alunos ou professor ainda bloqueado).
   close,
 }
@@ -138,8 +141,8 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
       ),
     ],
   ),
-  'Ane': NpcDialogScript(
-    speaker: 'ANE',
+  'Ane Madjarian': NpcDialogScript(
+    speaker: 'ANE MADJARIAN',
     role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/ane/ane_portrait.png',
     text:
@@ -150,15 +153,15 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
       DialogOption('Até mais, Ane!', DialogAction.close),
     ],
   ),
-  'Bruno': NpcDialogScript(
-    speaker: 'BRUNO',
+  'Bruno Mesquita': NpcDialogScript(
+    speaker: 'BRUNO MESQUITA',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/bruno/bruno_portrait.png',
     text: 'E aí! Eu sou o Bruno. Se precisar de café ou de alguém pra revisar código, tô sempre por aqui.',
     options: [DialogOption('Valeu, Bruno!', DialogAction.close)],
   ),
-  'Camila': NpcDialogScript(
-    speaker: 'CAMILA',
+  'Camila Menezes': NpcDialogScript(
+    speaker: 'CAMILA MENEZES',
     role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/camila/camila_portrait.png',
     text: 'Oi! Eu sou a Camila. Minhas anotações de AEDS já ocupam dois cadernos inteiros!',
@@ -192,36 +195,36 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'Salve! Gabriel Nogueira na área. Tô trabalhando pesado no projeto de TI4 hoje!',
     options: [DialogOption('Mandou bem, Gabriel!', DialogAction.close)],
   ),
-  'Guilherme': NpcDialogScript(
-    speaker: 'GUILHERME',
+  'Guilherme Zuim': NpcDialogScript(
+    speaker: 'GUILHERME ZUIM',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/guilherme/guilherme_portrait.png',
     text: 'Opa! Eu sou o Guilherme. Entre uma aula e outra sempre dou uma revisada em árvores e grafos.',
     options: [DialogOption('Valeu, Guilherme!', DialogAction.close)],
   ),
-  'Hector': NpcDialogScript(
-    speaker: 'HECTOR',
+  'Hector Braz': NpcDialogScript(
+    speaker: 'HECTOR BRAZ',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/hector/hector_portrait.png',
     text: 'Fala! Eu sou o Hector. Tô focado em dominar cada estrutura de dados antes das provas!',
     options: [DialogOption('Boa, Hector!', DialogAction.close)],
   ),
-  'Izabel': NpcDialogScript(
-    speaker: 'IZABEL',
+  'Isabel Cristina': NpcDialogScript(
+    speaker: 'ISABEL CRISTINA',
     role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/izabel/izabel_portrait.png',
     text: 'Oi! Sou a Izabel. Adoro estudar em grupo no campus — fica bem mais leve encarar as provas!',
     options: [DialogOption('Até logo, Izabel!', DialogAction.close)],
   ),
-  'Izadora': NpcDialogScript(
-    speaker: 'IZADORA',
+  'Izadora Galarza': NpcDialogScript(
+    speaker: 'IZADORA GALARZA',
     role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/izadora/izadora_portrait.png',
     text: 'Oiê! Eu sou a Izadora. Sem um café reforçado de manhã não tem algoritmo que compile!',
     options: [DialogOption('Concordo, Izadora!', DialogAction.close)],
   ),
-  'Kaiky': NpcDialogScript(
-    speaker: 'KAIKY',
+  'Kaiky França': NpcDialogScript(
+    speaker: 'KAIKY FRANÇA',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/kaiky/kaiky_portrait.png',
     text:
@@ -229,15 +232,15 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
         'entra na prova do Felipe Belém ou do Max sem dominar tudo nunca mais sai do laboratório!',
     options: [DialogOption('Credo, Kaiky! Vou me preparar...', DialogAction.close)],
   ),
-  'Kayky': NpcDialogScript(
-    speaker: 'KAYKY',
+  'Kayky Marques': NpcDialogScript(
+    speaker: 'KAYKY MARQUES',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/kayky/kayky_portrait.png',
     text: 'E aí! Eu sou o Kayky. Ponteiros, recursão e listas encadeadas ficam tranquilos depois que você pega o jeito.',
     options: [DialogOption('Valeu pela dica, Kayky!', DialogAction.close)],
   ),
-  'Marcos': NpcDialogScript(
-    speaker: 'MARCOS',
+  'Marcos Paulo': NpcDialogScript(
+    speaker: 'MARCOS PAULO',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/marcos/marcos_portrait.png',
     text: 'Salve! Marcos aqui. Se precisar testar alguma ideia nova no laboratório, só chamar.',
@@ -264,8 +267,8 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'E aí! Eu sou o Pedro Italo. Tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
     options: [DialogOption('Até mais, Pedro Italo!', DialogAction.close)],
   ),
-  'Rafael': NpcDialogScript(
-    speaker: 'RAFAEL',
+  'Rafael Jardim': NpcDialogScript(
+    speaker: 'RAFAEL JARDIM',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/rafael/rafael_portrait.png',
     text: 'Fala! Sou o Rafael. Acabei de sair do laboratório depois de finalmente corrigir um bug chato.',
@@ -285,18 +288,179 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'E aí! Sou o Lucas Coelho. Tô sempre ligado nos horários do campus e pronto pra mandar bem nas provas!',
     options: [DialogOption('Boa, Lucas Coelho!', DialogAction.close)],
   ),
-  'Vitin': NpcDialogScript(
-    speaker: 'VITIN',
+  'Vitor Hugo': NpcDialogScript(
+    speaker: 'VITOR HUGO',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/vitin/vitin_portrait.png',
     text: 'Salve! Vitin na área. Bora zerar todas as fases dos professores e dominar o FightCodex!',
     options: [DialogOption('Bora, Vitin!', DialogAction.close)],
   ),
+  'Arthur Victor': NpcDialogScript(
+    speaker: 'ARTHUR VICTOR',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/arthur_victor/arthur_victor_portrait.png',
+    text: 'E aí! Sou o Arthur Victor. Já deu uma passada no laboratório do Prédio 43 hoje? O código não compila sozinho!',
+    options: [DialogOption('Bora codar, Arthur!', DialogAction.close)],
+  ),
+  'Clarisse Assis': NpcDialogScript(
+    speaker: 'CLARISSE ASSIS',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/clarisse_assis/clarisse_assis_portrait.png',
+    text: 'Oi! Eu sou a Clarisse Assis. Adoro revisar a matéria na Biblioteca antes de encarar os chefes do campus!',
+    options: [DialogOption('Boa revisão, Clarisse!', DialogAction.close)],
+  ),
+  'Daniel Gomes': NpcDialogScript(
+    speaker: 'DANIEL GOMES',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/daniel_gomes/daniel_gomes_portrait.png',
+    text: 'Fala! Daniel Gomes por aqui. Entre um café e um exercício de lógica, a gente vai vencendo o semestre!',
+    options: [DialogOption('Tamo junto, Daniel!', DialogAction.close)],
+  ),
+  'Davi Martins': NpcDialogScript(
+    speaker: 'DAVI MARTINS',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/davi_martins/davi_martins_portrait.png',
+    text: 'Opa! Sou o Davi Martins. Se precisar de umas moedas extras pra comprar espada nova, conversa com a galera do campus!',
+    options: [DialogOption('Valeu pela dica, Davi!', DialogAction.close)],
+  ),
+  'Julia Batista': NpcDialogScript(
+    speaker: 'JULIA BATISTA',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/julia_batista/julia_batista_portrait.png',
+    text: 'Oiê! Eu sou a Julia Batista. Hoje o dia tá super animado aqui na PUC — bora passar nas provas!',
+    options: [DialogOption('Vamos nessa, Julia!', DialogAction.close)],
+  ),
+  'Daniel Rocha': NpcDialogScript(
+    speaker: 'DANIEL ROCHA',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/daniel_rocha/daniel_rocha_portrait.png',
+    text: 'Salve! Daniel Rocha na área. Depois da Sentinela, o desafio das Listas Encadeadas fica bem mais intenso!',
+    options: [DialogOption('Valeu, Daniel Rocha!', DialogAction.close)],
+  ),
+  'Daniel Santos': NpcDialogScript(
+    speaker: 'DANIEL SANTOS',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/daniel_santos/daniel_santos_portrait.png',
+    text: 'E aí! Sou o Daniel Santos — sim, mais um Daniel na turma! A gente domina Ciência da Computação!',
+    options: [DialogOption('Haha, valeu Daniel!', DialogAction.close)],
+  ),
+  'Diogo Cesario': NpcDialogScript(
+    speaker: 'DIOGO CESARIO',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/diogo_cesario/diogo_cesario_portrait.png',
+    text: 'Fala! Sou o Diogo Cesario. Tô de olho nos ponteiros de lista encadeada pra não perder nenhum nó!',
+    options: [DialogOption('Boa sorte, Diogo!', DialogAction.close)],
+  ),
+  'Eduardo Borges': NpcDialogScript(
+    speaker: 'EDUARDO BORGES',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/eduardo_borges/eduardo_borges_portrait.png',
+    text: 'Opa! Eduardo Borges por aqui. Dica de ouro: leva sempre poção de vida na mochila antes de entrar no boss!',
+    options: [DialogOption('Anotado, Eduardo!', DialogAction.close)],
+  ),
+  'Marcella Belchior': NpcDialogScript(
+    speaker: 'MARCELLA BELCHIOR',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/marcella_belchior/marcella_belchior_portrait.png',
+    text: 'Oi! Sou a Marcella Belchior. Adorei ver a turma crescendo no campus — cada período traz gente nova!',
+    options: [DialogOption('Verdade, Marcella!', DialogAction.close)],
+  ),
+  'Matheus Assis': NpcDialogScript(
+    speaker: 'MATHEUS ASSIS',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/matheus_assis/matheus_assis_portrait.png',
+    text: 'E aí! Matheus Assis na área. Tô revisando os exercícios de AEDS no Prédio 34 — bora gabaritar!',
+    options: [DialogOption('Bora gabaritar, Matheus!', DialogAction.close)],
+  ),
+  'Eduardo Murta': NpcDialogScript(
+    speaker: 'EDUARDO MURTA',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/eduardo_murta/eduardo_murta_portrait.png',
+    text: 'Fala! Sou o Eduardo Murta. Já enfrentou o Guardião da Raiz? Equilibrar árvore binária dá trabalho, hein!',
+    options: [DialogOption('Tô indo lá, Eduardo!', DialogAction.close)],
+  ),
+  'Eduardo Viana': NpcDialogScript(
+    speaker: 'EDUARDO VIANA',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/eduardo_viana/eduardo_viana_portrait.png',
+    text: 'Salve! Eduardo Viana aqui. Os três Eduardos da turma sempre se encontram na Cantina na hora do almoço!',
+    options: [DialogOption('Nos vemos lá, Eduardo!', DialogAction.close)],
+  ),
+  'Flavio Magnani': NpcDialogScript(
+    speaker: 'FLAVIO MAGNANI',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/flavio_magnani/flavio_magnani_portrait.png',
+    text: 'Opa! Sou o Flavio Magnani. Tô testando um algoritmo novo no laboratório — eficiência O(log n) sempre!',
+    options: [DialogOption('Mandou bem, Flavio!', DialogAction.close)],
+  ),
+  'Maria Fernanda': NpcDialogScript(
+    speaker: 'MARIA FERNANDA',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/maria_fernanda_maro/maria_fernanda_maro_portrait.png',
+    text: 'Oi! Eu sou a Maria Fernanda. A aula do Max sobre árvores binárias clareou tudo pra prova!',
+    options: [DialogOption('Que ótimo, Maria Fernanda!', DialogAction.close)],
+  ),
+  'Pedro Felix': NpcDialogScript(
+    speaker: 'PEDRO FELIX',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/pedro_felix/pedro_felix_portrait.png',
+    text: 'E aí! Pedro Felix por aqui. Comprando a espada certa na loja do celular, até os mobs secundários caem rápido!',
+    options: [DialogOption('Boa dica, Pedro Felix!', DialogAction.close)],
+  ),
+  'Heitor Lima': NpcDialogScript(
+    speaker: 'HEITOR LIMA',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/heitor_lima/heitor_lima_portrait.png',
+    text: 'Salve! Sou o Heitor Lima. Reta final do curso: só falta derrotar o Cartógrafo nos Grafos!',
+    options: [DialogOption('Rumo à formatura, Heitor!', DialogAction.close)],
+  ),
+  'Mariana Temporini': NpcDialogScript(
+    speaker: 'MARIANA TEMPORINI',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/mariana_temporini/mariana_temporini_portrait.png',
+    text: 'Oi! Eu sou a Mariana Temporini. BFS, DFS e Dijkstra — a aula do Silvio é a chave pra vencer o último chefe!',
+    options: [DialogOption('Obrigada, Mariana!', DialogAction.close)],
+  ),
+  'Michele Almeida': NpcDialogScript(
+    speaker: 'MICHELE ALMEIDA',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/michele_almeida/michele_almeida_portrait.png',
+    text: 'Olá! Sou a Michele Almeida. Ver a turma inteira reunida no campus na reta final dá um orgulho enorme!',
+    options: [DialogOption('Com certeza, Michele!', DialogAction.close)],
+  ),
+  'Pedro Mattar': NpcDialogScript(
+    speaker: 'PEDRO MATTAR',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/pedro_mattar/pedro_mattar_portrait.png',
+    text: 'Fala! Pedro Mattar na área. Cuidado com os Vértices Isolados flutuando nas ilhas dos Grafos!',
+    options: [DialogOption('Vou ficar ligado, Pedro!', DialogAction.close)],
+  ),
+  'Pedro Niess': NpcDialogScript(
+    speaker: 'PEDRO NIESS',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/pedro_niess/pedro_niess_portrait.png',
+    text: 'Opa! Sou o Pedro Niess. Depois de enfrentar o Cartógrafo, a gente comemora a formatura no Teatro da PUC!',
+    options: [DialogOption('Te vejo no Teatro, Pedro!', DialogAction.close)],
+  ),
+  'Raphael Dantas': NpcDialogScript(
+    speaker: 'RAPHAEL DANTAS',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/raphael_dantas/raphael_dantas_portrait.png',
+    text: 'Salve! Raphael Dantas por aqui. Bora fechar o 4º período com chave de ouro e zerar o FightCodex!',
+    options: [DialogOption('Bora zerar, Raphael!', DialogAction.close)],
+  ),
+  'Larissa Varella': NpcDialogScript(
+    speaker: 'LARISSA VARELLA',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/larissa_varella/larissa_varella_portrait.png',
+    text: 'Oi! Eu sou a Larissa Varella. Tô revisando árvores binárias na Biblioteca — se precisar de ajuda ou de umas moedas extras, é só falar!',
+    options: [DialogOption('Obrigada, Larissa!', DialogAction.close)],
+  ),
 };
 
 /// Falas da Ane de acordo com o período do dia no campus.
 NpcDialogScript aneDialogFor(HubPeriod period) {
-  final base = kNpcDialogs['Ane']!;
+  final base = kNpcDialogs['Ane Madjarian']!;
   final text = switch (period) {
     HubPeriod.morning =>
       'Bom dia! Tô correndo pro primeiro horário no Prédio 43 antes que o '

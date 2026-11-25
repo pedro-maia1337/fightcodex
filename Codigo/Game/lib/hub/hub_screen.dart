@@ -47,6 +47,7 @@ import 'map/minimap.dart';
 import 'progression/period_passed_overlay.dart';
 import 'progression/zone_unlock_overlay.dart';
 import 'quests/hub_quest_hud.dart';
+import 'quests/university_task_overlay.dart';
 import 'quiz/quiz_controller.dart';
 import 'quiz/quiz_overlay.dart';
 import 'time/hub_clock_widget.dart';
@@ -213,6 +214,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
       case DialogAction.acceptQuest:
       case DialogAction.collectQuestItem:
       case DialogAction.completeQuest:
+      case DialogAction.startTutoring:
       case DialogAction.close:
         break;
     }
@@ -263,7 +265,6 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
         game: _game,
         touchLayout: switch (_game) {
           HubGame() => TouchLayout.hub,
-          LogicaGame() => TouchLayout.reaper,
           _ => TouchLayout.platformer,
         },
         touchHidden: switch (_game) {
@@ -331,6 +332,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                     hub.mapView,
                     hub.achievementsOpen,
                     hub.inventoryOpen,
+                    hub.activeTutoring,
                     hub.introCutscene,
                     hub.graduationCutscene,
                     hub.cinematic,
@@ -339,6 +341,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                       hub.mapView.value != null ||
                               hub.achievementsOpen.value ||
                               hub.inventoryOpen.value ||
+                              hub.activeTutoring.value != null ||
                               hub.introCutscene.value != null ||
                               hub.graduationCutscene.value != null ||
                               hub.cinematic.value != null
@@ -416,6 +419,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
           if (_game case final HubGame hub) Positioned.fill(child: HubAchievementWall(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubInventoryOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubPhoneOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: UniversityTaskOverlay(game: hub)),
           if (_game case final HubGame hub)
             Positioned.fill(
               child: ValueListenableBuilder<LessonController?>(
@@ -535,6 +539,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
           hub.achievementsOpen,
           hub.inventoryOpen,
           hub.phoneOpen,
+          hub.activeTutoring,
           hub.cinematic,
           hub.introCutscene,
           hub.graduationCutscene,
@@ -548,6 +553,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                 !hub.achievementsOpen.value &&
                 !hub.inventoryOpen.value &&
                 !hub.phoneOpen.value &&
+                hub.activeTutoring.value == null &&
                 hub.cinematic.value == null &&
                 hub.introCutscene.value == null &&
                 hub.graduationCutscene.value == null &&
@@ -586,11 +592,16 @@ class _HubDoorButton extends StatelessWidget {
         }
         final near = game.nearBuilding.value;
         if (near == null) return const SizedBox.shrink();
+        final pending = game.currentPendingTutoringMission;
+        final hasTutoringInside = pending != null &&
+            pending.buildingLabel.toUpperCase() == near.label.toUpperCase();
         return _DoorActionCard(
           icon: Icons.door_front_door_outlined,
-          actionLabel: 'ENTRAR',
+          actionLabel: hasTutoringInside
+              ? 'ENTRAR · AJUDAR ${pending.studentName.toUpperCase()}'
+              : 'ENTRAR',
           buildingLabel: near.label,
-          accent: const Color(0xFFFFD54F),
+          accent: hasTutoringInside ? const Color(0xFF4ADE80) : const Color(0xFFFFD54F),
           onTap: game.enterNearBuilding,
         );
       },

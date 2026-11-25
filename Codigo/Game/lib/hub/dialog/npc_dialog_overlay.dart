@@ -90,7 +90,7 @@ class _NpcDialogOverlayState extends State<NpcDialogOverlay> with SingleTickerPr
                                   child: Image.asset(
                                     selectedPortrait,
                                     fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.medium,
+                                    filterQuality: FilterQuality.none,
                                   ),
                                 )
                               : _PlayerIdlePortrait(height: playerTarget),
@@ -108,7 +108,7 @@ class _NpcDialogOverlayState extends State<NpcDialogOverlay> with SingleTickerPr
                     child: Image.asset(
                       controller.script.portrait,
                       fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
+                      filterQuality: FilterQuality.none,
                     ),
                   ),
                 ),

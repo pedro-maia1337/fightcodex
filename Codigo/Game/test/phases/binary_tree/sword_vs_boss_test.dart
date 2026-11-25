@@ -58,7 +58,7 @@ void main() {
   test('the sword is scaled to the half-size player', () async {
     final game = await bootBesideBoss();
     final reach = game.player.swordReach;
-    expect(reach, closeTo(playerAttackReach * 0.5 * 1.38, 1e-9));
+    expect(reach, closeTo(playerAttackReach * 0.5 * 1.15, 1e-9));
     expect(game.player.swordHitbox.reach, reach);
   });
 

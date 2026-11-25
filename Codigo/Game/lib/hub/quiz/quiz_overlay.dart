@@ -81,7 +81,7 @@ class _QuizOverlayState extends State<QuizOverlay> with SingleTickerProviderStat
                       child: Image.asset(
                         controller.teacher.portrait,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.none,
                       ),
                     ),
                     Positioned.fromRect(

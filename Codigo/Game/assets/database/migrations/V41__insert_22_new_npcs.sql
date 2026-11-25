@@ -1,0 +1,24 @@
+-- Adiciona os 22 novos colegas da turma ao campus da PUC (desbloqueados progressivamente por período).
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000001-7d3b-4e91-8a52-6c0f9e2b4d01', 'Arthur Victor', 14, -4);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000002-7d3b-4e91-8a52-6c0f9e2b4d02', 'Clarisse Assis', 18, -6);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000003-7d3b-4e91-8a52-6c0f9e2b4d03', 'Daniel Gomes', 12, 2);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000004-7d3b-4e91-8a52-6c0f9e2b4d04', 'Davi Martins', 20, -2);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000005-7d3b-4e91-8a52-6c0f9e2b4d05', 'Julia Batista', 16, 4);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000006-7d3b-4e91-8a52-6c0f9e2b4d06', 'Daniel Rocha', 22, -16);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000007-7d3b-4e91-8a52-6c0f9e2b4d07', 'Daniel Santos', 24, -22);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000008-7d3b-4e91-8a52-6c0f9e2b4d08', 'Diogo Cesario', 18, -28);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000009-7d3b-4e91-8a52-6c0f9e2b4d09', 'Eduardo Borges', 20, -34);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000010-7d3b-4e91-8a52-6c0f9e2b4d10', 'Marcella Belchior', 15, -18);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000011-7d3b-4e91-8a52-6c0f9e2b4d11', 'Matheus Assis', 26, -30);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000012-7d3b-4e91-8a52-6c0f9e2b4d12', 'Eduardo Murta', 14, 24);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000013-7d3b-4e91-8a52-6c0f9e2b4d13', 'Eduardo Viana', 18, 30);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000014-7d3b-4e91-8a52-6c0f9e2b4d14', 'Flavio Magnani', 22, 36);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000015-7d3b-4e91-8a52-6c0f9e2b4d15', 'Maria Fernanda', 16, 40);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000016-7d3b-4e91-8a52-6c0f9e2b4d16', 'Pedro Felix', 24, 28);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000017-7d3b-4e91-8a52-6c0f9e2b4d17', 'Heitor Lima', -6, 10);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000018-7d3b-4e91-8a52-6c0f9e2b4d18', 'Mariana Temporini', -8, 16);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000019-7d3b-4e91-8a52-6c0f9e2b4d19', 'Michele Almeida', -4, 20);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000020-7d3b-4e91-8a52-6c0f9e2b4d20', 'Pedro Mattar', -10, 8);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000021-7d3b-4e91-8a52-6c0f9e2b4d21', 'Pedro Niess', -14, 14);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000022-7d3b-4e91-8a52-6c0f9e2b4d22', 'Raphael Dantas', -6, 24);
+INSERT OR IGNORE INTO npc (id, nome, x, y) VALUES ('b2000023-7d3b-4e91-8a52-6c0f9e2b4d23', 'Larissa Varella', 20, 34);

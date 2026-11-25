@@ -30,7 +30,7 @@ void main() {
     expect(find.text('GABRIEL MASSARA'), findsOneWidget);
     expect(find.text('AGRADECIMENTO ESPECIAL'), findsOneWidget);
     expect(find.text('FELIPE BELÉM'), findsOneWidget);
-    expect(find.text('ANE'), findsOneWidget);
+    expect(find.text('ANE MADJARIAN'), findsOneWidget);
     expect(find.text('HERÓIS JOGÁVEIS'), findsNothing);
     expect(find.text('SENTINELA DO FLUXO'), findsNothing);
     expect(find.text('OBRIGADO POR JOGAR O'), findsNothing);

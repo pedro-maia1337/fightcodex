@@ -32,7 +32,11 @@ class AchievementUnlockOverlay extends StatelessWidget {
       valueListenable: unlocked,
       builder: (context, conquista, _) => conquista == null
           ? const SizedBox.shrink()
-          : IgnorePointer(
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (unlocked.value == conquista) unlocked.value = null;
+              },
               child: _UnlockBanner(
                 key: ObjectKey(conquista),
                 conquista: conquista,
@@ -203,7 +207,12 @@ class _UnlockBannerState extends State<_UnlockBanner> with TickerProviderStateMi
             ),
           ],
           SizedBox(height: 22 * s),
-          Text('$key CONTINUAR', style: pixelText(math.max(9 * s, 7), SettingsColors.muted)),
+          Text(
+            GameSettings.instance.touchControlsVisible
+                ? 'TOQUE NA TELA PARA CONTINUAR'
+                : '$key CONTINUAR',
+            style: pixelText(math.max(9 * s, 7), SettingsColors.muted),
+          ),
         ],
       ),
     );

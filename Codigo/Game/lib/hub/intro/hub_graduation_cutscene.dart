@@ -296,7 +296,7 @@ class _GraduationViewState extends State<_GraduationView> with SingleTickerProvi
                       child: Image.asset(
                         slide.professorPortrait!,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.none,
                       ),
                     ),
                   // Todos os 4 professores juntos no palco no grand finale

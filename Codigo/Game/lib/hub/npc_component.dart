@@ -171,57 +171,103 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
     wave: const NpcAnim(_kIloSheet, [(0, 3)]),
     walkSpeed: 22,
   ),
-  'Ane': _studentSprite('ane'),
-  'Bruno': _studentSprite('bruno'),
-  'Camila': _studentSprite('camila'),
+  'Ane Madjarian': _studentSprite('ane'),
+  'Bruno Mesquita': _studentSprite('bruno'),
+  'Camila Menezes': _studentSprite('camila'),
   'Daniel Alves': _studentSprite('daniel_alves'),
   'Daniel Lacerda': _studentSprite('daniel_lacerda'),
   'Felipe Guerzoni': _studentSprite('felipe_guerzoni'),
   'Gabriel Nogueira': _studentSprite('gabriel_nogueira'),
-  'Guilherme': _studentSprite('guilherme'),
-  'Hector': _studentSprite('hector'),
-  'Izabel': _studentSprite('izabel'),
-  'Izadora': _studentSprite('izadora'),
-  'Kaiky': _studentSprite('kaiky'),
-  'Kayky': _studentSprite('kayky'),
+  'Guilherme Zuim': _studentSprite('guilherme'),
+  'Hector Braz': _studentSprite('hector'),
+  'Isabel Cristina': _studentSprite('izabel'),
+  'Izadora Galarza': _studentSprite('izadora'),
+  'Kaiky França': _studentSprite('kaiky'),
+  'Kayky Marques': _studentSprite('kayky'),
   'Lucas Coelho': _studentSprite('lucas_coelho'),
-  'Marcos': _studentSprite('marcos'),
+  'Marcos Paulo': _studentSprite('marcos'),
   'Mateus Procopio': _studentSprite('mateus_procopio'),
   'Pedro Augusto': _studentSprite('pedro_augusto'),
   'Pedro Italo': _studentSprite('pedro_italo'),
-  'Rafael': _studentSprite('rafael'),
+  'Rafael Jardim': _studentSprite('rafael'),
   'Raphael Jamil': _studentSprite('raphael_jamil'),
-  'Vitin': _studentSprite('vitin'),
+  'Vitor Hugo': _studentSprite('vitin'),
+  'Arthur Victor': _studentSprite('arthur_victor'),
+  'Clarisse Assis': _studentSprite('clarisse_assis'),
+  'Daniel Gomes': _studentSprite('daniel_gomes'),
+  'Daniel Rocha': _studentSprite('daniel_rocha'),
+  'Daniel Santos': _studentSprite('daniel_santos'),
+  'Davi Martins': _studentSprite('davi_martins'),
+  'Diogo Cesario': _studentSprite('diogo_cesario'),
+  'Eduardo Borges': _studentSprite('eduardo_borges'),
+  'Eduardo Murta': _studentSprite('eduardo_murta'),
+  'Eduardo Viana': _studentSprite('eduardo_viana'),
+  'Flavio Magnani': _studentSprite('flavio_magnani'),
+  'Heitor Lima': _studentSprite('heitor_lima'),
+  'Julia Batista': _studentSprite('julia_batista'),
+  'Marcella Belchior': _studentSprite('marcella_belchior'),
+  'Maria Fernanda': _studentSprite('maria_fernanda_maro'),
+  'Mariana Temporini': _studentSprite('mariana_temporini'),
+  'Matheus Assis': _studentSprite('matheus_assis'),
+  'Michele Almeida': _studentSprite('michele_almeida'),
+  'Pedro Felix': _studentSprite('pedro_felix'),
+  'Pedro Mattar': _studentSprite('pedro_mattar'),
+  'Pedro Niess': _studentSprite('pedro_niess'),
+  'Raphael Dantas': _studentSprite('raphael_dantas'),
+  'Larissa Varella': _studentSprite('larissa_varella'),
 };
 
 /// Quantas fases de boss o jogador precisa concluir para cada aluno aparecer no campus.
 /// Professores (ausentes deste mapa) ficam sempre disponíveis no campus.
 const Map<String, int> kNpcUnlockTier = {
-  // Início (0 bosses derrotados) — 6 alunos iniciais
-  'Ane': 0,
-  'Camila': 0,
-  'Bruno': 0,
+  // Início (0 bosses derrotados) — alunos iniciais
+  'Ane Madjarian': 0,
+  'Camila Menezes': 0,
+  'Bruno Mesquita': 0,
   'Felipe Guerzoni': 0,
   'Gabriel Nogueira': 0,
-  'Rafael': 0,
-  // Após vencer Lógica (Felipe Belém — 1 boss) — +5 alunos
+  'Rafael Jardim': 0,
+  'Arthur Victor': 0,
+  'Clarisse Assis': 0,
+  'Daniel Gomes': 0,
+  'Davi Martins': 0,
+  'Julia Batista': 0,
+  // Após vencer Lógica (Felipe Belém — 1 boss)
   'Daniel Alves': 1,
   'Daniel Lacerda': 1,
-  'Guilherme': 1,
-  'Izabel': 1,
-  'Izadora': 1,
-  // Após vencer Lista Encadeada (Ilo — 2 bosses) — +5 alunos
-  'Kaiky': 2,
-  'Kayky': 2,
-  'Marcos': 2,
+  'Guilherme Zuim': 1,
+  'Isabel Cristina': 1,
+  'Izadora Galarza': 1,
+  'Daniel Rocha': 1,
+  'Daniel Santos': 1,
+  'Diogo Cesario': 1,
+  'Eduardo Borges': 1,
+  'Marcella Belchior': 1,
+  'Matheus Assis': 1,
+  // Após vencer Lista Encadeada (Ilo — 2 bosses)
+  'Kaiky França': 2,
+  'Kayky Marques': 2,
+  'Marcos Paulo': 2,
   'Raphael Jamil': 2,
   'Lucas Coelho': 2,
-  // Após vencer Árvore Binária (Max — 3 bosses) — +5 alunos (turma completa!)
-  'Hector': 3,
+  'Eduardo Murta': 2,
+  'Eduardo Viana': 2,
+  'Flavio Magnani': 2,
+  'Maria Fernanda': 2,
+  'Pedro Felix': 2,
+  'Larissa Varella': 2,
+  // Após vencer Árvore Binária (Max — 3 bosses) — turma completa!
+  'Hector Braz': 3,
   'Mateus Procopio': 3,
   'Pedro Augusto': 3,
   'Pedro Italo': 3,
-  'Vitin': 3,
+  'Vitor Hugo': 3,
+  'Heitor Lima': 3,
+  'Mariana Temporini': 3,
+  'Michele Almeida': 3,
+  'Pedro Mattar': 3,
+  'Pedro Niess': 3,
+  'Raphael Dantas': 3,
 };
 
 int npcUnlockTier(String npcName) => kNpcUnlockTier[npcName] ?? 0;
@@ -266,6 +312,30 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   late final Vector2 _dbHome;
   bool _positioned = false;
   bool _leftCampus = false;
+  bool _indoorMode = false;
+  bool _hidden = false;
+  Vector2? _savedOutdoorPosition;
+  Vector2? _savedOutdoorHome;
+  List<Vector2> _indoorWaypoints = const [];
+  String? _indoorBuildingLabel;
+
+  bool get isHidden => _hidden;
+
+  /// Verdadeiro quando o NPC está visível e ativo na cena atual (externa ou interna).
+  bool get isActiveInScene => isMounted && !_hidden && !_leftCampus;
+
+  /// Posição no campus externo usada pelo mapa/minimapa mesmo quando o NPC está numa interna.
+  Vector2 get mapOutdoorPosition =>
+      (_indoorMode && _savedOutdoorPosition != null) ? _savedOutdoorPosition! : position;
+
+  void setHidden(bool hidden) {
+    _hidden = hidden;
+    if (hidden) {
+      _target = null;
+      _attending = false;
+      _isWalking = false;
+    }
+  }
   NpcStop? _stop;
   List<Vector2> _route = const [];
   int _routeIndex = 0;
@@ -360,17 +430,22 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   @override
   Future<void> onLoad() async {
     final data = game.mapData!;
-    position = Vector2(
+    _dbHome = Vector2(
       npc.x * data.tileWidth * kMapScale,
       npc.y * data.tileHeight * kMapScale,
     );
-    _dbHome = position.clone();
-    final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
-    if (first != null) position = _stopPosition(first);
-    _stop = first;
-    _snapToFree();
-    position.setFrom(game.snapToReachable(position));
-    _home = position.clone();
+    if (!_indoorMode) {
+      position = _dbHome.clone();
+      final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
+      if (first != null) position = _stopPosition(first);
+      _stop = first;
+      _snapToFree();
+      position.setFrom(game.snapToReachable(position));
+      _home = position.clone();
+    } else {
+      _savedOutdoorPosition ??= _dbHome.clone();
+      _savedOutdoorHome ??= _dbHome.clone();
+    }
     _positioned = true;
 
     final def = kNpcSprites[npc.nome];
@@ -428,10 +503,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   @override
   void update(double dt) {
+    if (_hidden) return;
     super.update(dt);
     if (_leftCampus) return;
     _updatePriority();
-    _followSchedule();
+    if (!_indoorMode) _followSchedule();
     _tickBark(dt);
     if (!_canWalk) return;
 
@@ -479,6 +555,50 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       _walkBobPhase += dt * 11.5;
       _tickWalk(dt);
     }
+  }
+
+  /// Coloca o NPC dentro de um prédio (interna), preservando sua posição no campus externo
+  /// e atribuindo pontos de rotina interna para caminhar e interagir na sala.
+  void enterIndoorAt(
+    Vector2 indoorPos, {
+    List<Vector2> waypoints = const [],
+    String? buildingLabel,
+  }) {
+    if (!_indoorMode) {
+      _savedOutdoorPosition = position.clone();
+      _savedOutdoorHome = _positioned ? _home.clone() : position.clone();
+    }
+    _indoorMode = true;
+    _hidden = false;
+    _indoorWaypoints = [for (final w in waypoints) w.clone()];
+    _indoorBuildingLabel = buildingLabel;
+    priority = kPlayerPriority + 1;
+    _clearRoute();
+    _target = null;
+    _attending = false;
+    position.setFrom(indoorPos);
+    _home = indoorPos.clone();
+    _rest();
+  }
+
+  /// Restaura o NPC para o campus externo ao sair do prédio.
+  void exitIndoor() {
+    if (!_indoorMode) return;
+    _indoorMode = false;
+    _indoorWaypoints = const [];
+    _indoorBuildingLabel = null;
+    _clearRoute();
+    _target = null;
+    _attending = false;
+    if (_savedOutdoorPosition != null) {
+      position.setFrom(_savedOutdoorPosition!);
+    }
+    if (_savedOutdoorHome != null) {
+      _home = _savedOutdoorHome!.clone();
+    }
+    _savedOutdoorPosition = null;
+    _savedOutdoorHome = null;
+    _rest();
   }
 
   /// Garante que o NPC esteja na área conectada do jogador (fora de canteiros fechados).
@@ -679,8 +799,13 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       return;
     }
     if (game.inputLocked || _barkCooldown > 0 || _pairChatTimer > 0) return;
+    if (game.pendingIndoorTutoringFor(npc.nome) != null) return;
     if (_playerDistance() > kNpcBarkRadius) return;
     final turn = _barkTurn++;
+    if (_indoorMode && _indoorBuildingLabel != null && turn % 2 == 0) {
+      _showBark(_indoorBarkFor(_indoorBuildingLabel!, turn ~/ 2));
+      return;
+    }
     final completedQuests = game.quests.completed.length;
     final progressBark = turn % 2 == 0
         ? progressBarkFor(
@@ -705,6 +830,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   @override
   void render(Canvas canvas) {
+    if (_hidden) return;
     if (!_leftCampus && _clip != null) {
       final footY = size.y * anchor.y;
       canvas.drawOval(
@@ -775,8 +901,52 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     canvas.restore();
   }
 
-  /// Desenha '!' dourado (missão disponível) ou '?' ciano (coleta/entrega ativa) sobre o NPC.
+  /// Desenha balão de monitoria ('! AJUDA' verde) dentro do prédio ou '!' / '?' de missão.
   void _renderQuestMarker(Canvas canvas) {
+    final indoorTutoring = game.pendingIndoorTutoringFor(npc.nome);
+    if (indoorTutoring != null) {
+      final bob = sin(_markerPhase) * 1.6;
+      const color = Color(0xFF4ADE80);
+
+      canvas.save();
+      if (scale.x < 0) {
+        canvas.translate(size.x / 2, 0);
+        canvas.scale(-1, 1);
+        canvas.translate(-size.x / 2, 0);
+      }
+
+      final tp = TextPainter(
+        text: const TextSpan(
+          text: '! AJUDA',
+          style: TextStyle(fontFamily: 'PressStart2P', fontSize: 3.4, color: color),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      const padX = 3.2;
+      const padY = 2.2;
+      final boxW = tp.width + padX * 2;
+      final boxH = tp.height + padY * 2;
+      final cx = size.x / 2;
+      final bottom = -4.0 + bob;
+      final rect = Rect.fromLTWH(cx - boxW / 2, bottom - boxH, boxW, boxH);
+
+      _barkBg.color = const Color(0xF0081B26);
+      _barkBorder.color = color;
+      canvas.drawRect(rect, _barkBg);
+      canvas.drawRect(rect, _barkBorder);
+      final tail = Path()
+        ..moveTo(cx - 2, bottom)
+        ..lineTo(cx + 2, bottom)
+        ..lineTo(cx, bottom + 2.4)
+        ..close();
+      canvas.drawPath(tail, _barkBg);
+
+      tp.paint(canvas, Offset(rect.left + padX, rect.top + padY));
+      canvas.restore();
+      return;
+    }
+
     final hasPickup = game.quests.pickupFor(npc.nome) != null;
     final hasDelivery = !hasPickup && game.quests.deliveryFor(npc.nome) != null;
     final hasOffer = !hasPickup &&
@@ -893,8 +1063,53 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     if (arrived) _rest();
   }
 
+  String _indoorBarkFor(String buildingLabel, int turn) {
+    final key = buildingLabel.toUpperCase();
+    final lines = switch (key) {
+      'BIBLIOTECA' => const [
+          'Silêncio na biblioteca...',
+          'Revisando o livro de AEDS!',
+          'Estudando para a próxima prova.',
+        ],
+      'DCE' => const [
+          'Pausa rápida aqui no DCE!',
+          'Bora organizar o grupo de estudos?',
+          'Nada melhor que descansar entre aulas.',
+        ],
+      'COMPLEXO ESPORTIVO' => const [
+          'Treino depois da aula de lógica!',
+          'Quadra liberada hoje!',
+          'Alongando antes de voltar pro lab.',
+        ],
+      'SANTANDER' => const [
+          'Resolvendo a carteirinha rapidinho.',
+          'Fila andando bem hoje!',
+          'Já volto para a sala de aula.',
+        ],
+      'GALPÃO A' || 'GALPÃO B' => const [
+          'Testando o projeto aqui no galpão!',
+          'Olha esse protótipo rodando!',
+          'Ajustando os cabos da bancada.',
+        ],
+      _ => [
+          'Revisando no quadro do $key...',
+          'Esperando a próxima aula aqui!',
+          'Anotando os exemplos do professor.',
+        ],
+    };
+    return lines[(npc.nome.hashCode.abs() + turn) % lines.length];
+  }
+
   Vector2? _pickTarget() {
-    final radius = kNpcWanderRadius * _activity.wanderScale;
+    if (_indoorMode && _indoorWaypoints.length > 1) {
+      for (var i = 0; i < 8; i++) {
+        final wp = _indoorWaypoints[_rng.nextInt(_indoorWaypoints.length)];
+        if (wp.distanceTo(position) < 16) continue;
+        if (_pathFree(position, wp)) return wp.clone();
+      }
+    }
+    final baseRadius = _indoorMode ? 32.0 : kNpcWanderRadius;
+    final radius = baseRadius * _activity.wanderScale;
     if (radius <= 1) return null;
     for (var i = 0; i < 16; i++) {
       final angle = _rng.nextDouble() * 2 * pi;
@@ -919,7 +1134,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final feet = _footAt(p);
     if (!game.groundFree(feet)) return false;
     final crowded = game.npcs.any(
-      (n) => n != this && n.isMounted && n.footRect.inflate(kNpcSpacing).overlaps(feet),
+      (n) => n != this && n.isActiveInScene && n.footRect.inflate(kNpcSpacing).overlaps(feet),
     );
     if (crowded) return false;
     final player = game.player.footRectAt(game.player.position);

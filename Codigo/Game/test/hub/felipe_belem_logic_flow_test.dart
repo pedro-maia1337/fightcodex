@@ -3,6 +3,7 @@ import 'package:linked_list_first_phase/hub/dialog/npc_context_dialog.dart';
 import 'package:linked_list_first_phase/hub/dialog/npc_dialog.dart';
 import 'package:linked_list_first_phase/hub/hub_game.dart';
 import 'package:linked_list_first_phase/hub/progression/period_passed_overlay.dart';
+import 'package:linked_list_first_phase/hub/quests/university_task_overlay.dart';
 import 'package:linked_list_first_phase/hub/quiz/quiz_controller.dart';
 import 'package:linked_list_first_phase/hub/time/hub_time.dart';
 import 'package:linked_list_first_phase/phases/binary_tree/binary_tree_phase.dart';
@@ -53,6 +54,13 @@ void main() {
     final npc = (await NpcRepository(
       local,
     ).findAll()).firstWhere((n) => n.nome == name);
+    final tutoring = tutoringMissionForProfessor(name);
+    if (tutoring != null && !hub.isTutoringDoneForProfessor(name)) {
+      await hub.openQuiz(npc);
+      expect(hub.quiz.value, isNull, reason: 'prova exige monitoria obrigatória antes');
+      hub.openTutoringMission(tutoring);
+      hub.completeTutoringMission();
+    }
     await hub.openQuiz(npc);
     expect(hub.quiz.value, isNotNull);
     return hub.quiz.value!;
@@ -176,6 +184,6 @@ void main() {
       await db.query('fase', where: 'id = ?', whereArgs: [logicaPhase.faseId]),
       hasLength(1),
     );
-    expect(await NpcRepository(local).findAll(), hasLength(25));
+    expect(await NpcRepository(local).findAll(), hasLength(48));
   });
 }

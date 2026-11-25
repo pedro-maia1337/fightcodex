@@ -23,9 +23,15 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
   ui.Image? _image;
   double _phase = 0;
   bool _visible = false;
+  Vector2? _indoorPosition;
   TextPainter? _labelPainter;
 
   Offset? get worldCenter => _visible ? Offset(position.x, position.y) : null;
+
+  void setIndoorPosition(Vector2? pos) {
+    _indoorPosition = pos?.clone();
+    _visible = false;
+  }
 
   @override
   void update(double dt) {
@@ -37,19 +43,27 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
       return;
     }
 
-    final place = placeNamed(placeName);
     final data = game.mapData;
-    if (place == null || data == null) {
+    if (data == null) {
       _visible = false;
       return;
     }
 
     if (!_visible || _loadedPath != active.itemIcon) {
-      final raw = Vector2(
-        place.tileX * data.tileWidth * kMapScale,
-        place.tileY * data.tileHeight * kMapScale,
-      );
-      position.setFrom(game.snapToReachable(raw));
+      if (_indoorPosition != null && game.isIndoor) {
+        position.setFrom(_indoorPosition!);
+      } else {
+        final place = placeNamed(placeName);
+        if (place == null) {
+          _visible = false;
+          return;
+        }
+        final raw = Vector2(
+          place.tileX * data.tileWidth * kMapScale,
+          place.tileY * data.tileHeight * kMapScale,
+        );
+        position.setFrom(game.snapToReachable(raw));
+      }
       _visible = true;
       _loadSprite(active.itemIcon);
       _labelPainter = TextPainter(

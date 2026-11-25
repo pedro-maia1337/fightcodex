@@ -73,34 +73,45 @@ class _TouchControlsState extends State<TouchControls> {
         }
         final stick = layout == TouchLayout.hub ||
             settings.touchStyle == TouchMoveStyle.stick;
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(unit * 0.3 + 8),
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.bottomLeft,
-                  child: stick
-                      ? TouchStick(
-                          key: const Key('touch-stick'),
-                          diameter: unit * 2.5,
-                          freeMove: layout == TouchLayout.hub,
-                        )
-                      : _DirectionPad(
-                          key: const Key('touch-dpad'),
-                          size: unit * 1.3,
-                          gap: unit * 0.25,
-                        ),
+        return Stack(
+          children: [
+            if (layout == TouchLayout.platformer)
+              Positioned.fill(
+                child: _PlatformerGestureZone(
+                  key: const Key('touch-platformer-gestures'),
+                  onAction: _notifyAction,
                 ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: layout == TouchLayout.hub
-                      ? _button(GameAction.interact, unit * 1.1)
-                      : _actions(unit),
+              ),
+            SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(unit * 0.3 + 8),
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: Alignment.bottomLeft,
+                      child: stick
+                          ? TouchStick(
+                              key: const Key('touch-stick'),
+                              diameter: unit * 2.5,
+                              freeMove: layout == TouchLayout.hub,
+                            )
+                          : _DirectionPad(
+                              key: const Key('touch-dpad'),
+                              size: unit * 1.3,
+                              gap: unit * 0.25,
+                            ),
+                    ),
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: layout == TouchLayout.hub
+                          ? _button(GameAction.interact, unit * 1.1)
+                          : _button(GameAction.attack, unit * 1.25),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -120,38 +131,6 @@ class _TouchControlsState extends State<TouchControls> {
     size: size,
     onPressed: () => _notifyAction(action),
   );
-
-  Widget _actions(double unit) {
-    final jump = unit * 1.3;
-    final attack = unit * 1.15;
-    final dash = unit;
-    final interact = unit * 0.8;
-    final gap = unit * 0.2;
-    return SizedBox(
-      width: jump + gap + attack,
-      height: jump + gap + dash,
-      child: Stack(
-        children: [
-          Positioned(right: 0, bottom: 0, child: _button(GameAction.jump, jump)),
-          Positioned(
-            right: jump + gap,
-            bottom: 0,
-            child: _button(GameAction.attack, attack),
-          ),
-          Positioned(
-            right: (jump - dash) / 2,
-            bottom: jump + gap,
-            child: _button(GameAction.dash, dash),
-          ),
-          Positioned(
-            right: jump + gap + (attack - interact) / 2,
-            bottom: attack + gap,
-            child: _button(GameAction.interact, interact),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 String touchLabel(GameAction action) => switch (action) {
@@ -758,6 +737,95 @@ class _ReaperGestureZoneState extends State<_ReaperGestureZone> {
       label: 'Toque para pular, toque duas vezes para pulo duplo e deslize para dar dash',
       child: Listener(
         behavior: HitTestBehavior.opaque,
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: _cancel,
+        child: CustomPaint(
+          painter: _TouchPulsePainter(
+            points: [for (final p in _pointers.values) p.current],
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Zona de gestos de combate no mobile:
+/// - 2 toques rápidos (double-tap) na tela: pular.
+/// - Deslizar o dedo para o lado (swipe horizontal): dash na direção do deslize.
+class _PlatformerGestureZone extends StatefulWidget {
+  const _PlatformerGestureZone({super.key, required this.onAction});
+
+  final ValueChanged<GameAction> onAction;
+
+  static const double swipeThreshold = 30.0;
+  static const Duration doubleTapWindow = Duration(milliseconds: 340);
+
+  @override
+  State<_PlatformerGestureZone> createState() => _PlatformerGestureZoneState();
+}
+
+class _PlatformerGestureZoneState extends State<_PlatformerGestureZone> {
+  final Map<int, _ReaperPointer> _pointers = {};
+  DateTime? _lastTapAt;
+
+  void _down(PointerDownEvent event) {
+    if (!mounted) return;
+    setState(() {
+      _pointers[event.pointer] = _ReaperPointer(event.localPosition);
+    });
+  }
+
+  void _move(PointerMoveEvent event) {
+    final pointer = _pointers[event.pointer];
+    if (!mounted || pointer == null) return;
+    pointer.current = event.localPosition;
+    if (!pointer.swiped) {
+      final delta = pointer.current - pointer.start;
+      if (delta.dx.abs() >= _PlatformerGestureZone.swipeThreshold &&
+          delta.dx.abs() > delta.dy.abs() * 1.1) {
+        pointer.swiped = true;
+        _lastTapAt = null;
+        final direction = delta.dx < 0 ? -1 : 1;
+        TouchInput.instance.triggerDash(direction: direction);
+        widget.onAction(GameAction.dash);
+      }
+    }
+    setState(() {});
+  }
+
+  void _up(PointerUpEvent event) {
+    final pointer = _pointers.remove(event.pointer);
+    if (!mounted || pointer == null) return;
+    if (!pointer.swiped) {
+      final now = DateTime.now();
+      if (_lastTapAt != null &&
+          now.difference(_lastTapAt!) <= _PlatformerGestureZone.doubleTapWindow) {
+        _lastTapAt = null;
+        TouchInput.instance.triggerJump();
+        widget.onAction(GameAction.jump);
+      } else {
+        _lastTapAt = now;
+      }
+    }
+    setState(() {});
+  }
+
+  void _cancel(PointerCancelEvent event) {
+    if (!mounted) return;
+    if (_pointers.remove(event.pointer) != null) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Toque duas vezes na tela para pular e deslize para o lado para dar dash',
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
         onPointerDown: _down,
         onPointerMove: _move,
         onPointerUp: _up,

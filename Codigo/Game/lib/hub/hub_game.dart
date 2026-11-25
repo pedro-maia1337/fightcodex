@@ -53,6 +53,7 @@ import 'time/npc_schedule.dart';
 import 'progression/zone_unlock_cinematic.dart';
 import 'quests/hub_quests.dart';
 import 'quests/quest_pickup_component.dart';
+import 'quests/university_task_overlay.dart';
 import 'inventory/hub_inventory.dart';
 import 'quiz/quiz_controller.dart';
 
@@ -148,6 +149,9 @@ class HubGame extends FlameGame
   /// Mini-missões dos alunos com recompensa em moedas.
   late final HubQuestService quests = HubQuestService(perfilRepository: perfilRepository);
 
+  /// Monitoria obrigatória em pixel art (quadro-negro ou caderno) dentro de um prédio.
+  final ValueNotifier<TutoringMission?> activeTutoring = ValueNotifier(null);
+
   /// Mochila de itens atualmente carregados (compartilhada com as lutas contra bosses).
   HubInventoryService get inventory => HubInventoryService.instance;
 
@@ -227,6 +231,7 @@ class HubGame extends FlameGame
       achievementsOpen.value ||
       inventoryOpen.value ||
       phoneOpen.value ||
+      activeTutoring.value != null ||
       cinematic.value != null ||
       sleeping.value != null;
 
@@ -238,6 +243,7 @@ class HubGame extends FlameGame
   final Set<String> _spawnedNpcNames = {};
   final Set<String> _passedQuizProfessors = {};
   final Set<String> _seenLessonProfessors = {};
+  final Set<String> _completedTutoringIds = {};
   double _posSaveTimer = 0;
   double? _lastSavedX;
   double? _lastSavedY;
@@ -246,13 +252,73 @@ class HubGame extends FlameGame
 
   static const String _kIntroSeenKey = 'hub.intro.seen';
   static const String _kLessonsSeenKey = 'hub.lessons.seen';
+  static const String _kTutoringDoneKey = 'hub.tutoring.done';
   static const String _kPlayerPosXKey = 'hub.player.x';
   static const String _kPlayerPosYKey = 'hub.player.y';
 
   String get _scopedIntroSeenKey => SaveSlotService.instance.key(_kIntroSeenKey);
   String get _scopedLessonsSeenKey => SaveSlotService.instance.key(_kLessonsSeenKey);
+  String get _scopedTutoringDoneKey => SaveSlotService.instance.key(_kTutoringDoneKey);
   String get _scopedPlayerPosXKey => SaveSlotService.instance.key(_kPlayerPosXKey);
   String get _scopedPlayerPosYKey => SaveSlotService.instance.key(_kPlayerPosYKey);
+
+  bool isTutoringDoneForProfessor(String professorName) {
+    if (ProgressionService.desbloquearTudo) return true;
+    final mission = tutoringMissionForProfessor(professorName);
+    if (mission == null) return true;
+    return _completedTutoringIds.contains(mission.id);
+  }
+
+  /// Monitoria obrigatória pendente do período atual (marcada no mapa).
+  TutoringMission? get currentPendingTutoringMission {
+    for (final m in kTutoringMissions) {
+      if (_completedTutoringIds.contains(m.id)) continue;
+      final profNpc = _allDbNpcs.where((n) => n.nome == m.professorName).firstOrNull;
+      if (profNpc != null && lockedZoneForNpc(profNpc) != null) continue;
+      return m;
+    }
+    return null;
+  }
+
+  /// Verdadeiro quando o NPC saiu do campus externo e está dentro de um prédio aguardando ajuda.
+  bool isNpcWaitingForTutoringIndoors(String npcName) {
+    final m = currentPendingTutoringMission;
+    return m != null && m.studentName == npcName;
+  }
+
+  /// Retorna a monitoria pendente se o jogador estiver dentro do prédio certo com [npcName].
+  TutoringMission? pendingIndoorTutoringFor(String npcName) {
+    if (!isIndoor) return null;
+    final m = currentPendingTutoringMission;
+    final indoorLabel = currentIndoorBuilding.value?.label.toUpperCase();
+    if (m != null &&
+        indoorLabel == m.buildingLabel.toUpperCase() &&
+        m.studentName == npcName) {
+      return m;
+    }
+    return null;
+  }
+
+  /// Marcador no mapa indicando o prédio onde há um colega dentro precisando de ajuda.
+  ({Offset position, String label, TutoringMission mission})? get tutoringMapObjective {
+    final mission = currentPendingTutoringMission;
+    if (mission == null) return null;
+    final spot = _placeWorldOffset(mission.buildingLabel);
+    if (spot == null) return null;
+    return (
+      position: spot,
+      label: 'AJUDAR ${mission.studentName.toUpperCase()} (DENTRO: ${mission.buildingLabel})',
+      mission: mission,
+    );
+  }
+
+  Future<void> _markTutoringDone(String id) async {
+    if (!_completedTutoringIds.add(id)) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_scopedTutoringDoneKey, _completedTutoringIds.toList());
+    } catch (_) {}
+  }
 
   Future<void> savePlayerPosition() async {
     if (!isLoaded || isIndoor || _skipSaveOnRemove) return;
@@ -289,6 +355,12 @@ class HubGame extends FlameGame
     await time.load();
     await quests.load();
     await inventory.load();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _completedTutoringIds
+        ..clear()
+        ..addAll(prefs.getStringList(_scopedTutoringDoneKey) ?? const []);
+    } catch (_) {}
     final data = await MapData.load('assets/hub/map_data.json', images);
     mapData = data;
     collision = await CollisionMap.build(data);
@@ -619,8 +691,9 @@ class HubGame extends FlameGame
     });
   }
 
-  /// Verifica se um NPC está atualmente presente e acessível (não selado) no campus.
+  /// Verifica se um NPC está atualmente presente e acessível (não selado e não esperando em interna) no campus.
   bool isNpcAvailableForQuest(String npcName) {
+    if (isNpcWaitingForTutoringIndoors(npcName)) return false;
     final comp = _npcNamed(npcName);
     if (comp == null) return false;
     return !isNpcSealed(comp.npc);
@@ -636,9 +709,17 @@ class HubGame extends FlameGame
       if (npcUnlockTier(npc.nome) > tier) continue;
       _spawnedNpcNames.add(normalized);
       final component = NpcComponent(npc);
+      component.setHidden(isIndoor || isNpcWaitingForTutoringIndoors(npc.nome));
       npcs.add(component);
       world.add(component);
-      if (hubMap.value != null) component.ensureReachable();
+      if (!isIndoor && !component.isHidden && hubMap.value != null) {
+        component.ensureReachable();
+      }
+    }
+    if (!isIndoor) {
+      for (final comp in npcs) {
+        comp.setHidden(isNpcWaitingForTutoringIndoors(comp.npc.nome));
+      }
     }
     quests.dropUnavailableActive(
       unlockedTier: tier,
@@ -791,8 +872,8 @@ class HubGame extends FlameGame
         _posSaveTimer = 0;
         unawaited(savePlayerPosition());
       }
-      _checkNpcContact();
     }
+    _checkNpcContact();
     _checkBuildingContact();
     touchLocked.value = inputLocked;
   }
@@ -863,7 +944,7 @@ class HubGame extends FlameGame
     mapView.value = null;
   }
 
-  bool npcBlocks(Rect feet) => !isIndoor && npcs.any((n) => n.isMounted && n.footRect.overlaps(feet));
+  bool npcBlocks(Rect feet) => npcs.any((n) => n.isActiveInScene && n.footRect.overlaps(feet));
 
   bool walkableForPlayer(Rect feet) =>
       groundFree(feet) && (isIndoor || !(seals?.blocks(feet) ?? false));
@@ -981,7 +1062,7 @@ class HubGame extends FlameGame
       final indoorCollision = await CollisionMap.build(indoorData);
 
       for (final npc in npcs) {
-        if (npc.isMounted) world.remove(npc);
+        npc.setHidden(true);
       }
       if (_fogComponent?.isMounted ?? false) world.remove(_fogComponent!);
       if (_lightingComponent?.isMounted ?? false) world.remove(_lightingComponent!);
@@ -1015,11 +1096,130 @@ class HubGame extends FlameGame
         player.position.setZero();
       }
       player.snapToFree();
+      _populateIndoorNpcs(building, indoorData);
+      final activeQuest = quests.active;
+      if (activeQuest != null &&
+          !quests.hasItem &&
+          activeQuest.pickupPlace?.toUpperCase() == building.label.toUpperCase()) {
+        final taskSpots = _findIndoorNpcSpots(indoorData, 1);
+        if (taskSpots.isNotEmpty) {
+          questPickup.setIndoorPosition(taskSpots.first);
+          if (!questPickup.isMounted) world.add(questPickup);
+        }
+      }
       atIndoorExit.value = true;
       UiSounds.instance.play(UiSound.open);
     } finally {
       _indoorTransitioning = false;
     }
+  }
+
+  /// Seleciona os NPCs cuja rotina inclui [building] (priorizando quem está
+  /// agendado ali no horário atual) e os posiciona em pontos livres da interna.
+  void _populateIndoorNpcs(HubBuilding building, MapData indoorData) {
+    final targetLabel = building.label.toUpperCase();
+    final currentMinutes = time.value.minutes;
+    final scheduledNow = <NpcComponent>[];
+    final frequentVisitors = <NpcComponent>[];
+
+    for (final npc in npcs) {
+      if (npc.hasLeftCampus) continue;
+      final schedule = kNpcSchedules[npc.npc.nome];
+      if (schedule == null) continue;
+      final activeStop = schedule.at(currentMinutes);
+      if (activeStop.place?.toUpperCase() == targetLabel) {
+        scheduledNow.add(npc);
+      } else if (schedule.stops.any((s) => s.place?.toUpperCase() == targetLabel)) {
+        frequentVisitors.add(npc);
+      }
+    }
+
+    final visitors = <NpcComponent>[
+      ...scheduledNow,
+      if (scheduledNow.length < 3)
+        ...frequentVisitors.take(3 - scheduledNow.length),
+    ].take(6).toList();
+
+    // Garante que o colega da monitoria obrigatória deste prédio esteja sempre lá dentro.
+    final pendingTutoring = currentPendingTutoringMission;
+    if (pendingTutoring != null &&
+        pendingTutoring.buildingLabel.toUpperCase() == targetLabel) {
+      NpcComponent? helperNpc;
+      for (final n in npcs) {
+        if (n.npc.nome == pendingTutoring.studentName) {
+          helperNpc = n;
+          break;
+        }
+      }
+      if (helperNpc != null) {
+        visitors.remove(helperNpc);
+        visitors.insert(0, helperNpc);
+      }
+    }
+
+    // Se o prédio não tinha ninguém naquele horário (ex.: Prédio 10/24/47/84/Santander/Complexo),
+    // escolhe até 4 colegas desbloqueados variando conforme o prédio e a faixa de horário do dia.
+    if (visitors.length < 3) {
+      final students = [
+        for (final n in npcs)
+          if (!n.hasLeftCampus &&
+              kNpcUnlockTier.containsKey(n.npc.nome) &&
+              !visitors.contains(n))
+            n,
+      ];
+      if (students.isNotEmpty) {
+        final hourBucket = currentMinutes ~/ 120;
+        final offset = (building.id.hashCode.abs() + hourBucket * 5) % students.length;
+        final needed = 4 - visitors.length;
+        for (var i = 0; i < needed && i < students.length; i++) {
+          visitors.add(students[(offset + i * 3) % students.length]);
+        }
+      }
+    }
+
+    final spots = _findIndoorNpcSpots(indoorData, visitors.length + 4);
+    for (var i = 0; i < visitors.length && i < spots.length; i++) {
+      final npc = visitors[i];
+      npc.enterIndoorAt(
+        spots[i],
+        waypoints: spots,
+        buildingLabel: building.label,
+      );
+    }
+  }
+
+  /// Encontra [count] pontos livres e espaçados dentro do chão da interna,
+  /// priorizando áreas visíveis próximas à entrada da sala.
+  List<Vector2> _findIndoorNpcSpots(MapData indoorData, int count) {
+    if (count <= 0) return const [];
+    final tileW = indoorData.tileWidth * kMapScale;
+    final tileH = indoorData.tileHeight * kMapScale;
+    final entCenter = indoorData.entrance != null
+        ? Vector2(indoorData.entrance!.center.dx * kMapScale, indoorData.entrance!.center.dy * kMapScale)
+        : player.position.clone();
+    final candidates = <Vector2>[];
+
+    for (final key in indoorData.occupiedTiles) {
+      final tx = (key >> 16) - 32768;
+      final ty = (key & 0xFFFF) - 32768;
+      final pos = Vector2((tx + 0.5) * tileW, (ty + 0.8) * tileH);
+      if (pos.distanceTo(entCenter) < 26) continue;
+      final feet = Rect.fromLTWH(pos.x - kNpcFootW / 2, pos.y - kNpcFootH, kNpcFootW, kNpcFootH);
+      if (!groundFree(feet)) continue;
+      candidates.add(pos);
+    }
+
+    candidates.sort((a, b) => a.distanceTo(entCenter).compareTo(b.distanceTo(entCenter)));
+    final spots = <Vector2>[];
+    for (final pos in candidates) {
+      if (spots.length >= count) break;
+      if (spots.any((s) => s.distanceTo(pos) < 24)) continue;
+      spots.add(pos);
+    }
+    if (spots.isEmpty) {
+      spots.add(entCenter + Vector2(0, -28));
+    }
+    return spots;
   }
 
   /// Sai da interna atual e volta para o Hub na frente do prédio correspondente.
@@ -1040,7 +1240,8 @@ class HubGame extends FlameGame
       atIndoorExit.value = false;
 
       for (final npc in npcs) {
-        if (!npc.isMounted) world.add(npc);
+        npc.exitIndoor();
+        npc.setHidden(isNpcWaitingForTutoringIndoors(npc.npc.nome));
       }
       if (_fogComponent != null && !_fogComponent!.isMounted) {
         world.add(_fogComponent!);
@@ -1051,13 +1252,16 @@ class HubGame extends FlameGame
       if (_routeTrailComponent != null && !_routeTrailComponent!.isMounted) {
         world.add(_routeTrailComponent!);
       }
+      questPickup.setIndoorPosition(null);
       if (!questPickup.isMounted) {
         world.add(questPickup);
       }
 
       if (_savedOutdoorPosition != null) {
         player.position.setFrom(_savedOutdoorPosition!);
-        player.snapToFree();
+        if (!walkableForPlayer(player.footRectAt(player.position))) {
+          player.snapToFree();
+        }
       }
       UiSounds.instance.play(UiSound.close);
     } finally {
@@ -1071,7 +1275,7 @@ class HubGame extends FlameGame
     final feet = player.footRectAt(player.position);
     NpcComponent? touching;
     for (final npc in npcs) {
-      if (npc.isMounted && !npc.hasLeftCampus && npc.touchRect.overlaps(feet)) {
+      if (npc.isActiveInScene && npc.touchRect.overlaps(feet)) {
         touching = npc;
         break;
       }
@@ -1109,7 +1313,7 @@ class HubGame extends FlameGame
 
   NpcComponent? _npcNamed(String name) {
     for (final npc in npcs) {
-      if (npc.npc.nome == name && npc.isMounted) return npc;
+      if (npc.npc.nome == name && npc.isActiveInScene) return npc;
     }
     return null;
   }
@@ -1179,6 +1383,28 @@ class HubGame extends FlameGame
     }
   }
 
+  void openTutoringMission(TutoringMission mission) {
+    if (activeTutoring.value != null) return;
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    UiSounds.instance.play(UiSound.open);
+    activeTutoring.value = mission;
+  }
+
+  void closeTutoringMission() {
+    if (activeTutoring.value == null) return;
+    UiSounds.instance.play(UiSound.close);
+    activeTutoring.value = null;
+  }
+
+  void completeTutoringMission() {
+    final mission = activeTutoring.value;
+    if (mission == null) return;
+    activeTutoring.value = null;
+    unawaited(_markTutoringDone(mission.id));
+    UiSounds.instance.play(UiSound.confirm);
+  }
+
   void collectQuestItem() {
     if (quests.active == null || quests.hasItem) return;
     _rewardNoticeTimer = 3.2;
@@ -1200,8 +1426,21 @@ class HubGame extends FlameGame
           )
         : null;
 
+    final pendingIndoorTutoring = pendingIndoorTutoringFor(npc.npc.nome);
+
     final NpcDialogScript script;
-    if (pickup != null) {
+    if (pendingIndoorTutoring != null) {
+      script = NpcDialogScript(
+        speaker: base.speaker,
+        role: 'MONITORIA · ${pendingIndoorTutoring.subjectLabel.toUpperCase()}',
+        portrait: base.portrait,
+        text: pendingIndoorTutoring.askHelpText,
+        options: [
+          DialogOption('Ajudar ${pendingIndoorTutoring.studentName} agora', DialogAction.startTutoring),
+          const DialogOption('Volto já', DialogAction.close),
+        ],
+      );
+    } else if (pickup != null) {
       script = questPickupDialog(base, pickup);
     } else if (locked != null) {
       script = lockedProfessorDialog(base, requirementFor(locked));
@@ -1222,6 +1461,8 @@ class HubGame extends FlameGame
         turn: turn,
         lessonSeen: _seenLessonProfessors.contains(npc.npc.nome),
         quizPassed: _passedQuizProfessors.contains(npc.npc.nome),
+        tutoringDone: isTutoringDoneForProfessor(npc.npc.nome),
+        pendingTutoring: tutoringMissionForProfessor(npc.npc.nome),
       );
     }
     UiSounds.instance.play(UiSound.open);
@@ -1234,6 +1475,10 @@ class HubGame extends FlameGame
             openLesson(npc.npc);
           case DialogAction.quiz:
             openQuiz(npc.npc);
+          case DialogAction.startTutoring:
+            if (pendingIndoorTutoring != null) {
+              openTutoringMission(pendingIndoorTutoring);
+            }
           case DialogAction.acceptQuest:
             if (offer != null) {
               _rewardNoticeTimer = 3.2;
@@ -1324,6 +1569,10 @@ class HubGame extends FlameGame
   Future<void> openQuiz(Npc npc) async {
     final script = kNpcDialogs[npc.nome];
     if (script == null || _quizLoading || quiz.value != null) return;
+    if (!isTutoringDoneForProfessor(npc.nome)) {
+      UiSounds.instance.play(UiSound.error);
+      return;
+    }
     keysPressed.clear();
     _quizLoading = true;
     try {
@@ -1524,6 +1773,7 @@ class HubGame extends FlameGame
       cinematic.value!.skip();
       return;
     }
+    if (activeTutoring.value != null) return;
     if (phoneOpen.value) {
       closePhone();
     } else if (!inputLocked) {
@@ -1616,6 +1866,13 @@ class HubGame extends FlameGame
       if (event is KeyDownEvent &&
           (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.keyI)) {
         closeInventory();
+      }
+      return KeyEventResult.handled;
+    }
+    if (activeTutoring.value != null) {
+      this.keysPressed.clear();
+      if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+        closeTutoringMission();
       }
       return KeyEventResult.handled;
     }

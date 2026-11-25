@@ -113,8 +113,9 @@ class HubMapPainter extends CustomPainter {
     for (final npc in game.npcs) {
       final face = kNpcFaces[npc.npc.nome];
       final image = map.faces[npc.npc.nome];
-      if (face == null || image == null || !npc.isMounted) continue;
-      final feet = Offset(npc.position.x, npc.position.y - kNpcFootH / 2);
+      if (face == null || image == null) continue;
+      final outPos = npc.mapOutdoorPosition;
+      final feet = Offset(outPos.x, outPos.y - kNpcFootH / 2);
       if (map.isSealed(feet)) continue;
       final targeted = dest?.npc == npc;
       final selected = c != null && c.hover == null && c.entries.isNotEmpty && c.entries[c.selected].npc == npc;
@@ -132,6 +133,21 @@ class HubMapPainter extends CustomPainter {
         frame,
         time,
         markerScale,
+      );
+    }
+
+    final tutoringObj = game.tutoringMapObjective;
+    if (tutoringObj != null) {
+      _questObjective(
+        canvas,
+        t,
+        tutoringObj.position,
+        tutoringObj.label,
+        false,
+        frame,
+        time,
+        markerScale,
+        customColor: const Color(0xFF4ADE80),
       );
     }
 
@@ -287,9 +303,10 @@ class HubMapPainter extends CustomPainter {
     bool isPickup,
     Rect frame,
     double time,
-    double k,
-  ) {
-    final color = isPickup ? kRouteColor : kPreviewColor;
+    double k, {
+    Color? customColor,
+  }) {
+    final color = customColor ?? (isPickup ? kRouteColor : kPreviewColor);
     final raw = t.toCanvas(world);
     final r = (_full ? 10.0 : 8.0);
     final (p, clamped) = _clampToFrame(raw, frame, r + 6);

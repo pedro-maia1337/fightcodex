@@ -507,15 +507,13 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (!dashing) {
       final moveFactor = !attacking
           ? 1.0
-          : (_isOnGround ? 0.0 : sword.airMoveFactor);
+          : (_isOnGround ? sword.groundMoveFactor : sword.airMoveFactor);
       if (horizontalInput != 0) {
-        if (moveFactor > 0) {
-          position.x += movement.moveSpeed *
-              PlayerCombatBonuses.instance.speedMultiplier *
-              dt *
-              horizontalSpeed *
-              moveFactor;
-        }
+        position.x += movement.moveSpeed *
+            PlayerCombatBonuses.instance.speedMultiplier *
+            dt *
+            horizontalSpeed *
+            moveFactor;
         // Facing follows the input in the air too. It used to switch only
         // while grounded, so a mid-jump reversal moved the player the new
         // way while the art kept facing the old one until landing — which
@@ -531,6 +529,12 @@ class Player extends PositionComponent with CollisionCallbacks {
       if (!attacking && jumpJustPressed && jumpsRemaining > 0) {
         _jump();
       }
+    }
+
+    final swing = attack.swing;
+    if (swing != null && sword.lunge > 0 && attack.inWindup) {
+      final dir = _facing == PlayerFacing.west ? -1 : 1;
+      position.x += dir * sword.lunge / attack.windupOf(swing) * dt;
     }
 
     // Dash movement. Horizontal only; a grounded dash ends the moment the

@@ -11,10 +11,10 @@ void main() {
   group('resolveNpcDialog', () {
     test('Ane fala sobre o local atual quando está num prédio da rotina', () {
       final progression = ProgressionService(lembrarNoAparelho: false);
-      final stop = kNpcSchedules['Ane']!.at(12 * 60); // Cantina
+      final stop = kNpcSchedules['Ane Madjarian']!.at(12 * 60); // Cantina
       final script = resolveNpcDialog(
-        npcName: 'Ane',
-        base: kNpcDialogs['Ane']!,
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
         time: const HubTime(day: 0, hour: 12, minute: 10),
         stop: stop,
         progression: progression,
@@ -26,10 +26,10 @@ void main() {
 
     test('Ane usa fala do período quando está no ponto inicial sem prédio', () {
       final progression = ProgressionService(lembrarNoAparelho: false);
-      final stop = kNpcSchedules['Ane']!.at(7 * 60); // sem place
+      final stop = kNpcSchedules['Ane Madjarian']!.at(7 * 60); // sem place
       final script = resolveNpcDialog(
-        npcName: 'Ane',
-        base: kNpcDialogs['Ane']!,
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
         time: const HubTime(day: 0, hour: 7, minute: 30),
         stop: stop,
         progression: progression,
@@ -42,20 +42,20 @@ void main() {
       final progression = ProgressionService(lembrarNoAparelho: false);
       progression.registrarConclusao(logicaPhase.faseId);
       final afterLogic = resolveNpcDialog(
-        npcName: 'Ane',
-        base: kNpcDialogs['Ane']!,
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
         time: const HubTime(day: 0, hour: 14, minute: 0),
-        stop: kNpcSchedules['Ane']!.at(14 * 60),
+        stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
         progression: progression,
       );
       expect(afterLogic.text, contains('Sentinela'));
 
       progression.registrarConclusao(linkedListPhase.faseId);
       final afterList = resolveNpcDialog(
-        npcName: 'Ane',
-        base: kNpcDialogs['Ane']!,
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
         time: const HubTime(day: 0, hour: 14, minute: 0),
-        stop: kNpcSchedules['Ane']!.at(14 * 60),
+        stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
         progression: progression,
       );
       expect(afterList.text, contains('Vagoneiro'));
@@ -90,9 +90,9 @@ void main() {
 
     test('Ane mostra bark do local quando está na biblioteca', () {
       final bark = resolveNpcBark(
-        npcName: 'Ane',
+        npcName: 'Ane Madjarian',
         time: const HubTime(day: 0, hour: 15, minute: 0),
-        stop: kNpcSchedules['Ane']!.at(15 * 60),
+        stop: kNpcSchedules['Ane Madjarian']!.at(15 * 60),
         locked: false,
       );
       expect(bark, 'Psiu, revisando!');
@@ -110,10 +110,10 @@ void main() {
 
     test('Kaiky bota medo sobre as matérias e os professores', () {
       final progression = ProgressionService(lembrarNoAparelho: false);
-      final stop = kNpcSchedules['Kaiky']!.at(10 * 60); // Prédio 34
+      final stop = kNpcSchedules['Kaiky França']!.at(10 * 60); // Prédio 34
       final script = resolveNpcDialog(
-        npcName: 'Kaiky',
-        base: kNpcDialogs['Kaiky']!,
+        npcName: 'Kaiky França',
+        base: kNpcDialogs['Kaiky França']!,
         time: const HubTime(day: 0, hour: 10, minute: 30),
         stop: stop,
         progression: progression,
@@ -121,7 +121,7 @@ void main() {
       expect(script.text, contains('Max'));
 
       final bark = resolveNpcBark(
-        npcName: 'Kaiky',
+        npcName: 'Kaiky França',
         time: const HubTime(day: 0, hour: 15, minute: 0),
         stop: const NpcStop(15 * 60, place: 'DCE'),
         locked: false,
@@ -133,7 +133,7 @@ void main() {
       final progression = ProgressionService(lembrarNoAparelho: false);
 
       final questBark = resolveNpcBark(
-        npcName: 'Ane',
+        npcName: 'Ane Madjarian',
         time: const HubTime(day: 0, hour: 14, minute: 0),
         stop: null,
         locked: false,
@@ -145,7 +145,7 @@ void main() {
 
       progression.registrarConclusao(logicaPhase.faseId);
       final kaikyShock = resolveNpcBark(
-        npcName: 'Kaiky',
+        npcName: 'Kaiky França',
         time: const HubTime(day: 0, hour: 14, minute: 0),
         stop: null,
         locked: false,

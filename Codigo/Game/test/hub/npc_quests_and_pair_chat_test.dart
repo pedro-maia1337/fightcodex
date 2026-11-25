@@ -20,18 +20,18 @@ void main() {
 
   group('resolvePairChat', () {
     test('retorna conversa própria para pares conhecidos na ordem correta', () {
-      final (kaikyLine, kaykyLine) = resolvePairChat('Kaiky', 'Kayky', turn: 0);
+      final (kaikyLine, kaykyLine) = resolvePairChat('Kaiky França', 'Kayky Marques', turn: 0);
       expect(kaikyLine, contains('Max'));
       expect(kaykyLine, contains('Calma'));
 
       // Invertendo a ordem dos argumentos mantém cada fala no personagem certo.
-      final (kaykyFirst, kaikySecond) = resolvePairChat('Kayky', 'Kaiky', turn: 0);
+      final (kaykyFirst, kaikySecond) = resolvePairChat('Kayky Marques', 'Kaiky França', turn: 0);
       expect(kaykyFirst, kaykyLine);
       expect(kaikySecond, kaikyLine);
     });
 
     test('usa falas genéricas quando o par não tem roteiro exclusivo', () {
-      final (a, b) = resolvePairChat('Marcos', 'Guilherme', turn: 0);
+      final (a, b) = resolvePairChat('Marcos Paulo', 'Guilherme Zuim', turn: 0);
       expect(a, isNotEmpty);
       expect(b, isNotEmpty);
     });
@@ -63,7 +63,7 @@ void main() {
       expect(service.hasItem, isFalse);
       expect(service.notice?.icon, offer.itemIcon);
       expect(service.notice?.isReward, isFalse);
-      expect(service.offerFor('Bruno'), isNull); // só 1 ativa por vez
+      expect(service.offerFor('Bruno Mesquita'), isNull); // só 1 ativa por vez
       expect(service.pickupFor('Silvio'), offer);
       expect(service.deliveryFor('Pedro Italo'), isNull); // ainda não pegou o item
 

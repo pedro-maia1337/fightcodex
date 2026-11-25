@@ -45,7 +45,7 @@ const Map<String, NpcFace> kNpcFaces = {
   'Felipe Belém': NpcFace(
     title: 'PROF. FELIPE BELÉM',
     image: 'npcs/felipe_belem/felipe_belem_portrait.png',
-    crop: Rect.fromLTWH(0, 0, 470, 470),
+    crop: Rect.fromLTWH(6, 4, 181, 181),
     color: Color(0xFFFFC857),
   ),
   'Silvio': NpcFace(

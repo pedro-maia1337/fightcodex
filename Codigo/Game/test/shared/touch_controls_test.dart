@@ -158,49 +158,58 @@ void main() {
       tester,
     ) async {
       await pumpControls(tester);
-      expect(find.byKey(const Key('touch-jump')), findsNothing);
+      expect(find.byKey(const Key('touch-attack')), findsNothing);
 
       settings.setTouchEnabled(true);
       await tester.pump();
-      for (final name in ['dpad', 'jump', 'attack', 'dash', 'interact']) {
-        expect(find.byKey(Key('touch-$name')), findsOneWidget);
-      }
+      expect(find.byKey(const Key('touch-dpad')), findsOneWidget);
+      expect(find.byKey(const Key('touch-attack')), findsOneWidget);
+      expect(find.byKey(const Key('touch-platformer-gestures')), findsOneWidget);
+      expect(find.byKey(const Key('touch-jump')), findsNothing);
+      expect(find.byKey(const Key('touch-dash')), findsNothing);
     });
 
     testWidgets('are always there on a phone', (tester) async {
       settings.debugTouchRequired = true;
       await pumpControls(tester);
-      expect(find.byKey(const Key('touch-jump')), findsOneWidget);
+      expect(find.byKey(const Key('touch-attack')), findsOneWidget);
+      expect(find.byKey(const Key('touch-dpad')), findsOneWidget);
     });
 
-    testWidgets('buttons are held while touched and reach the game', (
+    testWidgets('attack button, double-tap jump, and swipe dash reach the game', (
       tester,
     ) async {
       settings.setTouchEnabled(true);
       final game = await pumpControls(tester);
 
-      final jump = await tester.startGesture(
-        tester.getCenter(find.byKey(const Key('touch-jump'))),
-      );
       final attack = await tester.startGesture(
         tester.getCenter(find.byKey(const Key('touch-attack'))),
         pointer: 7,
       );
       await tester.pump();
-      expect(touch.isHeld(GameAction.jump), isTrue);
       expect(touch.isHeld(GameAction.attack), isTrue);
-
-      await jump.up();
       await attack.up();
       await tester.pump();
-      expect(touch.isHeld(GameAction.jump), isFalse);
       expect(touch.isHeld(GameAction.attack), isFalse);
 
-      await tester.tap(find.byKey(const Key('touch-interact')));
+      // 2 cliques na tela -> pulo
+      await tester.tapAt(const Offset(640, 260));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(const Offset(640, 260));
+      await tester.pump();
+      expect(touch.consumeJump(), isTrue);
+
+      // Puxar o dedo para o lado -> dash
+      final swipe = await tester.startGesture(const Offset(640, 260));
+      await swipe.moveTo(const Offset(720, 260));
+      await swipe.up();
+      await tester.pump();
+      expect(touch.consumeDash(), (true, 1));
+
       expect(game.actions, [
-        GameAction.jump,
         GameAction.attack,
-        GameAction.interact,
+        GameAction.jump,
+        GameAction.dash,
       ]);
     });
 
@@ -269,15 +278,15 @@ void main() {
       await pumpControls(tester, hidden: hidden);
 
       final finger = await tester.startGesture(
-        tester.getCenter(find.byKey(const Key('touch-jump'))),
+        tester.getCenter(find.byKey(const Key('touch-attack'))),
       );
       await tester.pump();
-      expect(touch.isHeld(GameAction.jump), isTrue);
+      expect(touch.isHeld(GameAction.attack), isTrue);
 
       hidden.value = true;
       await tester.pump();
-      expect(find.byKey(const Key('touch-jump')), findsNothing);
-      expect(touch.isHeld(GameAction.jump), isFalse);
+      expect(find.byKey(const Key('touch-attack')), findsNothing);
+      expect(touch.isHeld(GameAction.attack), isFalse);
       await finger.up();
     });
 

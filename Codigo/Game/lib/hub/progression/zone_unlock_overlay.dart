@@ -68,7 +68,10 @@ class ZoneUnlockOverlay extends StatelessWidget {
               bottom: math.max(8.0, bar / 2 - 8 * s),
               child: Opacity(
                 opacity: 0.75 * cine.skipHint,
-                child: Text('$key PULAR', style: pixelText(math.max(10 * s, 8), SettingsColors.muted)),
+                child: Text(
+                  settings.touchControlsVisible ? 'TOQUE NA TELA PARA PULAR' : '$key PULAR',
+                  style: pixelText(math.max(10 * s, 8), SettingsColors.muted),
+                ),
               ),
             ),
         ],

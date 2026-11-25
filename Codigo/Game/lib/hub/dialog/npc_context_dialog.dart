@@ -7,6 +7,7 @@ import '../../phases/linked_list/linked_list_phase.dart';
 import '../../phases/logica/logica_phase.dart';
 import '../../shared/progression/progression_service.dart';
 import '../progression/hub_zones.dart';
+import '../quests/university_task_overlay.dart';
 import '../time/hub_time.dart';
 import '../time/npc_schedule.dart';
 import 'npc_dialog.dart';
@@ -34,7 +35,7 @@ class NpcContextLines {
 }
 
 const Map<String, NpcContextLines> kStudentContextLines = {
-  'Ane': NpcContextLines(
+  'Ane Madjarian': NpcContextLines(
     lines: [
       'Oi! Tô tentando equilibrar as aulas, os trabalhos e um tempinho pra respirar no DCE.',
       'Você já reparou como a luz do campus muda no fim da tarde? Dá até vontade de ficar conversando mais.',
@@ -83,7 +84,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
       HubPeriod.night: 'Dia puxado...',
     },
   ),
-  'Kaiky': NpcContextLines(
+  'Kaiky França': NpcContextLines(
     lines: [
       'Ei... você tem certeza que quer encarar essas matérias? Dizem que quem entra na prova do Felipe Belém sem dominar tudo nunca mais sai do laboratório!',
       'Sério mesmo, toma cuidado com a Lista Encadeada do Ilo: um único ponteiro perdido e seu programa inteiro desaba!',
@@ -136,7 +137,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
       HubPeriod.night: 'Segmentation fault...',
     },
   ),
-  'Bruno': NpcContextLines(
+  'Bruno Mesquita': NpcContextLines(
     lines: [
       'E aí! Já tomei dois cafés hoje e meu código finalmente compilou de primeira.',
       'Se precisar revisar alguma função, cola no Prédio 34 — passo metade do dia lá!',
@@ -145,7 +146,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Cadê meu café?', 'Compilou de primeira!', 'Partiu lab!'],
   ),
-  'Camila': NpcContextLines(
+  'Camila Menezes': NpcContextLines(
     lines: [
       'Oi! Minhas anotações de AEDS já ocupam dois cadernos inteiros, mas vale a pena!',
       'Adoro estudar na biblioteca à tarde, lá dá pra focar sem distração nenhuma.',
@@ -190,7 +191,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Commit feito!', 'Build verde!', 'Bora codar!'],
   ),
-  'Guilherme': NpcContextLines(
+  'Guilherme Zuim': NpcContextLines(
     lines: [
       'Opa! Entre uma aula e outra sempre dou uma revisada em árvores e grafos.',
       'Você já testou enfrentar o boss de novo depois de vencer? Dá pra melhorar seu tempo!',
@@ -199,7 +200,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Revisando grafos!', 'Bora praticar!', 'Tudo tranquilo!'],
   ),
-  'Hector': NpcContextLines(
+  'Hector Braz': NpcContextLines(
     lines: [
       'Fala! Cheguei cedo no campus pra dar aquela adiantada nos algoritmos do laboratório.',
       'Quando você pega o jeito da lógica, cada fase dos professores fica bem mais fluida!',
@@ -208,7 +209,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Foco nos algoritmos!', 'Partiu Prédio 34!', 'Bora pro DCE!'],
   ),
-  'Izabel': NpcContextLines(
+  'Isabel Cristina': NpcContextLines(
     lines: [
       'Oi! Adoro estudar em grupo no campus — fica bem mais leve encarar as provas!',
       'Eu e a Izadora quase sempre almoçamos juntas na cantina ao meio-dia.',
@@ -217,7 +218,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Bora estudar junto!', 'Que dia bonito!', 'Hora do lanche!'],
   ),
-  'Izadora': NpcContextLines(
+  'Izadora Galarza': NpcContextLines(
     lines: [
       'Oiê! Sem um café reforçado de manhã não tem algoritmo que compile!',
       'Tô revisando os slides antes da aula no Prédio 43, hoje o conteúdo é intenso.',
@@ -226,7 +227,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Preciso de café!', 'Revisando slides!', 'Partiu DCE!'],
   ),
-  'Kayky': NpcContextLines(
+  'Kayky Marques': NpcContextLines(
     lines: [
       'E aí! Ponteiros, recursão e listas encadeadas ficam tranquilos depois que você pega o jeito.',
       'Não liga pro terror que o Kaiky faz não — estudando direitinho você passa de boa!',
@@ -235,7 +236,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Fica tranquilo!', 'Dá pra passar sim!', 'Bons estudos!'],
   ),
-  'Marcos': NpcContextLines(
+  'Marcos Paulo': NpcContextLines(
     lines: [
       'Salve! Se precisar testar alguma ideia nova no laboratório, só chamar.',
       'Passei no Posto cedo hoje, mas já tô pronto pras aulas práticas no Prédio 41.',
@@ -271,7 +272,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Rodando o campus!', 'Lendo a apostila...', 'Bora lá!'],
   ),
-  'Rafael': NpcContextLines(
+  'Rafael Jardim': NpcContextLines(
     lines: [
       'Fala! Acabei de sair do laboratório depois de finalmente corrigir um bug chato.',
       'Nada dá mais alívio do que ver todos os testes passarem de uma vez!',
@@ -298,7 +299,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Bora pro desafio!', 'Partiu revisar!', 'Tudo certo!'],
   ),
-  'Vitin': NpcContextLines(
+  'Vitor Hugo': NpcContextLines(
     lines: [
       'Salve! Bora zerar todas as fases dos professores e dominar o FightCodex!',
       'Tô aquecendo no Prédio 43 cedo — hoje o foco tá lá em cima.',
@@ -306,6 +307,190 @@ const Map<String, NpcContextLines> kStudentContextLines = {
       'Quando terminar todas as provas, passa no DCE pra comemorar com a turma!',
     ],
     barks: ['Bora zerar tudo!', 'Foco total!', 'Partiu desafio!'],
+  ),
+  'Arthur Victor': NpcContextLines(
+    lines: [
+      'Fala! Arthur Victor aqui — comecei o dia revisando lógica no Prédio 43.',
+      'Se pegar firme nos fundamentos com o Felipe Belém, o resto do curso flui bem mais fácil.',
+      'Na hora do almoço sempre dou uma passada na Cantina pra recarregar as energias.',
+    ],
+    barks: ['Bora codar!', 'Partiu lab!', 'Foco nos estudos!'],
+  ),
+  'Clarisse Assis': NpcContextLines(
+    lines: [
+      'Oi! Clarisse Assis por aqui — a Biblioteca é meu lugar favorito pra revisar antes da prova.',
+      'Fazer as missões dos colegas ajuda demais a juntar moedas pra loja!',
+      'No fim da tarde a turma toda se encontra no DCE pra relaxar.',
+    ],
+    barks: ['Adoro a biblioteca!', 'Bora revisar!', 'Partiu DCE!'],
+  ),
+  'Daniel Gomes': NpcContextLines(
+    lines: [
+      'E aí! Daniel Gomes na área — já garanti meu café da manhã no Posto.',
+      'Os exercícios de repetição do 1º período são ótimos pra aquecer o raciocínio.',
+      'Sempre que sobrar um tempinho, dá uma olhada na loja do celular!',
+    ],
+    barks: ['Café primeiro!', 'Bora programar!', 'Tudo compilando!'],
+  ),
+  'Davi Martins': NpcContextLines(
+    lines: [
+      'Opa! Davi Martins por aqui — tô andando pelo campus resolvendo umas pendências.',
+      'Cada período que você vence traz mais colegas da turma pro campus!',
+      'Se ficar sem vida no meio do boss, abre a mochila e usa uma poção.',
+    ],
+    barks: ['Partiu campus!', 'Bora vencer!', 'Mochila pronta!'],
+  ),
+  'Julia Batista': NpcContextLines(
+    lines: [
+      'Oiê! Julia Batista na área — hoje o dia tá perfeito pra estudar no Prédio 41.',
+      'Não esquece de fazer a prova com o professor depois de derrotar o boss!',
+      'No fim do dia a gente sempre troca ideia lá perto do DCE.',
+    ],
+    barks: ['Oi pessoal!', 'Bora pra prova!', 'Dia ótimo na PUC!'],
+  ),
+  'Daniel Rocha': NpcContextLines(
+    lines: [
+      'Salve! Daniel Rocha aqui — cheguei no campus logo depois que você venceu a Sentinela!',
+      'As Listas Encadeadas do Ilo exigem atenção total nos vagões que caem.',
+      'Fica esperto também nos Nós Corrompidos que ajudam o Vagoneiro!',
+    ],
+    barks: ['Cuidado nos vagões!', 'Listas em dia!', 'Partiu aula!'],
+  ),
+  'Daniel Santos': NpcContextLines(
+    lines: [
+      'Fala! Daniel Santos por aqui — sim, somos vários Daniéis na turma!',
+      'Tô revisando ponteiros no Prédio 34 antes de encarar a prova do Ilo.',
+      'Um salgado na Cantina no intervalo salva qualquer estudante.',
+    ],
+    barks: ['Time dos Daniéis!', 'Ponteiros em dia!', 'Partiu cantina!'],
+  ),
+  'Diogo Cesario': NpcContextLines(
+    lines: [
+      'Opa! Diogo Cesario por aqui — hoje tô alternando entre o Prédio 43 e a Biblioteca.',
+      'Entender inserção e remoção na lista faz toda diferença contra o Vagoneiro.',
+      'Depois da aula a gente fecha o dia no DCE com a galera!',
+    ],
+    barks: ['Estrutura limpa!', 'Bora revisar!', 'Partiu lab!'],
+  ),
+  'Eduardo Borges': NpcContextLines(
+    lines: [
+      'E aí! Eduardo Borges na área — já comprou a Lâmina de Grafos ou a Espada de Ferro?',
+      'Os bosses vão ficando com mais vida a cada período, então melhorar a espada ajuda muito!',
+      'Nos vemos na Cantina na hora do almoço!',
+    ],
+    barks: ['Espada afiada!', 'Bora pro boss!', 'Hora do lanche!'],
+  ),
+  'Marcella Belchior': NpcContextLines(
+    lines: [
+      'Oi! Marcella Belchior aqui — que legal ver o campus ficando cada vez mais cheio!',
+      'Tô anotando tudo das aulas no Prédio 41 pra tirar nota máxima no quiz.',
+      'Se precisar de uma pausa, o Teatro e o DCE são ótimos pra respirar.',
+    ],
+    barks: ['Anotando tudo!', 'Nota dez!', 'Campus animado!'],
+  ),
+  'Matheus Assis': NpcContextLines(
+    lines: [
+      'Salve! Matheus Assis por aqui — acabei de sair de uma maratona de exercícios no Prédio 34.',
+      'Os mobs secundários dão trabalho se você deixar eles te cercarem!',
+      'Bora completar as missões da turma e juntar moedas!',
+    ],
+    barks: ['Maratona de código!', 'Cuidado nos mobs!', 'Bora lá!'],
+  ),
+  'Eduardo Murta': NpcContextLines(
+    lines: [
+      'Fala! Eduardo Murta na área — cheguei pro 3º período junto com o desafio da Árvore Binária!',
+      'O Guardião da Raiz tem bastante vida, então aproveita bem cada janela de contra-ataque.',
+      'Tô sempre entre o Prédio 41 e o Prédio 34 revisando percursos em árvore.',
+    ],
+    barks: ['Árvore balanceada!', 'Partiu AEDS II!', 'Foco no boss!'],
+  ),
+  'Eduardo Viana': NpcContextLines(
+    lines: [
+      'Opa! Eduardo Viana por aqui — mais um Eduardo reforçando a turma no campus!',
+      'As Folhas Órfãs na arena do Max são rápidas, mas com a espada upada você dá conta.',
+      'No almoço a gente sempre fecha uma mesa grande na Cantina!',
+    ],
+    barks: ['Time dos Eduardos!', 'Partiu cantina!', 'Bora vencer!'],
+  ),
+  'Flavio Magnani': NpcContextLines(
+    lines: [
+      'E aí! Flavio Magnani aqui — adoro otimizar algoritmos no laboratório do Prédio 34.',
+      'Busca binária e árvores balanceadas economizam tempo na prova e no código!',
+      'No fim da tarde dou uma passada no DCE pra conversar com a turma.',
+    ],
+    barks: ['O(log n)!', 'Código otimizado!', 'Bora revisar!'],
+  ),
+  'Maria Fernanda': NpcContextLines(
+    lines: [
+      'Oi! Maria Fernanda por aqui — tô revisando pré-ordem, em-ordem e pós-ordem na Biblioteca.',
+      'Depois que você pega o ritmo dos ataques do Guardião da Raiz, a luta fica muito divertida!',
+      'Boa sorte nas provas do 3º período!',
+    ],
+    barks: ['Revisando árvores!', 'Boa sorte!', 'Partiu biblioteca!'],
+  ),
+  'Pedro Felix': NpcContextLines(
+    lines: [
+      'Salve! Pedro Felix na área — sim, o clã dos Pedros da turma é gigante!',
+      'Equipa sua melhor espada na mochila antes de desafiar o Max e o Silvio.',
+      'A gente se vê lá no DCE no fim da tarde!',
+    ],
+    barks: ['Clã dos Pedros!', 'Mochila equipada!', 'Partiu desafio!'],
+  ),
+  'Heitor Lima': NpcContextLines(
+    lines: [
+      'Fala! Heitor Lima aqui — chegamos juntos na reta final do 4º período!',
+      'O Cartógrafo Perdido é o chefe mais resistente do jogo, prepara bem as poções!',
+      'Depois da prova do Silvio, nos vemos na formatura no Teatro!',
+    ],
+    barks: ['Reta final!', 'Rumo à formatura!', 'Partiu Grafos!'],
+  ),
+  'Mariana Temporini': NpcContextLines(
+    lines: [
+      'Oi! Mariana Temporini por aqui — tô revisando Dijkstra e buscas em grafos na Biblioteca.',
+      'Os Vértices Isolados voam entre as ilhas, então fica de olho no ar também!',
+      'Falta muito pouco pra conquistar o diploma!',
+    ],
+    barks: ['Menor caminho!', 'Dijkstra na ponta!', 'Quase formando!'],
+  ),
+  'Michele Almeida': NpcContextLines(
+    lines: [
+      'Olá! Michele Almeida por aqui — que jornada incrível chegar até o 4º período!',
+      'Ver todos os colegas da turma reunidos no campus faz tudo valer a pena.',
+      'Boa sorte contra o Cartógrafo — estamos torcendo por você!',
+    ],
+    barks: ['Turma completa!', 'Torcendo por você!', 'Rumo ao diploma!'],
+  ),
+  'Pedro Mattar': NpcContextLines(
+    lines: [
+      'E aí! Pedro Mattar na área — mais um Pedro fechando o 4º período com estilo!',
+      'Com a Espada Codex ou a Lâmina Quântica você consegue encarar o Cartógrafo de frente.',
+      'Bora comemorar no DCE assim que passar na prova do Silvio!',
+    ],
+    barks: ['Quase lá!', 'Lâmina pronta!', 'Partiu Grafos!'],
+  ),
+  'Pedro Niess': NpcContextLines(
+    lines: [
+      'Opa! Pedro Niess por aqui — tô passando pelo Teatro da PUC, já tá tudo preparado pra formatura!',
+      'Domina BFS, DFS e Dijkstra que a prova do Silvio sai fácil.',
+      'Vai lá e fecha o FightCodex com chave de ouro!',
+    ],
+    barks: ['Teatro pronto!', 'Partiu formatura!', 'Bora zerar!'],
+  ),
+  'Raphael Dantas': NpcContextLines(
+    lines: [
+      'Salve! Raphael Dantas na área — reta final do FightCodex no campus da PUC!',
+      'Se completar as missões da turma toda, você desbloqueia todas as conquistas!',
+      'Nos vemos na colação de grau no Teatro!',
+    ],
+    barks: ['Chave de ouro!', 'Bora 100%!', 'Rumo ao Teatro!'],
+  ),
+  'Larissa Varella': NpcContextLines(
+    lines: [
+      'Oi! Larissa Varella por aqui — cheguei no campus junto com o 3º período!',
+      'A Biblioteca é ótima pra revisar os percursos de Árvore Binária antes do Max.',
+      'No fim da tarde a gente sempre se encontra no DCE pra conversar com a turma!',
+    ],
+    barks: ['Revisando tudo!', 'Partiu biblioteca!', 'Oi pessoal!'],
   ),
 };
 
@@ -366,7 +551,7 @@ String? progressReactionFor(
   String? npcName,
   int completedQuests = 0,
 }) {
-  final isKaiky = npcName == 'Kaiky';
+  final isKaiky = npcName == 'Kaiky França';
   if (progression.concluida(grafosPhase.faseId)) {
     return isKaiky
         ? 'Você derrotou o Cartógrafo dos Grafos do Silvio?! Retiro tudo que eu disse, você é uma lenda!'
@@ -402,25 +587,25 @@ String? progressBarkFor({
 }) {
   if (!kStudentContextLines.containsKey(npcName)) return null;
   if (progression.concluida(grafosPhase.faseId)) {
-    if (npcName == 'Kaiky') return 'Sobreviveu ao Silvio?!';
-    if (npcName == 'Vitin') return 'Zerou o FightCodex!!';
-    if (npcName == 'Ane') return 'Lenda da PUC!';
+    if (npcName == 'Kaiky França') return 'Sobreviveu ao Silvio?!';
+    if (npcName == 'Vitor Hugo') return 'Zerou o FightCodex!!';
+    if (npcName == 'Ane Madjarian') return 'Lenda da PUC!';
     const lines = ['Lenda dos Grafos!', 'Zerou o campus!', 'Mestre da PUC!'];
     return lines[turn % lines.length];
   }
   if (progression.concluida(binaryTreePhase.faseId)) {
-    if (npcName == 'Kaiky') return 'Venceu o Max?! Chocado!';
-    if (npcName == 'Ane') return 'Mandou bem no Max!';
+    if (npcName == 'Kaiky França') return 'Venceu o Max?! Chocado!';
+    if (npcName == 'Ane Madjarian') return 'Mandou bem no Max!';
     const lines = ['Venceu o Max!', 'Só falta Grafos!', 'Fera em AEDS II!'];
     return lines[turn % lines.length];
   }
   if (progression.concluida(linkedListPhase.faseId)) {
-    if (npcName == 'Kaiky') return 'Venceu o Vagoneiro?!';
+    if (npcName == 'Kaiky França') return 'Venceu o Vagoneiro?!';
     const lines = ['Mandou bem no Ilo!', 'Ponteiros dominados!', 'Bora pro Max!'];
     return lines[turn % lines.length];
   }
   if (progression.concluida(logicaPhase.faseId)) {
-    if (npcName == 'Kaiky') return 'Passou do Felipe Belém?!';
+    if (npcName == 'Kaiky França') return 'Passou do Felipe Belém?!';
     const lines = ['Boa no Felipe Belém!', 'Ilo liberado!', 'Mandou bem!'];
     return lines[turn % lines.length];
   }
@@ -448,6 +633,8 @@ NpcDialogScript resolveNpcDialog({
   int turn = 0,
   bool lessonSeen = false,
   bool quizPassed = false,
+  bool tutoringDone = true,
+  TutoringMission? pendingTutoring,
 }) {
   final student = kStudentContextLines[npcName];
   if (student != null) {
@@ -535,6 +722,21 @@ NpcDialogScript resolveNpcDialog({
 
   // 2) Fase do boss já vencida, faltando fazer/aprovar a prova.
   if (alreadyBeat && !quizPassed) {
+    if (!tutoringDone && pendingTutoring != null) {
+      return NpcDialogScript(
+        speaker: base.speaker,
+        role: base.role,
+        portrait: base.portrait,
+        text:
+            'Excelente vitória! Antes de liberar a prova de ${pendingTutoring.subjectLabel}, '
+            'vá até ${pendingTutoring.buildingLabel} (entre no prédio) e ajude '
+            '${pendingTutoring.studentName} na monitoria obrigatória. Marquei o prédio no seu mapa!',
+        options: const [
+          DialogOption('Vou ajudar o colega agora!', DialogAction.close),
+          DialogOption('Revisar a aula', DialogAction.learn),
+        ],
+      );
+    }
     final examText = switch (npcName) {
       'Felipe Belém' =>
         'Mandou muito bem derrotando a Sentinela do Fluxo! Agora a prova de Fundamentos está liberada '

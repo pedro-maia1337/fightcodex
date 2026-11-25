@@ -266,7 +266,7 @@ class _IntroSceneViewState extends State<_IntroSceneView> with SingleTickerProvi
                       child: Image.asset(
                         'assets/hub/npcs/felipe_belem/felipe_belem_portrait.png',
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.none,
                       ),
                     ),
                   // Caixa de diálogo estilo visual novel

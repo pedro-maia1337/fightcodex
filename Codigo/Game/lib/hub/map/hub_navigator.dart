@@ -61,10 +61,14 @@ class NavDestination {
   Offset get position {
     final n = npc;
     if (n == null) return _position;
-    return Offset(n.position.x, n.position.y - kNpcFootH / 2);
+    final p = n.mapOutdoorPosition;
+    return Offset(p.x, p.y - kNpcFootH / 2);
   }
 
-  bool get available => npc == null || npc!.isMounted;
+  bool get available =>
+      npc == null ||
+      kind == DestinationKind.professor ||
+      npc!.isActiveInScene;
 }
 
 class HubNavigator extends ChangeNotifier {

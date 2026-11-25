@@ -76,9 +76,9 @@ const List<HubQuest> kHubQuests = [
     title: 'CADERNO DE RESUMOS',
     itemName: 'Caderno da Ane',
     itemIcon: 'assets/hub/items/caderno.png',
-    giver: 'Ane',
+    giver: 'Ane Madjarian',
     pickupPlace: 'BIBLIOTECA',
-    target: 'Camila',
+    target: 'Camila Menezes',
     reward: 5,
     offerText:
         'Ei, preciso de um favor! Esqueci meu caderno de resumos lá na Biblioteca '
@@ -95,9 +95,9 @@ const List<HubQuest> kHubQuests = [
     title: 'CAFÉ DE EMERGÊNCIA',
     itemName: 'Café Quente',
     itemIcon: 'assets/hub/items/cafe.png',
-    giver: 'Bruno',
+    giver: 'Bruno Mesquita',
     pickupPlace: 'CANTINA',
-    target: 'Ane',
+    target: 'Ane Madjarian',
     reward: 4,
     offerText:
         'A Ane tá quase dormindo antes da aula e pediu um café urgente! '
@@ -114,9 +114,9 @@ const List<HubQuest> kHubQuests = [
     title: 'AVISO DA PROVA',
     itemName: 'Bilhete Lacrado',
     itemIcon: 'assets/hub/items/bilhete.png',
-    giver: 'Kaiky',
+    giver: 'Kaiky França',
     pickupPlace: 'DCE',
-    target: 'Kayky',
+    target: 'Kayky Marques',
     reward: 5,
     offerText:
         'Psst... ouvi dizer que a prova do Max vai ser PESADA! Deixei um bilhete '
@@ -135,7 +135,7 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/pendrive.png',
     giver: 'Gabriel Nogueira',
     pickupPlace: 'PRÉDIO 43',
-    target: 'Rafael',
+    target: 'Rafael Jardim',
     reward: 6,
     offerText:
         'Esqueci o pendrive com o build final do TI4 lá no Prédio 43 e o Rafael '
@@ -194,7 +194,7 @@ const List<HubQuest> kHubQuests = [
     title: 'CARREGADOR PERDIDO',
     itemName: 'Carregador de Notebook',
     itemIcon: 'assets/hub/items/carregador.png',
-    giver: 'Camila',
+    giver: 'Camila Menezes',
     pickupPlace: 'PRÉDIO 41',
     target: 'Felipe Guerzoni',
     reward: 5,
@@ -213,9 +213,9 @@ const List<HubQuest> kHubQuests = [
     title: 'FONE NO DCE',
     itemName: 'Fone de Ouvido',
     itemIcon: 'assets/hub/items/fone.png',
-    giver: 'Guilherme',
+    giver: 'Guilherme Zuim',
     pickupPlace: 'DCE',
-    target: 'Izadora',
+    target: 'Izadora Galarza',
     reward: 4,
     offerText:
         'A Izadora esqueceu o fone de ouvido lá no DCE e não consegue codar sem '
@@ -231,7 +231,7 @@ const List<HubQuest> kHubQuests = [
     title: 'GARRAFA DE ÁGUA',
     itemName: 'Garrafa de Água',
     itemIcon: 'assets/hub/items/garrafa.png',
-    giver: 'Izadora',
+    giver: 'Izadora Galarza',
     pickupPlace: 'SABOR',
     target: 'Daniel Alves',
     reward: 4,
@@ -249,13 +249,13 @@ const List<HubQuest> kHubQuests = [
     title: 'CHAVE DO LAB',
     itemName: 'Chave do Lab',
     itemIcon: 'assets/hub/items/chave.png',
-    giver: 'Rafael',
+    giver: 'Rafael Jardim',
     pickupNpc: 'Felipe Belém',
     pickupText:
         'Ah, a chave do laboratório! Pode levar pro Bruno, mas fala '
         'pra ele testar todos os casos-base antes de entregar o código!',
     pickupLabel: 'Pegar chave do lab',
-    target: 'Bruno',
+    target: 'Bruno Mesquita',
     reward: 7,
     offerText:
         'O professor Felipe Belém ficou com a chave do laboratório que o Bruno '
@@ -272,7 +272,7 @@ const List<HubQuest> kHubQuests = [
     title: 'LIVRO DE AEDS II',
     itemName: 'Livro de AEDS II',
     itemIcon: 'assets/hub/items/livro.png',
-    giver: 'Marcos',
+    giver: 'Marcos Paulo',
     pickupNpc: 'Max',
     pickupText:
         'Claro! Separei o livro de árvores binárias aqui para o Daniel Alves. '
@@ -315,7 +315,7 @@ const List<HubQuest> kHubQuests = [
     itemIcon: 'assets/hub/items/calculadora.png',
     giver: 'Daniel Lacerda',
     pickupPlace: 'PRÉDIO 25',
-    target: 'Guilherme',
+    target: 'Guilherme Zuim',
     reward: 5,
     offerText:
         'Deixei a calculadora científica do Guilherme lá no Prédio 25 depois '
@@ -331,13 +331,13 @@ const List<HubQuest> kHubQuests = [
     title: 'APOSTILA DE LÓGICA',
     itemName: 'Apostila de Lógica',
     itemIcon: 'assets/hub/items/apostila.png',
-    giver: 'Hector',
+    giver: 'Hector Braz',
     pickupNpc: 'Felipe Belém',
     pickupText:
         'Com certeza! Aqui está a apostila de laços e condicionais para o Bruno. '
         'Diz pra ele praticar bastante while e for!',
     pickupLabel: 'Pegar apostila de lógica',
-    target: 'Bruno',
+    target: 'Bruno Mesquita',
     reward: 5,
     offerText:
         'O professor Felipe Belém imprimiu uma apostila extra de fundamentos pro Bruno! '
@@ -349,190 +349,22 @@ const List<HubQuest> kHubQuests = [
     deliverLabel: 'Entregar apostila (+5 moedas)',
   ),
   HubQuest(
-    id: 'quest_cracha_izabel',
-    title: 'CRACHÁ NO POSTO',
-    itemName: 'Crachá da PUC',
-    itemIcon: 'assets/hub/items/cracha.png',
-    giver: 'Izabel',
-    pickupPlace: 'POSTO',
-    target: 'Ane',
-    reward: 4,
-    offerText:
-        'A Ane esqueceu o crachá dela lá no Posto! Você consegue buscar lá e '
-        'devolver pra ela? Te dou 4 moedas!',
-    acceptLabel: 'Aceitar missão (+4 moedas)',
-    deliveryText:
-        'Ai, que susto! Achei que tinha perdido meu crachá pra sempre! '
-        'Muito obrigada por buscar no Posto — toma essas 4 moedas!',
-    deliverLabel: 'Entregar crachá (+4 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_carregador_mateus',
-    title: 'CARREGADOR NO GALPÃO',
-    itemName: 'Carregador de Notebook',
-    itemIcon: 'assets/hub/items/carregador.png',
-    giver: 'Mateus Procopio',
-    pickupPlace: 'GALPÃO A',
-    target: 'Gabriel Nogueira',
-    reward: 6,
-    offerText:
-        'O Gabriel Nogueira deixou o carregador dele lá no Galpão A durante a '
-        'reunião do grupo! Pode buscar lá e levar pra ele? Te pago 6 moedas!',
-    acceptLabel: 'Aceitar missão (+6 moedas)',
-    deliveryText:
-        'Boa!! Eu tava rodando o campus inteiro procurando esse carregador. '
-        'Valeu demais — pega essas 6 moedas!',
-    deliverLabel: 'Entregar carregador (+6 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_fone_vitin',
-    title: 'FONE NO GALPÃO B',
-    itemName: 'Fone de Ouvido',
-    itemIcon: 'assets/hub/items/fone.png',
-    giver: 'Vitin',
-    pickupPlace: 'GALPÃO B',
-    target: 'Felipe Guerzoni',
-    reward: 5,
-    offerText:
-        'O Felipe Guerzoni esqueceu o fone dele no Galpão B! Busca lá e entrega '
-        'pra ele antes da próxima aula? Vale 5 moedas!',
-    acceptLabel: 'Aceitar missão (+5 moedas)',
-    deliveryText:
-        'Aí sim! Já tava achando que ia ficar sem música o resto da tarde. '
-        'Valeu — toma essas 5 moedas!',
-    deliverLabel: 'Entregar fone (+5 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_cafe_pedro_italo',
-    title: 'CAFÉ PRO KAIKY',
-    itemName: 'Café Quente',
+    id: 'quest_cafe_pedro_augusto_2',
+    title: 'CAFÉ PRO PEDRO ITALO',
+    itemName: 'Café Expresso',
     itemIcon: 'assets/hub/items/cafe.png',
-    giver: 'Pedro Italo',
-    pickupPlace: 'CANTINA',
-    target: 'Kaiky',
-    reward: 3,
-    offerText:
-        'O Kaiky tá tremendo de nervoso por causa da prova! Pega um café lá na '
-        'Cantina pra ver se ele acalma um pouco? Te dou 3 moedas!',
-    acceptLabel: 'Aceitar missão (+3 moedas)',
-    deliveryText:
-        'Ufa... um café quentinho! Ainda tô com medo da prova do Max, mas já '
-        'deu uma acalmada. Toma essas 3 moedas!',
-    deliverLabel: 'Entregar café (+3 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_apostila_kayky',
-    title: 'APOSTILA NA BIBLIOTECA',
-    itemName: 'Apostila de Lógica',
-    itemIcon: 'assets/hub/items/apostila.png',
-    giver: 'Kayky',
-    pickupPlace: 'BIBLIOTECA',
-    target: 'Marcos',
-    reward: 4,
-    offerText:
-        'Deixei uma apostila reservada na Biblioteca pro Marcos! '
-        'Consegue pegar lá e entregar pra ele? Te pago 4 moedas!',
-    acceptLabel: 'Aceitar missão (+4 moedas)',
-    deliveryText:
-        'Valeu demais! Tava precisando dessa apostila pra revisar os exercícios. '
-        'Pega essas 4 moedas!',
-    deliverLabel: 'Entregar apostila (+4 moedas)',
-  ),
-  // Segundas missões para NPCs que já tiveram a primeira concluída:
-  HubQuest(
-    id: 'quest_livro_ane_2',
-    title: 'LIVRO COM O FELIPE BELÉM',
-    itemName: 'Livro de AEDS II',
-    itemIcon: 'assets/hub/items/livro.png',
-    giver: 'Ane',
-    pickupNpc: 'Felipe Belém',
-    pickupText:
-        'Ah, a Ane mandou buscar o livro de exercícios extras? Pode levar pra '
-        'Camila — ótimo ver o pessoal estudando antes da prova!',
-    pickupLabel: 'Pegar livro com o Felipe Belém',
-    target: 'Camila',
-    reward: 6,
-    offerText:
-        'Oi de novo! O professor Felipe Belém emprestou um livro de exercícios extras pra '
-        'Camila. Busca com o Felipe Belém e leva pra ela? Te dou 6 moedas!',
-    acceptLabel: 'Aceitar missão (+6 moedas)',
-    deliveryText:
-        'Opa, a Ane lembrou mesmo de pedir o livro pro Felipe Belém! Muito obrigada por '
-        'trazer — toma essas 6 moedas!',
-    deliverLabel: 'Entregar livro (+6 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_garrafa_bruno_2',
-    title: 'GARRAFA NO PRÉDIO 41',
-    itemName: 'Garrafa de Água',
-    itemIcon: 'assets/hub/items/garrafa.png',
-    giver: 'Bruno',
-    pickupPlace: 'PRÉDIO 41',
-    target: 'Rafael',
-    reward: 4,
-    offerText:
-        'Opa, me ajuda de novo? O Rafael esqueceu a garrafa de água dele no '
-        'Prédio 41! Busca lá e leva pra ele? Te dou 4 moedas!',
-    acceptLabel: 'Aceitar missão (+4 moedas)',
-    deliveryText:
-        'Valeu demais! Eu tava morrendo de sede depois de programar tanto. '
-        'Pega essas 4 moedas!',
-    deliverLabel: 'Entregar garrafa (+4 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_calculadora_pedro_augusto_2',
-    title: 'CALCULADORA NO PRÉDIO 43',
-    itemName: 'Calculadora Científica',
-    itemIcon: 'assets/hub/items/calculadora.png',
     giver: 'Pedro Augusto',
-    pickupPlace: 'PRÉDIO 43',
-    target: 'Camila',
+    pickupPlace: 'CANTINA',
+    target: 'Pedro Italo',
     reward: 5,
     offerText:
-        'Valeu pela ajuda de antes! Agora a Camila precisa da calculadora que '
-        'ficou lá no Prédio 43. Busca lá e entrega pra ela? Te pago 5 moedas!',
+        'O Pedro Italo tá virando a noite revisando grafos! Passa na Cantina, pega '
+        'um café expresso pra ele e entrega lá? Te pago 5 moedas!',
     acceptLabel: 'Aceitar missão (+5 moedas)',
     deliveryText:
-        'Aí sim! Chegou na hora certa pra fazer as contas da atividade. '
-        'Muito obrigada — toma essas 5 moedas!',
-    deliverLabel: 'Entregar calculadora (+5 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_pendrive_raphael_jamil',
-    title: 'PENDRIVE DO RAPHAEL JAMIL',
-    itemName: 'Pendrive de Código',
-    itemIcon: 'assets/hub/items/pendrive.png',
-    giver: 'Raphael Jamil',
-    pickupPlace: 'BIBLIOTECA',
-    target: 'Lucas Coelho',
-    reward: 5,
-    offerText:
-        'Opa, me dá uma força? Deixei meu pendrive com os códigos da revisão lá na '
-        'Biblioteca e o Lucas Coelho tá precisando dele. Busca lá e entrega pra ele? '
-        'Te pago 5 moedas!',
-    acceptLabel: 'Aceitar missão (+5 moedas)',
-    deliveryText:
-        'Aí sim!! O Raphael Jamil salvou demais com esse pendrive de revisão. '
-        'Valeu por trazer — pega essas 5 moedas!',
-    deliverLabel: 'Entregar pendrive (+5 moedas)',
-  ),
-  HubQuest(
-    id: 'quest_carregador_lucas_coelho',
-    title: 'CARREGADOR DO LUCAS COELHO',
-    itemName: 'Carregador de Notebook',
-    itemIcon: 'assets/hub/items/carregador.png',
-    giver: 'Lucas Coelho',
-    pickupPlace: 'PRÉDIO 34',
-    target: 'Raphael Jamil',
-    reward: 6,
-    offerText:
-        'Salve! O notebook do Raphael Jamil tá quase descarregando e eu deixei meu '
-        'carregador lá no Prédio 34. Busca lá e leva pra ele? Vale 6 moedas!',
-    acceptLabel: 'Aceitar missão (+6 moedas)',
-    deliveryText:
-        'Salvou meu notebook nos 2% de bateria!! O Lucas Coelho é fera demais. '
-        'Muito obrigado — toma essas 6 moedas!',
-    deliverLabel: 'Entregar carregador (+6 moedas)',
+        'Aí sim! Esse café expresso da Cantina deu uma sobrevida enorme nos estudos. '
+        'Toma essas 5 moedas!',
+    deliverLabel: 'Entregar café (+5 moedas)',
   ),
 ];
 

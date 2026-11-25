@@ -168,6 +168,29 @@ flutter:
     - assets/hub/npcs/rafael/
     - assets/hub/npcs/raphael_jamil/
     - assets/hub/npcs/vitin/
+    - assets/hub/npcs/arthur_victor/
+    - assets/hub/npcs/clarisse_assis/
+    - assets/hub/npcs/daniel_gomes/
+    - assets/hub/npcs/daniel_rocha/
+    - assets/hub/npcs/daniel_santos/
+    - assets/hub/npcs/davi_martins/
+    - assets/hub/npcs/diogo_cesario/
+    - assets/hub/npcs/eduardo_borges/
+    - assets/hub/npcs/eduardo_murta/
+    - assets/hub/npcs/eduardo_viana/
+    - assets/hub/npcs/flavio_magnani/
+    - assets/hub/npcs/heitor_lima/
+    - assets/hub/npcs/julia_batista/
+    - assets/hub/npcs/marcella_belchior/
+    - assets/hub/npcs/maria_fernanda_maro/
+    - assets/hub/npcs/mariana_temporini/
+    - assets/hub/npcs/matheus_assis/
+    - assets/hub/npcs/michele_almeida/
+    - assets/hub/npcs/pedro_felix/
+    - assets/hub/npcs/pedro_mattar/
+    - assets/hub/npcs/pedro_niess/
+    - assets/hub/npcs/raphael_dantas/
+    - assets/hub/npcs/larissa_varella/
     - assets/SpritesNPC/ane/
     - assets/SpritesNPC/ane/spritesheets/
     - assets/SpritesNPC/ane/individual/walk_right/

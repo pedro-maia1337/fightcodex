@@ -808,17 +808,6 @@ void main() {
       expect(game.player.requestAttack(), isTrue);
       expect(game.player.attack.isAttacking, isTrue);
     });
-
-    test('grounded attack keeps the player stationary without lunging forward', () async {
-      final game = await bootGrounded();
-      final xBefore = game.player.position.x;
-      game.debugSetPressedKeysForTest({LogicalKeyboardKey.keyD});
-      expect(game.player.requestAttack(), isTrue);
-      while (game.player.attack.isAttacking) {
-        await pump(game, 1, dt: 1 / 120);
-      }
-      expect(game.player.position.x, xBefore);
-    });
   });
 
   group('no regression in the old debug keys', () {
