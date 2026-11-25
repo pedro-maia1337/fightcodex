@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../../shared/fx/camera_director.dart';
 import '../../../shared/fx/combat_flash.dart';
+import '../../../shared/hud/code_panels.dart';
 import '../../../shared/player/player.dart';
 import '../audio/binary_tree_audio.dart';
 import '../binary_tree_assets.dart';
@@ -87,6 +88,10 @@ class RootStrikeDirector extends Component {
   bool debugDisableGuard = false;
 
   StrikeClips get clips => _clips;
+
+  /// O código do golpe (painéis Terminal e Memória): a descida da raiz até
+  /// a folha, uma linha por aresta.
+  final CodeBoard board = CodeBoard();
 
   StrikeRouteData? _route;
   double _sinceRelease = 0;
@@ -175,6 +180,7 @@ class RootStrikeDirector extends Component {
         if (_timer <= 0) {
           _stage = RootStrikeStage.waiting;
           _timer = cooldown;
+          board.clear();
         }
     }
 
@@ -243,6 +249,7 @@ class RootStrikeDirector extends Component {
         _sinceRelease >= route.nodes[_nextStrike].strike!) {
       final depth = _nextStrike++;
       _onNodeReached(route.nodes[depth], depth);
+      _codeAt(route, depth);
     }
     if (_sinceRelease >= route.arrival) {
       _onArrived(route.impact);
@@ -285,11 +292,12 @@ class RootStrikeDirector extends Component {
     _telegraph.begin(route, leaf);
     _feedback.begin();
     audio.strikeCharge();
+    board.clear();
     for (var depth = 0; depth < route.nodes.length; depth++) {
-      _scheduler.after(
-        route.nodes[depth].reveal,
-        () => audio.strikeReveal(depth),
-      );
+      _scheduler.after(route.nodes[depth].reveal, () {
+        audio.strikeReveal(depth);
+        _revealCode(route, depth);
+      });
     }
 
     _stage = RootStrikeStage.gaze;
@@ -320,6 +328,35 @@ class RootStrikeDirector extends Component {
         priority: rootStrikePriorityFireball,
       );
     _stage = RootStrikeStage.travel;
+    _codeAt(route, 0);
+  }
+
+  /// As linhas do golpe: `no = raiz`, um passo por aresta e a explosão.
+  static List<String> codeOf(StrikeRouteData route) => [
+    'no = raiz;',
+    for (final n in route.nodes.take(route.nodes.length - 1))
+      n.turn < 0 ? 'no = no.esq;' : 'no = no.dir;',
+    'explodir(no);',
+  ];
+
+  /// A linha da aresta até [depth] aparece no Terminal (a telegrafia).
+  void _revealCode(StrikeRouteData route, int depth) {
+    final lines = codeOf(route);
+    final last = depth == route.nodes.length - 1;
+    board.show(
+      lines.take(last ? lines.length : depth + 1).toList(),
+      title: 'GOLPE DA RAIZ',
+      active: depth,
+    );
+    _codeAt(route, depth);
+  }
+
+  /// A bola de fogo está no nó de profundidade [depth].
+  void _codeAt(StrikeRouteData route, int depth) {
+    board
+      ..activeLine = depth
+      ..write('no', 'no_${route.nodes[depth].index}')
+      ..write('nivel', depth);
   }
 
   void _onNodeReached(StrikeNodeData node, int depth) {
@@ -342,6 +379,8 @@ class RootStrikeDirector extends Component {
 
     _explosionAt = impact;
     _explosionHitRemaining = rootExplosionHitWindow;
+    final route = _route;
+    if (route != null) board.activeLine = route.nodes.length;
 
     _scheduler
       ..after(rootStrikeReleaseFrameDelay, _feedback.releaseCamera)
@@ -414,5 +453,6 @@ class RootStrikeDirector extends Component {
       ..end();
     _stage = RootStrikeStage.waiting;
     _timer = rootStrikeFirstDelay;
+    board.clear();
   }
 }

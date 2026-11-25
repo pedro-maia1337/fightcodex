@@ -7,6 +7,7 @@ import 'package:flame/components.dart';
 
 import '../../../hub/phone/hub_shop.dart';
 import '../../../shared/fx/combat_flash.dart';
+import '../../../shared/hud/code_panels.dart';
 import '../../../shared/hud/combat_hud.dart';
 import '../../../shared/player/player.dart';
 import '../../../shared/time/game_time_waits.dart';
@@ -104,7 +105,12 @@ class AttackDirector extends Component with GameTimeWaits {
   /// daí. Nulo = um comprimento padrão.
   final double? railBottomY;
 
+  /// O código que o Vagoneiro roda (painéis Terminal e Memória): cada
+  /// RemoverNo/InserirNo vira as linhas de ponteiro que ele executa.
+  final CodeBoard board;
+
   AttackDirector({
+    CodeBoard? board,
     this.chimneyTop,
     this.railBottomY,
     required this.boss,
@@ -116,7 +122,7 @@ class AttackDirector extends Component with GameTimeWaits {
     required this.spawnDust,
     required this.audio,
     required this.cinematics,
-  });
+  }) : board = board ?? CodeBoard();
 
   final math.Random _random = math.Random();
 
@@ -395,6 +401,7 @@ class AttackDirector extends Component with GameTimeWaits {
         : candidates[_random.nextInt(candidates.length)];
 
     boss.playState(BossState.observing);
+    _showRemoval(target);
     hud.showOperation('mirando slot[$target] - removerNo');
     hud.announce('REMOVER NO  slot[$target]');
     audio.aim();
@@ -443,6 +450,13 @@ class AttackDirector extends Component with GameTimeWaits {
     final windUp = math.min(removerNoWindUp, telegraph * 0.4);
     await _wait(telegraph - windUp);
     boss.playState(BossState.chainAttack);
+    final next = target + 1 < track.slots.length &&
+            track.slotAt(target + 1).vagao != null
+        ? 'slot[${target + 1}]'
+        : 'null';
+    board
+      ..activeLine = 1
+      ..write('prox', next);
     await _wait(windUp);
 
     // Re-check: the telegraph is long enough for the arrangement to have
@@ -452,6 +466,7 @@ class AttackDirector extends Component with GameTimeWaits {
     final vagao = targetSlot.vagao;
     if (!removableSlots().contains(target) || vagao == null) {
       _log('removerNo($target) cancelado: deixou de ser elegível');
+      board.clearCode();
       boss.playState(BossState.idle);
       return;
     }
@@ -499,13 +514,53 @@ class AttackDirector extends Component with GameTimeWaits {
       ),
     );
     await _wait(chainLashExtendTime);
+    final sizeBefore = _nodeCount;
     boss.removerNo(target);
+    board.activeLine = 2;
+    if (target == 0) board.write('cabeca', next);
     _throwLoosePointer(targetSlot, vagao);
 
     // The wagon owns the rest of the timing (tremor + fall); the director
     // only needs to stay out of the way while it plays.
     await _wait(vagaoTremorDuration);
+    board
+      ..activeLine = 3
+      ..write('alvo', 'null')
+      ..write('tamanho', sizeBefore - 1);
     boss.playState(BossState.idle);
+  }
+
+  /// Quantos nós (vagões) a lista tem agora.
+  int get _nodeCount => track.slots.where((s) => s.vagao != null).length;
+
+  /// O Terminal do RemoverNo: na cabeça, a cabeça anda; no meio, o anterior
+  /// passa a apontar para o próximo do alvo.
+  void _showRemoval(int target) {
+    final lines = target == 0
+        ? const [
+            'alvo = cabeca;',
+            'prox = alvo.prox;',
+            'cabeca = prox;',
+            'free(alvo);',
+          ]
+        : const [
+            'alvo = ant.prox;',
+            'prox = alvo.prox;',
+            'ant.prox = prox;',
+            'free(alvo);',
+          ];
+    board
+      ..show(lines, title: 'REMOVER NO', active: 0)
+      ..forget('cabeca')
+      ..forget('prox');
+    if (target == 0) {
+      board.forget('ant');
+    } else {
+      board.write('ant', 'slot[${target - 1}]');
+    }
+    board
+      ..write('alvo', 'slot[$target]')
+      ..write('tamanho', _nodeCount);
   }
 
   /// Do trilho de cima até o meio do vagão: o comprimento do pêndulo.
@@ -542,6 +597,18 @@ class AttackDirector extends Component with GameTimeWaits {
     // aviso vai para o HUD, como o do RemoverNo — a câmera fica com o
     // player e a vida continua à vista.
     boss.playState(BossState.whistle);
+    board
+      ..show(const [
+        'novo = new Vagao();',
+        'novo.prox = cabeca;',
+        'cabeca = novo;',
+        'tamanho++;',
+      ], title: 'INSERIR NA CABECA', active: 0)
+      ..forget('alvo')
+      ..forget('ant')
+      ..forget('prox')
+      ..write('cabeca', 'slot[0]')
+      ..write('tamanho', _nodeCount);
     hud.showOperation('apito - empurrao vindo do slot[0]');
     hud.announce('INSERIR NA CABECA');
     _whistle();
@@ -583,9 +650,11 @@ class AttackDirector extends Component with GameTimeWaits {
         color: inserirNoTelegraphColor,
       ),
     );
+    board.activeLine = 1;
     await _wait(telegraph);
 
     boss.playState(BossState.chainThrow);
+    board.activeLine = 2;
 
     final endIndex = track.slots.length - 1;
     final playerIndexBefore = player.currentSlotIndex;
@@ -597,6 +666,10 @@ class AttackDirector extends Component with GameTimeWaits {
         (track.slotAt(endIndex).vagao?.isSolid ?? false);
 
     final movedTo = boss.insertAtHead();
+    board
+      ..activeLine = 3
+      ..write('cabeca', 'novo')
+      ..write('tamanho', _nodeCount);
 
     // Módulo 16 — the impact. The shove runs down the train as a wave (each
     // cart's art kicks away from the boss a little after the one before),
@@ -1138,6 +1211,7 @@ class AttackDirector extends Component with GameTimeWaits {
     _finished = true;
     _busy = false;
     _cancelRunningBeat();
+    board.clear();
   }
 
   /// Restarts the rotation for a fresh fight.
@@ -1150,6 +1224,7 @@ class AttackDirector extends Component with GameTimeWaits {
     _nextAttackIn = firstAttackDelay;
     executed.clear();
     lastOutcome = null;
+    board.clear();
   }
 
   /// Invalidates the beat in flight: its pending wait returns at once and

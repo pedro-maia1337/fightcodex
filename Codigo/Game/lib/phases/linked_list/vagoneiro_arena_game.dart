@@ -21,6 +21,7 @@ import '../../shared/fx/fx_config.dart';
 import '../../shared/fx/glow_light.dart';
 import '../../shared/fx/parallax_backdrop.dart';
 import '../../shared/fx/sprite_burst.dart';
+import '../../shared/hud/code_panels.dart';
 import '../../shared/hud/combat_hud.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
@@ -103,6 +104,20 @@ const BossHudPalette linkedListHudPalette = BossHudPalette(
   dim: Color(0xFF3A2A30),
   bossFill: Color(0xFFFF6A28),
   danger: Color(0xFFFF4A3D),
+);
+
+/// Os painéis Terminal e Memória nas cores da caldeira.
+const CodePanelStyle linkedListCodeStyle = CodePanelStyle(
+  accent: Color(0xFFFFC56B),
+  danger: Color(0xFFFF4A3D),
+  flash: Color(0xFFFF6A28),
+  flashHot: Color(0xFFFFE0A8),
+  keyword: Color(0xFFFF8A3D),
+  number: Color(0xFF8CF5FF),
+  text: Color(0xFFFFF0DC),
+  dim: Color(0xFFA08A7C),
+  keywords: {'new', 'if', 'else', 'while', 'for'},
+  literals: {'null'},
 );
 
 /// How far above the chosen wagon a respawned player appears; gravity
@@ -462,6 +477,15 @@ class VagoneiroArenaGame extends PhaseGame
       railBottomY: arenaConfig.overheadRail?.bottomY,
     );
     await add(attackDirector);
+    // O código que o Vagoneiro roda a cada RemoverNo/InserirNo.
+    await camera.viewport.add(
+      CodePanels(
+        board: attackDirector.board,
+        hidden: () => cinematicOverlay.isActive || cinematics.introPlaying,
+        style: linkedListCodeStyle,
+        priority: linkedListPriorityHud + 1,
+      ),
+    );
 
     // HEAD/NULL acompanhando a lista e o vapor da caldeira na janela
     // `exposed` — os dois só leem o estado da luta.

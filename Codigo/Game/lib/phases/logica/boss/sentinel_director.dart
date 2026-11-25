@@ -29,7 +29,7 @@ import '../audio/logica_audio.dart';
 import '../code/code_programs.dart';
 import '../fx/logic_fx.dart';
 import '../fx/logica_clips.dart';
-import '../hud/code_panels.dart';
+import '../../../shared/hud/code_panels.dart';
 import '../logica_assets.dart';
 import '../logica_fx_config.dart';
 import '../world/bridge_arena.dart';

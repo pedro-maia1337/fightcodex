@@ -15,7 +15,7 @@ import '../../../shared/player/player.dart';
 import '../audio/logica_audio.dart';
 import '../boss/sentinel_boss.dart';
 import '../fx/logica_clips.dart';
-import '../hud/code_panels.dart';
+import '../../../shared/hud/code_panels.dart';
 import '../world/bridge_arena.dart';
 
 /// Tudo o que um ataque usa, montado uma vez pelo diretor.

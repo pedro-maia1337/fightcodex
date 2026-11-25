@@ -4,6 +4,8 @@ library;
 
 import 'dart:ui' show Color;
 
+import '../../../shared/hud/code_panels.dart';
+
 class FuryAct {
   const FuryAct({
     required this.numeral,
@@ -105,3 +107,17 @@ const Color furyDanger = Color(0xFFFF3D7F);
 const Color furyHudText = Color(0xFFF3E7FF);
 const Color furyHudDim = Color(0xFF3A2A48);
 const Color furyHudLife = Color(0xFFE6B8FF);
+
+/// Os painéis Terminal e Memória nas cores da Fúria (violeta e brasa).
+const CodePanelStyle binaryTreeCodeStyle = CodePanelStyle(
+  accent: furyEmberViolet,
+  danger: furyDanger,
+  flash: furyEmberOrange,
+  flashHot: Color(0xFFFFD9A8),
+  keyword: furyEmberOrange,
+  number: Color(0xFFE6B8FF),
+  text: furyHudText,
+  dim: Color(0xFF9A86B0),
+  keywords: {'if', 'else', 'while', 'for'},
+  literals: {'raiz', 'null'},
+);

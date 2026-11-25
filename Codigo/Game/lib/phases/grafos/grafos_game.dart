@@ -20,6 +20,7 @@ import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/physics/arena_wall.dart';
 import '../../shared/player/player.dart';
+import '../../shared/hud/code_panels.dart';
 import '../../shared/input/touch_input.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/held_keys.dart';
@@ -35,6 +36,7 @@ import 'grafos_debug_keys.dart';
 import 'grafos_fx_config.dart';
 import 'grafos_phase.dart';
 import 'hazards/wind_streaks.dart';
+import 'hud/grafos_code.dart';
 import 'hud/grafos_hud.dart';
 import 'world/archipelago.dart';
 import 'world/chase_guides.dart';
@@ -445,6 +447,17 @@ class GrafosGame extends PhaseGame
       random: random,
     );
     await add(director);
+    // O código da busca que ele roda (painéis Terminal e Memória).
+    final code = GrafosCodeSync(director: director, strip: hud.strip);
+    await add(code);
+    await camera.viewport.add(
+      CodePanels(
+        board: code.board,
+        hidden: () => director.hudHidden,
+        style: grafosCodeStyle,
+        priority: grafosPriorityCinematic + 1,
+      ),
+    );
     mobSpawner = PhaseMobSpawner(
       world: world,
       player: player,
