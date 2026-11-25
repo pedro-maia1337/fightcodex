@@ -48,6 +48,9 @@ class MobSpec {
     this.bottomPadNative = 56,
     this.hoverBob = 14,
     this.showAura = false,
+    this.groundShadow = false,
+    this.stepDust = false,
+    this.shedColor,
   });
 
   final String id;
@@ -91,6 +94,16 @@ class MobSpec {
   /// Anel pulsante com arestas partidas atrás do mob (o "vértice isolado").
   final bool showAura;
 
+  /// Sombra de contato nos pés (mobs de chão; os flutuantes sempre têm).
+  final bool groundShadow;
+
+  /// Poeira nos pés ao correr e ao virar.
+  final bool stepDust;
+
+  /// Cor das folhas que o mob solta ao andar, ao levar dano e ao morrer
+  /// (sem valor, não solta nada).
+  final Color? shedColor;
+
   /// Alcance do golpe em unidades do mundo.
   double get worldReach => strikeReach * displayScale;
 
@@ -111,15 +124,26 @@ const MobSpec kNoCorrompidoSpec = MobSpec(
   accentColor: Color(0xFFC084FC),
 );
 
+/// Alcance medido na arte (`attack_east.png`, centro do quadro = 128):
+/// o quadro 2 chega a +28 px e o quadro 3 (o mais esticado) a +46 px.
+/// O corpo tem ~44 px de largura e ~64 px de altura.
 const MobSpec kFolhaOrfaSpec = MobSpec(
   id: 'folha_orfa',
   displayName: 'Folha Órfã',
   assetDir: 'phases/binary_tree/mobs/folha_orfa/',
   maxHp: 6,
-  moveSpeed: 88,
-  chaseSpeed: 122,
-  strikeReach: 54,
+  moveSpeed: 84,
+  chaseSpeed: 116,
+  aggroRange: 340,
+  strikeReach: 44,
+  earlyStrikeReach: 27,
+  attackWindup: 0.36,
+  attackCooldown: 1.7,
   displayScale: 0.92,
+  hitboxHeight: 66,
+  groundShadow: true,
+  stepDust: true,
+  shedColor: Color(0xFFFF8A3D),
   accentColor: Color(0xFFFF6B35),
 );
 
@@ -210,8 +234,14 @@ class MobSpawnPoint {
 
 /// Corpo do jogador usado para o mob acertar: um retângulo dos pés até a
 /// altura do peito, mais estreito que o sprite (só acerta se encostar).
-const double _playerBodyHalfWidth = 17;
-const double _playerBodyHeight = 82;
+/// Calibrado com o jogador em escala 0.8 (lógica); nas fases em que ele
+/// aparece menor (árvore e grafos, 0.5) o corpo encolhe junto.
+const double _playerBodyHalfWidthAt1 = 17 / 0.8;
+const double _playerBodyHeightAt1 = 82 / 0.8;
+
+/// Velocidade com que o mob sai de dentro do jogador quando os dois se
+/// sobrepõem (sem colisão sólida, o jogador atravessaria o mob).
+const double _separationSpeed = 260;
 
 /// Duração das fases do ataque (a animação tem 6 quadros de 0.085 s).
 const double _attackStepTime = 0.085;
@@ -295,6 +325,8 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
   double _turnPop = 0;
   double _fallVy = 0;
   double _auraClock = 0;
+  double _dustTimer = 0;
+  double _shedTimer = 0.6;
   double? _groundY;
   double _spawnTimer = _spawnIntroDuration;
   double _hitFlash = 0;
@@ -402,6 +434,31 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     ));
   }
 
+  /// Último golpe da espada (swingId do jogador) que já machucou o mob.
+  int _lastSwingHit = -1;
+
+  /// Dano de um golpe da espada: no máximo uma vez por golpe, venha o
+  /// contato da colisão do Flame ou de [_checkSwordOverlap].
+  bool strikeBySword(int damage) {
+    final swing = player.attack.swingId;
+    if (isDead || swing == _lastSwingHit) return false;
+    _lastSwingHit = swing;
+    return takeDamage(damage, fromX: player.position.x);
+  }
+
+  /// A colisão do Flame só avisa quando as bordas dos retângulos se cruzam.
+  /// Com o mob inteiro dentro da área da espada e a mesma linha de chão, o
+  /// resultado fica por conta do arredondamento: virado para um lado
+  /// acerta, para o outro não (a árvore e o grafos não marcam a espada como
+  /// sólida). Por isso a área da espada ativa é comparada direto com a
+  /// hitbox do mob.
+  void _checkSwordOverlap() {
+    if (isDead || !isLoaded) return;
+    final sword = player.swordHitbox;
+    if (!sword.isLoaded || !sword.isLive) return;
+    if (hurtRect.overlaps(sword.hitbox.toAbsoluteRect())) strikeBySword(1);
+  }
+
   /// Aplica dano de espada ao mob com recuo e animação de dano/morte.
   bool takeDamage(int amount, {required double fromX}) {
     if (isDead) return false;
@@ -418,6 +475,7 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     _ghostDelay = 0.35;
     _spawnTimer = 0;
     if (spec.floating) _hoverOffset -= 10;
+    _shedLeaves(hp <= 0 ? 0 : 5, burst: 120);
 
     final world = parent;
     if (world != null) {
@@ -480,6 +538,7 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
         priority: priority + 2,
       ));
     }
+    _shedLeaves(14, burst: 170);
     onDefeated?.call(this);
   }
 
@@ -497,7 +556,10 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
 
   void _setFacing(int dir) {
     if (dir == 0) return;
-    if (dir != _facing && _state != MobState.attack) _turnPop = 1;
+    if (dir != _facing && _state != MobState.attack) {
+      _turnPop = 1;
+      if (_state == MobState.run) _puffDust(count: 3, back: dir.toDouble());
+    }
     _facing = dir;
   }
 
@@ -524,6 +586,9 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     return Rect.fromLTRB(math.min(near, far), top, math.max(near, far), position.y);
   }
 
+  /// Área em que a espada machuca o mob, no mundo (a hitbox dele).
+  Rect get hurtRect => _hitbox.toAbsoluteRect();
+
   /// Corpo do mob, no mundo (para o dano por contato).
   Rect get bodyRect {
     final s = spec.displayScale;
@@ -536,12 +601,40 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     );
   }
 
+  double get _playerBodyHalfWidth => _playerBodyHalfWidthAt1 * player.displayScale;
+  double get _playerBodyHeight => _playerBodyHeightAt1 * player.displayScale;
+
   Rect get _playerBody => Rect.fromLTRB(
         player.position.x - _playerBodyHalfWidth,
         player.position.y - _playerBodyHeight,
         player.position.x + _playerBodyHalfWidth,
         player.position.y,
       );
+
+  /// O jogador está golpeando na direção do mob: o golpe dele tem
+  /// prioridade sobre o dano por contato (senão o empurrão cancela o golpe
+  /// e o ataque "atravessa" o mob sem dano).
+  bool get _playerSwingingAtMe {
+    if (!player.attack.isAttacking) return false;
+    final towardMe = position.x >= player.position.x ? 1 : -1;
+    final facing = player.facing == PlayerFacing.west ? -1 : 1;
+    return facing == towardMe;
+  }
+
+  /// Tira o mob de dentro do jogador, para o lado em que ele já está.
+  void _separateFromPlayer(double dt) {
+    if (player.isDefeated || player.isRespawning) return;
+    final body = bodyRect;
+    final playerBody = _playerBody;
+    if (!body.overlaps(playerBody)) return;
+    final dx = position.x - player.position.x;
+    final side = dx.abs() > 0.5 ? dx.sign : (_patrolDir >= 0 ? 1.0 : -1.0);
+    final touching = body.width / 2 + playerBody.width / 2;
+    final overlap = touching - dx.abs();
+    if (overlap <= 0) return;
+    final step = math.min(overlap, _separationSpeed * dt);
+    position.x = (position.x + side * step).clamp(minX, maxX);
+  }
 
   /// O jogador está à frente e dentro do alcance (com folga [slack] para
   /// iniciar o ataque um pouco antes de encostar).
@@ -566,6 +659,7 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     _auraClock += dt;
     _updateHpBar(dt);
     _followPlatform();
+    _checkSwordOverlap();
 
     // Congela o mob por um instante no impacto (hit-stop).
     if (_hitStop > 0) {
@@ -618,6 +712,7 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     if (_state == MobState.hurt) {
       _stateTimer -= dt;
       if (_stateTimer <= 0) _setState(MobState.run);
+      _separateFromPlayer(dt);
       _updateHover(dt, engaged: false);
       _updateLean(dt, prevX);
       _applyVisual();
@@ -638,10 +733,13 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
       return;
     }
 
+    _separateFromPlayer(dt);
+
     // Dano por contato só se o jogador realmente encostar no corpo do mob.
     if (_contactCooldown <= 0 &&
         _playerTargetable &&
         !player.isDashInvulnerable &&
+        !_playerSwingingAtMe &&
         bodyRect.overlaps(_playerBody)) {
       _contactCooldown = 1.0;
       if (player.takeCombatDamage(spec.contactDamage, reason: spec.displayName)) {
@@ -666,7 +764,10 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
 
     // Persegue até ficar a um passo do jogador (sem entrar nele), senão patrulha.
     final chasing = engaged;
-    final standOff = spec.worldReach * 0.7;
+    // Para a um passo do jogador, mas nunca dentro dele (um mob pequeno com
+    // golpe curto ficaria colado, dando dano de contato sem parar).
+    final touching = bodyRect.width / 2 + _playerBodyHalfWidth + 4;
+    final standOff = math.max(spec.worldReach * 0.7, touching);
     if (chasing && horizontalDist <= standOff) {
       _setFacing(dx >= 0 ? 1 : -1);
       _setState(MobState.idle);
@@ -694,7 +795,53 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
 
     _setState(MobState.run);
     _updateLean(dt, prevX);
+    _emitTrail(dt, (position.x - prevX).abs() / dt, chasing: chasing);
     _applyVisual();
+  }
+
+  /// Poeira nos passos e folhas soltas enquanto anda.
+  void _emitTrail(double dt, double speed, {required bool chasing}) {
+    if (speed < 20) return;
+    if (spec.stepDust && !spec.floating) {
+      _dustTimer -= dt;
+      if (_dustTimer <= 0) {
+        _dustTimer = chasing ? 0.18 : 0.3;
+        _puffDust(count: chasing ? 2 : 1, back: -_facing.toDouble());
+      }
+    }
+    if (spec.shedColor != null) {
+      _shedTimer -= dt;
+      if (_shedTimer <= 0) {
+        _shedTimer = 0.55 + _rng.nextDouble() * 0.6;
+        _shedLeaves(1, burst: 30);
+      }
+    }
+  }
+
+  void _puffDust({required int count, required double back}) {
+    if (!spec.stepDust || spec.floating) return;
+    final world = parent;
+    if (world == null) return;
+    world.add(_DustPuffs(
+      origin: Vector2(position.x - _facing * 8, position.y - 2),
+      count: count,
+      direction: back,
+      priority: priority - 1,
+    ));
+  }
+
+  void _shedLeaves(int count, {required double burst}) {
+    final color = spec.shedColor;
+    final world = parent;
+    if (color == null || world == null || count <= 0) return;
+    world.add(_FallingLeaves(
+      origin: Vector2(position.x, position.y - spec.hitboxHeight * spec.displayScale * 0.7),
+      color: color,
+      count: count,
+      burst: burst,
+      floorY: position.y,
+      priority: priority + 1,
+    ));
   }
 
   /// Anda junto com a plataforma (ilhas em órbita): posição, altura base,
@@ -866,8 +1013,8 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
 
   /// Sombra no chão sob o mob flutuante: menor e mais fraca quanto mais alto.
   void _renderShadow(Canvas canvas) {
-    final ground = groundY;
-    if (!spec.floating || ground == null) return;
+    final ground = spec.floating ? groundY : (spec.groundShadow ? position.y : null);
+    if (ground == null) return;
     final h = ground - position.y;
     if (h < -4 || h > 320) return;
     final far = (h / 320).clamp(0.0, 1.0);
@@ -1092,6 +1239,175 @@ class _Shard {
   double age = 0;
 }
 
+/// Nuvenzinhas de poeira nos pés (passos, viradas).
+class _DustPuffs extends Component {
+  _DustPuffs({
+    required Vector2 origin,
+    required int count,
+    required double direction,
+    super.priority,
+  }) {
+    final rng = math.Random();
+    for (var i = 0; i < count; i++) {
+      _puffs.add(_Puff(
+        x: origin.x + (rng.nextDouble() - 0.5) * 10,
+        y: origin.y - rng.nextDouble() * 3,
+        vx: direction * (25 + rng.nextDouble() * 35),
+        vy: -(8 + rng.nextDouble() * 14),
+        size: 4 + rng.nextDouble() * 3,
+        life: 0.32 + rng.nextDouble() * 0.18,
+      ));
+    }
+  }
+
+  final List<_Puff> _puffs = [];
+  final Paint _paint = Paint();
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    var alive = false;
+    for (final p in _puffs) {
+      if (p.age >= p.life) continue;
+      alive = true;
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= math.pow(0.05, dt).toDouble();
+    }
+    if (!alive) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    for (final p in _puffs) {
+      if (p.age >= p.life) continue;
+      final t = p.age / p.life;
+      _paint.color = Color.fromRGBO(220, 205, 180, 0.45 * (1 - t));
+      final size = p.size * (1 + t * 1.4);
+      canvas.drawRect(Rect.fromCenter(center: Offset(p.x, p.y), width: size, height: size), _paint);
+    }
+  }
+}
+
+class _Puff {
+  _Puff({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.life,
+  });
+
+  double x;
+  double y;
+  double vx;
+  final double vy;
+  final double size;
+  final double life;
+  double age = 0;
+}
+
+/// Folhas que se soltam do mob e caem balançando até o chão.
+class _FallingLeaves extends Component {
+  _FallingLeaves({
+    required Vector2 origin,
+    required Color color,
+    required int count,
+    required double burst,
+    required this.floorY,
+    super.priority,
+  }) {
+    final rng = math.Random();
+    for (var i = 0; i < count; i++) {
+      final angle = -math.pi / 2 + (rng.nextDouble() - 0.5) * math.pi * 1.4;
+      final v = burst * (0.4 + rng.nextDouble() * 0.6);
+      _leaves.add(_Leaf(
+        x: origin.x + (rng.nextDouble() - 0.5) * 14,
+        y: origin.y + (rng.nextDouble() - 0.5) * 14,
+        vx: math.cos(angle) * v,
+        vy: math.sin(angle) * v,
+        spin: rng.nextDouble() * math.pi * 2,
+        spinSpeed: (rng.nextDouble() - 0.5) * 9,
+        sway: rng.nextDouble() * math.pi * 2,
+        size: 3 + rng.nextDouble() * 2.5,
+        life: 0.9 + rng.nextDouble() * 0.6,
+        color: rng.nextDouble() < 0.35
+            ? Color.lerp(color, const Color(0xFFFFD166), 0.5)!
+            : color,
+      ));
+    }
+  }
+
+  final double floorY;
+  final List<_Leaf> _leaves = [];
+  final Paint _paint = Paint();
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    var alive = false;
+    for (final l in _leaves) {
+      if (l.age >= l.life) continue;
+      alive = true;
+      l.age += dt;
+      l.sway += dt * 5;
+      l.spin += l.spinSpeed * dt;
+      // Arrasto forte: a folha perde o impulso e plana.
+      l.vx *= math.pow(0.08, dt).toDouble();
+      l.vy = math.min(l.vy + 380 * dt, 55.0);
+      l.x += (l.vx + math.sin(l.sway) * 28) * dt;
+      l.y = math.min(floorY - 1, l.y + l.vy * dt);
+    }
+    if (!alive) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    for (final l in _leaves) {
+      if (l.age >= l.life) continue;
+      final t = l.age / l.life;
+      final alpha = t < 0.7 ? 1.0 : 1 - (t - 0.7) / 0.3;
+      _paint.color = l.color.withValues(alpha: alpha.clamp(0.0, 1.0));
+      canvas.save();
+      canvas.translate(l.x, l.y);
+      canvas.rotate(l.spin);
+      // Achata conforme gira: parece uma folha virando no ar.
+      canvas.scale(1, 0.35 + 0.65 * math.cos(l.sway).abs());
+      canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: l.size * 1.6, height: l.size), _paint);
+      canvas.restore();
+    }
+  }
+}
+
+class _Leaf {
+  _Leaf({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.spin,
+    required this.spinSpeed,
+    required this.sway,
+    required this.size,
+    required this.life,
+    required this.color,
+  });
+
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double spin;
+  final double spinSpeed;
+  double sway;
+  final double size;
+  final double life;
+  final Color color;
+  double age = 0;
+}
+
 /// Número de dano que sobe e some acima do mob.
 class _DamagePopup extends PositionComponent {
   _DamagePopup({
@@ -1264,7 +1580,8 @@ class PhaseMobSpawner extends Component {
   /// Tenta aplicar dano de espada caso [target] seja um [PhaseMob].
   bool handleSwordContact(PositionComponent target, {int damage = 1}) {
     if (target is! PhaseMob) return false;
-    return target.takeDamage(damage, fromX: player.position.x);
+    target.strikeBySword(damage);
+    return true;
   }
 
   @override

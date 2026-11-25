@@ -159,6 +159,10 @@ class FuryDirector extends Component {
     boss.exposed = health.isExposed;
     strike.guardRoot = _stage == FuryStage.playing;
 
+    // Os mobs batem direto no Player, sem passar por [_hurt]: se um deles
+    // zerar a vida, ninguém avisaria o diretor e a luta travaria.
+    if (player.isDefeated) _onDefeated();
+
     switch (_stage) {
       case FuryStage.cinematic:
         _stageTimer -= dt;
