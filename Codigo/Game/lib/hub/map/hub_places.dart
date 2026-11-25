@@ -11,6 +11,7 @@ class HubPlace {
 }
 
 const List<HubPlace> kHubPlaces = [
+  HubPlace('BIBLIOTECA', 147, -63),
   HubPlace('PRÉDIO 34', 23, -45),
   HubPlace('ESTACIONAMENTO', 44, -33),
   HubPlace('DCE', 37, -7.5),

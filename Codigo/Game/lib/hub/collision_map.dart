@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,27 +8,44 @@ import 'map_data.dart';
 const int kCollisionCell = 2;
 
 const int kCollisionAlpha = 128;
+const int _kBuildingDetectAlpha = 16;
 
 class CollisionMap {
-  CollisionMap._(this._chunks, this._buildingChunks);
+  CollisionMap._(this._chunks, this._buildingChunks, this._buildingBounds);
 
   final Map<int, Uint8List> _chunks;
   final Map<int, Uint8List> _buildingChunks;
+  final Map<int, ui.Rect> _buildingBounds;
 
   static const int _chunk = 64;
+
+  static int _chunkCoord(int c) => (c / _chunk).floor();
 
   static int _chunkKey(int chx, int chy) => (chx + 32768) * 65536 + (chy + 32768);
 
   static void _mark(Map<int, Uint8List> chunks, int cx, int cy, [int value = 1]) {
-    final chx = cx >> 6;
-    final chy = cy >> 6;
+    final chx = _chunkCoord(cx);
+    final chy = _chunkCoord(cy);
     final chunk = chunks.putIfAbsent(_chunkKey(chx, chy), () => Uint8List(_chunk * _chunk));
     chunk[(cy - chy * _chunk) * _chunk + (cx - chx * _chunk)] = value;
+  }
+
+  static void _markRect(Map<int, Uint8List> chunks, ui.Rect rect, int value) {
+    final minCx = (rect.left / kCollisionCell).floor();
+    final maxCx = ((rect.right - 1) / kCollisionCell).floor();
+    final minCy = (rect.top / kCollisionCell).floor();
+    final maxCy = ((rect.bottom - 1) / kCollisionCell).floor();
+    for (var cy = minCy; cy <= maxCy; cy++) {
+      for (var cx = minCx; cx <= maxCx; cx++) {
+        _mark(chunks, cx, cy, value);
+      }
+    }
   }
 
   static Future<CollisionMap> build(MapData data) async {
     final chunks = <int, Uint8List>{};
     final buildingChunks = <int, Uint8List>{};
+    final buildingBounds = <int, ui.Rect>{};
     final pixels = <String, _Pixels>{};
 
     if (!data.isIndoor) {
@@ -63,19 +81,43 @@ class CollisionMap {
             final worldX = tile.x * data.tileWidth + layer.offsetx;
             final worldY = tile.y * data.tileHeight + data.tileHeight - dstH + layer.offsety;
 
+            double minBx = double.infinity;
+            double minBy = double.infinity;
+            double maxBx = double.negativeInfinity;
+            double maxBy = double.negativeInfinity;
+
             final step = dstW * dstH > 4096 ? kCollisionCell : 1;
             for (var dv = 0; dv < dstH; dv += step) {
               final sy = srcY + dv * srcH ~/ dstH;
               for (var du = 0; du < dstW; du += step) {
                 final sx = srcX + du * srcW ~/ dstW;
-                if (px.alphaAt(sx, sy) < kCollisionAlpha) continue;
-                final cx = ((worldX + du) / kCollisionCell).floor();
-                final cy = ((worldY + dv) / kCollisionCell).floor();
-                _mark(chunks, cx, cy);
+                final alpha = px.alphaAt(sx, sy);
+                if (alpha < _kBuildingDetectAlpha) continue;
+                final wx = worldX + du;
+                final wy = worldY + dv;
+                final cx = (wx / kCollisionCell).floor();
+                final cy = (wy / kCollisionCell).floor();
+                if (alpha >= kCollisionAlpha) {
+                  _mark(chunks, cx, cy);
+                }
                 if (buildingId > 0) {
                   _mark(buildingChunks, cx, cy, buildingId);
+                  if (wx < minBx) minBx = wx;
+                  if (wy < minBy) minBy = wy;
+                  if (wx + step > maxBx) maxBx = wx + step;
+                  if (wy + step > maxBy) maxBy = wy + step;
                 }
               }
+            }
+
+            if (buildingId > 0 && minBx <= maxBx && minBy <= maxBy) {
+              // No Complexo Esportivo (espo), a cerca e o portão frontal ficam a oeste (x ~= 5024..5266).
+              if (building?.id == 'espo') {
+                minBx = math.min(minBx, 5024.0);
+              }
+              final rect = ui.Rect.fromLTRB(minBx, minBy, maxBx, maxBy);
+              final prev = buildingBounds[buildingId];
+              buildingBounds[buildingId] = prev == null ? rect : prev.expandToInclude(rect);
             }
           }
         }
@@ -83,28 +125,52 @@ class CollisionMap {
     }
 
     for (final rect in data.colliders) {
-      final minCx = (rect.left / kCollisionCell).floor();
-      final maxCx = ((rect.right - 1) / kCollisionCell).floor();
-      final minCy = (rect.top / kCollisionCell).floor();
-      final maxCy = ((rect.bottom - 1) / kCollisionCell).floor();
-      for (var cy = minCy; cy <= maxCy; cy++) {
-        for (var cx = minCx; cx <= maxCx; cx++) {
-          _mark(chunks, cx, cy);
+      _markRect(chunks, rect, 1);
+
+      if (!data.isIndoor && buildingBounds.isNotEmpty) {
+        // Associa colliders próprios do prédio (ex.: fachada frontal do DCE ou portão do Complexo)
+        // ao buildingChunks do prédio correspondente para permitir entrada 360 graus.
+        var bestId = 0;
+        var bestDist = double.infinity;
+        for (final entry in buildingBounds.entries) {
+          final bRect = entry.value;
+          if (!bRect.inflate(28).overlaps(rect)) continue;
+          if (rect.width > bRect.width + 240 || rect.height > bRect.height + 240) {
+            continue;
+          }
+          final d = _rectDistance(rect, bRect);
+          final dCenter = (rect.center - bRect.center).distance;
+          final score = d * 1000 + dCenter;
+          if (score < bestDist) {
+            bestDist = score;
+            bestId = entry.key;
+          }
+        }
+        if (bestId > 0) {
+          _markRect(buildingChunks, rect, bestId);
+          buildingBounds[bestId] = buildingBounds[bestId]!.expandToInclude(rect);
         }
       }
     }
-    return CollisionMap._(chunks, buildingChunks);
+    return CollisionMap._(chunks, buildingChunks, buildingBounds);
   }
 
-  /// Retorna o [HubBuilding] cujo sprite colide com o retângulo informado, ou null.
+  static double _rectDistance(ui.Rect a, ui.Rect b) {
+    final dx = math.max(0.0, math.max(a.left - b.right, b.left - a.right));
+    final dy = math.max(0.0, math.max(a.top - b.bottom, b.top - a.bottom));
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  /// Retorna o [HubBuilding] cujo sprite ou perímetro 360° colide com o retângulo informado, ou null.
   HubBuilding? buildingTouchingRect(double left, double top, double right, double bottom) {
+    final queryRect = ui.Rect.fromLTRB(left, top, right, bottom);
     final minCx = (left / kCollisionCell).floor();
     final maxCx = (right / kCollisionCell).floor();
     final minCy = (top / kCollisionCell).floor();
     final maxCy = (bottom / kCollisionCell).floor();
     Map<int, int>? counts;
-    for (var chy = minCy >> 6; chy <= maxCy >> 6; chy++) {
-      for (var chx = minCx >> 6; chx <= maxCx >> 6; chx++) {
+    for (var chy = _chunkCoord(minCy); chy <= _chunkCoord(maxCy); chy++) {
+      for (var chx = _chunkCoord(minCx); chx <= _chunkCoord(maxCx); chx++) {
         final chunk = _buildingChunks[_chunkKey(chx, chy)];
         if (chunk == null) continue;
         final x0 = (minCx - chx * _chunk).clamp(0, _chunk - 1);
@@ -123,16 +189,43 @@ class CollisionMap {
         }
       }
     }
-    if (counts == null) return null;
-    var bestId = 0;
-    var bestCount = -1;
-    for (final entry in counts.entries) {
-      if (entry.value > bestCount) {
-        bestCount = entry.value;
-        bestId = entry.key;
+
+    if (counts != null && counts.isNotEmpty) {
+      var bestId = 0;
+      var bestCount = -1;
+      var bestCenterDist = double.infinity;
+      final qCenter = queryRect.center;
+      for (final entry in counts.entries) {
+        final bBounds = _buildingBounds[entry.key];
+        final centerDist = bBounds == null
+            ? double.infinity
+            : (qCenter - bBounds.center).distance;
+        if (entry.value > bestCount ||
+            (entry.value == bestCount && centerDist < bestCenterDist)) {
+          bestCount = entry.value;
+          bestCenterDist = centerDist;
+          bestId = entry.key;
+        }
+      }
+      if (bestId > 0) return kHubBuildings[bestId - 1];
+    }
+
+    // Fallback 360 graus pelo perímetro do prédio (cobre cantos diagonais ou recortes no sprite).
+    var bestFallbackId = 0;
+    var bestFallbackScore = double.infinity;
+    final qCenter = queryRect.center;
+    for (final entry in _buildingBounds.entries) {
+      final bRect = entry.value;
+      if (!bRect.overlaps(queryRect)) continue;
+      final dEdge = _rectDistance(queryRect, bRect);
+      final dCenter = (qCenter - bRect.center).distance;
+      final score = dEdge * 1000 + dCenter;
+      if (score < bestFallbackScore) {
+        bestFallbackScore = score;
+        bestFallbackId = entry.key;
       }
     }
-    return bestId > 0 ? kHubBuildings[bestId - 1] : null;
+    return bestFallbackId > 0 ? kHubBuildings[bestFallbackId - 1] : null;
   }
 
   bool blocksRect(double left, double top, double right, double bottom) {
@@ -140,10 +233,8 @@ class CollisionMap {
     final maxCx = (right / kCollisionCell).floor();
     final minCy = (top / kCollisionCell).floor();
     final maxCy = (bottom / kCollisionCell).floor();
-    // Busca cada chunk uma vez só: o grafo de navegação chama isto centenas
-    // de milhares de vezes no carregamento.
-    for (var chy = minCy >> 6; chy <= maxCy >> 6; chy++) {
-      for (var chx = minCx >> 6; chx <= maxCx >> 6; chx++) {
+    for (var chy = _chunkCoord(minCy); chy <= _chunkCoord(maxCy); chy++) {
+      for (var chx = _chunkCoord(minCx); chx <= _chunkCoord(maxCx); chx++) {
         final chunk = _chunks[_chunkKey(chx, chy)];
         if (chunk == null) continue;
         final x0 = (minCx - chx * _chunk).clamp(0, _chunk - 1);

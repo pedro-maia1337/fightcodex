@@ -161,8 +161,20 @@ class MapData {
   /// Objeto `type="entrada"` do TMX interno (onde o jogador nasce e pode sair), em pixels do mapa.
   final ui.Rect? entrance;
 
+  /// Objetos `type="task"` do TMX interno (não-físicos; onde o jogador coleta itens/tasks), em pixels do mapa.
+  final List<ui.Rect> taskZones;
+
+  /// Objetos `type="egg"` do TMX interno (não-físicos), em pixels do mapa.
+  final List<ui.Rect> eggZones;
+
+  /// Objetos `type="bank"` do TMX interno (não-físicos), em pixels do mapa.
+  final List<ui.Rect> bankZones;
+
   /// Conjunto de tiles ocupados nas internas para impedir que o jogador saia pelo vazio além da porta.
   final Set<int> occupiedTiles;
+
+  /// Tiles exclusivamente da camada de piso (`layer 1`) na interna.
+  final Set<int> groundTiles;
 
   final Map<String, ui.Image> images = {};
   final List<String> failedImages = [];
@@ -175,10 +187,16 @@ class MapData {
     this.playable = PlayableArea.empty,
     this.colliders = const [],
     this.entrance,
+    this.taskZones = const [],
+    this.eggZones = const [],
+    this.bankZones = const [],
     this.occupiedTiles = const {},
+    this.groundTiles = const {},
   });
 
   static int _tileKey(int tx, int ty) => (tx + 32768) * 65536 + (ty + 32768);
+
+  static (int, int) decodeTileKey(int key) => ((key ~/ 65536) - 32768, (key % 65536) - 32768);
 
   bool get isIndoor => occupiedTiles.isNotEmpty;
 
@@ -343,6 +361,7 @@ class MapData {
     }
 
     final occupiedTiles = <int>{};
+    final groundTiles = <int>{};
     final layers = <LayerDef>[];
     final layerRe = RegExp(r'<layer\b([^>]*)>([\s\S]*?)</layer>');
     final chunkRe = RegExp(r'<chunk\b([^>]*)>([\s\S]*?)</chunk>');
@@ -371,7 +390,9 @@ class MapData {
           if (rawGid <= 0) continue;
           final tx = cx + (i % cw);
           final ty = cy + (i ~/ cw);
-          occupiedTiles.add(_tileKey(tx, ty));
+          final key = _tileKey(tx, ty);
+          occupiedTiles.add(key);
+          if (layerOrder == 1) groundTiles.add(key);
           final mapped = remapGid(rawGid);
           if (mapped != null) {
             tiles.add(TileEntry(tx, ty, mapped));
@@ -392,6 +413,9 @@ class MapData {
     }
 
     final colliders = <ui.Rect>[];
+    final taskZones = <ui.Rect>[];
+    final eggZones = <ui.Rect>[];
+    final bankZones = <ui.Rect>[];
     ui.Rect? entrance;
     for (final om in RegExp(r'<object\b([^>]*)/?>').allMatches(xml)) {
       final oAttrs = parseAttrs(om.group(1)!);
@@ -406,6 +430,12 @@ class MapData {
       final type = (oAttrs['type'] ?? oAttrs['class'] ?? '').trim().toLowerCase();
       if (type == 'entrada') {
         entrance = rect;
+      } else if (type == 'task') {
+        taskZones.add(rect);
+      } else if (type == 'egg') {
+        eggZones.add(rect);
+      } else if (type == 'bank') {
+        bankZones.add(rect);
       } else if (type == 'building' || type.isEmpty) {
         colliders.add(rect);
       }
@@ -431,7 +461,11 @@ class MapData {
       layers: layers,
       colliders: colliders,
       entrance: entrance,
+      taskZones: taskZones,
+      eggZones: eggZones,
+      bankZones: bankZones,
       occupiedTiles: occupiedTiles,
+      groundTiles: groundTiles,
     );
 
     try {
