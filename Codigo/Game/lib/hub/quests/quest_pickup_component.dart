@@ -196,6 +196,18 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
     _renderPickupAtOrigin(canvas, image: _image, label: _labelPainter);
   }
 
+  static final TextPainter _exclamationPainter = TextPainter(
+    text: const TextSpan(
+      text: '!',
+      style: TextStyle(
+        fontFamily: 'PressStart2P',
+        fontSize: 5.5,
+        color: Color(0xFFFFD54F),
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
   void _renderPickupAtOrigin(
     Canvas canvas, {
     required ui.Image? image,
@@ -204,7 +216,7 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
     final pulse = (sin(_phase) + 1) / 2;
     final bob = sin(_phase) * 2.2;
 
-    // Halo dourado pulsante para destacar o item.
+    // Halo dourado pulsante para destacar o local do item.
     canvas.drawOval(
       Rect.fromCenter(
         center: const Offset(0, 2),
@@ -223,7 +235,7 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
 
     if (image != null) {
       final dst = Rect.fromCenter(
-        center: Offset(0, -_kSpriteSize / 2 - 2 + bob),
+        center: Offset(0, -_kSpriteSize / 2 - 1 + bob * 0.5),
         width: _kSpriteSize,
         height: _kSpriteSize,
       );
@@ -235,9 +247,38 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
       );
     }
 
+    // Marcador de exclamação ('!') flutuando acima do local do item quando a missão está ativa.
+    final exBottom = (image != null ? -_kSpriteSize - 4.0 : -4.0) + bob;
+    const exW = 10.4;
+    const exH = 10.0;
+    final exRect = Rect.fromLTWH(-exW / 2, exBottom - exH, exW, exH);
+    final bgPaint = Paint()..color = const Color(0xF00A1736);
+    final borderPaint = Paint()
+      ..color = const Color(0xFFFFD54F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    canvas.drawRect(exRect, bgPaint);
+    canvas.drawRect(exRect, borderPaint);
+
+    final tail = Path()
+      ..moveTo(-2.2, exBottom)
+      ..lineTo(2.2, exBottom)
+      ..lineTo(0, exBottom + 2.6)
+      ..close();
+    canvas.drawPath(tail, bgPaint);
+
+    _exclamationPainter.paint(
+      canvas,
+      Offset(
+        -exW / 2 + (exW - _exclamationPainter.width) / 2 + 0.3,
+        exRect.top + (exH - _exclamationPainter.height) / 2 + 0.3,
+      ),
+    );
+
     if (label != null) {
       final box = Rect.fromCenter(
-        center: Offset(0, -_kSpriteSize - 7 + bob),
+        center: Offset(0, exRect.top - 4.5),
         width: label.width + 5,
         height: label.height + 3,
       );

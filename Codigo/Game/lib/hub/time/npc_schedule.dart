@@ -137,7 +137,7 @@ const List<HubPlace> kScheduleExtraPlaces = [
   HubPlace('PRÉDIO 25', -42, 98),
   HubPlace('GALPÃO A', -80, 54),
   HubPlace('GALPÃO B', -45, 54),
-  HubPlace('COMPLEXO ESPORTIVO', 160, 76),
+  HubPlace('COMPLEXO ESPORTIVO', 163.5, 77),
   HubPlace('PRÉDIO 10', -80, 88),
   HubPlace('PRÉDIO 24', -95, 76),
   HubPlace('PRÉDIO 47', -80, 100),
