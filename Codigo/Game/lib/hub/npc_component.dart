@@ -71,36 +71,50 @@ class NpcSpriteDef {
   final double heightScale;
 }
 
-const NpcSheet _kMaxSheet = NpcSheet(
-  'npcs/max/max_sheet.png',
-  frameW: 64,
-  frameH: 96,
-  bodyH: 88,
-  footY: 96,
-);
+const int _kRowDown = 0;
+const int _kRowDownRight = 1;
+const int _kRowRight = 2;
+const int _kRowUp = 4;
+const int _kRowLeft = 6;
+const int _kRowDownLeft = 7;
+const List<int> _kWalkCols = [1, 2, 3, 4, 5, 6];
 
-const NpcSheet _kSilvioSheet = NpcSheet(
-  'npcs/silvio/silvio_sheet.png',
-  frameW: 80,
-  frameH: 108,
-  bodyH: 95,
-  footY: 104,
-);
+NpcAnim _walkRow(NpcSheet sheet, int row) =>
+    NpcAnim(sheet, [for (final c in _kWalkCols) (c, row)], stepTime: 0.11);
 
-const NpcSheet _kIloSheet = NpcSheet(
-  'npcs/ilo/ilo_sheet.png',
-  frameW: 80,
-  frameH: 108,
-  bodyH: 94,
-  footY: 104,
-);
-
-NpcSpriteDef _studentSprite(
+NpcSpriteDef _npcSprite(
   String slug, {
   double walkSpeed = 24,
   double restMin = 1.2,
   double restMax = 3.2,
 }) {
+  final sheet = NpcSheet(
+    'npcs/$slug/${slug}_sheet.png',
+    frameW: 96,
+    frameH: 96,
+    bodyH: 83,
+    footY: 90,
+  );
+  return NpcSpriteDef(
+    front: NpcAnim(sheet, const [(0, _kRowDown)]),
+    walkDown: _walkRow(sheet, _kRowDown),
+    walkUp: _walkRow(sheet, _kRowUp),
+    walkLeft: _walkRow(sheet, _kRowLeft),
+    walkRight: _walkRow(sheet, _kRowRight),
+    standLeft: NpcAnim(sheet, const [(0, _kRowLeft)]),
+    standRight: NpcAnim(sheet, const [(0, _kRowRight)]),
+    poses: [
+      NpcAnim(sheet, const [(0, _kRowUp)]),
+      NpcAnim(sheet, const [(0, _kRowDownLeft)]),
+      NpcAnim(sheet, const [(0, _kRowDownRight)]),
+    ],
+    walkSpeed: walkSpeed,
+    restMin: restMin,
+    restMax: restMax,
+  );
+}
+
+NpcSpriteDef _legacySprite(String slug) {
   final sheet = NpcSheet(
     'npcs/$slug/${slug}_sheet.png',
     frameW: 192,
@@ -109,114 +123,74 @@ NpcSpriteDef _studentSprite(
     footY: 276,
   );
   return NpcSpriteDef(
-    front: NpcAnim(sheet, const [(0, 0)], stepTime: 1),
+    front: NpcAnim(sheet, const [(0, 0)]),
     walkDown: NpcAnim(sheet, const [(0, 1), (0, 0), (0, 2), (0, 0)], stepTime: 0.14),
     walkUp: NpcAnim(sheet, const [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
     walkLeft: NpcAnim(sheet, const [(1, 1), (1, 0), (1, 2), (1, 0)], stepTime: 0.14),
     standLeft: NpcAnim(sheet, const [(1, 0)]),
     poses: [NpcAnim(sheet, const [(3, 0)])],
-    walkSpeed: walkSpeed,
-    restMin: restMin,
-    restMax: restMax,
-    // Mesmo porte e proporção dos professores (Max, Silvio, Ilo).
-    heightScale: 1.0,
+    walkSpeed: 24,
+    restMin: 1.2,
+    restMax: 3.2,
   );
 }
 
 final Map<String, NpcSpriteDef> kNpcSprites = {
-  'Max': NpcSpriteDef(
-    front: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2)], stepTime: 0.45),
-    walkDown: NpcAnim(_kMaxSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.16),
-    walkUp: NpcAnim(_kMaxSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
-    walkLeft: NpcAnim(_kMaxSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.14),
-    standLeft: NpcAnim(_kMaxSheet, [(2, 0)]),
-    poses: [
-      NpcAnim(_kMaxSheet, [(1, 3)]),
-      NpcAnim(_kMaxSheet, [(2, 3)]),
-      NpcAnim(_kMaxSheet, [(3, 3)]),
-    ],
-    wave: NpcAnim(_kMaxSheet, [(0, 3)]),
-    walkSpeed: 22,
-  ),
-  'Felipe Belém': _studentSprite(
+  'Max': _npcSprite('max', walkSpeed: 22, restMin: 3, restMax: 8),
+  'Felipe Belém': _npcSprite(
     'felipe_belem',
     walkSpeed: 22,
     restMin: 3,
     restMax: 7,
   ),
-  'Silvio': NpcSpriteDef(
-    front: NpcAnim(_kSilvioSheet, [(0, 3), (3, 3)], stepTime: 0.6),
-    walkDown: NpcAnim(_kSilvioSheet, [(0, 1), (0, 0), (1, 1), (0, 0)], stepTime: 0.14),
-    walkUp: NpcAnim(_kSilvioSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
-    walkLeft: NpcAnim(_kSilvioSheet, [(0, 2), (1, 2), (2, 2), (1, 2)], stepTime: 0.14),
-    standLeft: NpcAnim(_kSilvioSheet, [(2, 0)]),
-    poses: [
-      NpcAnim(_kSilvioSheet, [(2, 3)]),
-      NpcAnim(_kSilvioSheet, [(3, 0)]),
-    ],
-    wave: NpcAnim(_kSilvioSheet, [(1, 3)]),
-    walkSpeed: 22,
-  ),
-  'Ilo': NpcSpriteDef(
-    front: NpcAnim(_kIloSheet, [(0, 0), (0, 2)], stepTime: 0.6),
-    walkDown: NpcAnim(_kIloSheet, [(0, 0), (0, 2)], stepTime: 0.16),
-    walkUp: NpcAnim(_kIloSheet, [(3, 1), (3, 0), (3, 2), (3, 0)], stepTime: 0.14),
-    walkLeft: NpcAnim(_kIloSheet, [(0, 1), (1, 1), (2, 1), (1, 1)], stepTime: 0.14),
-    standLeft: NpcAnim(_kIloSheet, [(2, 0)]),
-    poses: [
-      NpcAnim(_kIloSheet, [(1, 3)]),
-      NpcAnim(_kIloSheet, [(2, 3)]),
-      NpcAnim(_kIloSheet, [(3, 3)]),
-    ],
-    wave: const NpcAnim(_kIloSheet, [(0, 3)]),
-    walkSpeed: 22,
-  ),
-  'Ane Madjarian': _studentSprite('ane'),
-  'Bruno Mesquita': _studentSprite('bruno'),
-  'Camila Menezes': _studentSprite('camila'),
-  'Daniel Alves': _studentSprite('daniel_alves'),
-  'Daniel Lacerda': _studentSprite('daniel_lacerda'),
-  'Felipe Guerzoni': _studentSprite('felipe_guerzoni'),
-  'Gabriel Nogueira': _studentSprite('gabriel_nogueira'),
-  'Guilherme Zuim': _studentSprite('guilherme'),
-  'Hector Braz': _studentSprite('hector'),
-  'Isabel Cristina': _studentSprite('izabel'),
-  'Izadora Galarza': _studentSprite('izadora'),
-  'Kaiky França': _studentSprite('kaiky'),
-  'Kayky Marques': _studentSprite('kayky'),
-  'Lucas Coelho': _studentSprite('lucas_coelho'),
-  'Marcos Paulo': _studentSprite('marcos'),
-  'Mateus Procopio': _studentSprite('mateus_procopio'),
-  'Pedro Augusto': _studentSprite('pedro_augusto'),
-  'Pedro Italo': _studentSprite('pedro_italo'),
-  'Rafael Jardim': _studentSprite('rafael'),
-  'Raphael Jamil': _studentSprite('raphael_jamil'),
-  'Vitor Hugo': _studentSprite('vitin'),
-  'Arthur Victor': _studentSprite('arthur_victor'),
-  'Clarisse Assis': _studentSprite('clarisse_assis'),
-  'Daniel Gomes': _studentSprite('daniel_gomes'),
-  'Daniel Rocha': _studentSprite('daniel_rocha'),
-  'Daniel Santos': _studentSprite('daniel_santos'),
-  'Davi Martins': _studentSprite('davi_martins'),
-  'Diogo Cesario': _studentSprite('diogo_cesario'),
-  'Eduardo Borges': _studentSprite('eduardo_borges'),
-  'Eduardo Murta': _studentSprite('eduardo_murta'),
-  'Eduardo Viana': _studentSprite('eduardo_viana'),
-  'Flavio Magnani': _studentSprite('flavio_magnani'),
-  'Heitor Lima': _studentSprite('heitor_lima'),
-  'Julia Batista': _studentSprite('julia_batista'),
-  'Marcella Belchior': _studentSprite('marcella_belchior'),
-  'Maria Fernanda': _studentSprite('maria_fernanda_maro'),
-  'Mariana Temporini': _studentSprite('mariana_temporini'),
-  'Matheus Assis': _studentSprite('matheus_assis'),
-  'Michele Almeida': _studentSprite('michele_almeida'),
-  'Pedro Felix': _studentSprite('pedro_felix'),
-  'Pedro Mattar': _studentSprite('pedro_mattar'),
-  'Pedro Niess': _studentSprite('pedro_niess'),
-  'Raphael Dantas': _studentSprite('raphael_dantas'),
-  'Larissa Varella': _studentSprite('larissa_varella'),
-  'Matheus Magalhães': _studentSprite('matheus_magalhaes'),
-  'Yasmin Torres': _studentSprite('yasmin_torres'),
+  'Silvio': _npcSprite('silvio', walkSpeed: 22, restMin: 3, restMax: 8),
+  'Ilo': _npcSprite('ilo', walkSpeed: 22, restMin: 3, restMax: 8),
+  'Ane Madjarian': _npcSprite('ane'),
+  'Bruno Mesquita': _npcSprite('bruno'),
+  'Camila Menezes': _npcSprite('camila'),
+  'Daniel Alves': _npcSprite('daniel_alves'),
+  'Daniel Lacerda': _npcSprite('daniel_lacerda'),
+  'Felipe Guerzoni': _npcSprite('felipe_guerzoni'),
+  'Gabriel Nogueira': _npcSprite('gabriel_nogueira'),
+  'Guilherme Zuim': _npcSprite('guilherme'),
+  'Hector Braz': _npcSprite('hector'),
+  'Isabel Cristina': _npcSprite('izabel'),
+  'Izadora Galarza': _npcSprite('izadora'),
+  'Kaiky França': _npcSprite('kaiky'),
+  'Kayky Marques': _npcSprite('kayky'),
+  'Lucas Coelho': _npcSprite('lucas_coelho'),
+  'Marcos Paulo': _npcSprite('marcos'),
+  'Mateus Procopio': _npcSprite('mateus_procopio'),
+  'Pedro Augusto': _npcSprite('pedro_augusto'),
+  'Pedro Italo': _npcSprite('pedro_italo'),
+  'Rafael Jardim': _npcSprite('rafael'),
+  'Raphael Jamil': _npcSprite('raphael_jamil'),
+  'Vitor Hugo': _npcSprite('vitin'),
+  'Arthur Victor': _npcSprite('arthur_victor'),
+  'Clarisse Assis': _npcSprite('clarisse_assis'),
+  'Daniel Gomes': _npcSprite('daniel_gomes'),
+  'Daniel Rocha': _npcSprite('daniel_rocha'),
+  'Daniel Santos': _npcSprite('daniel_santos'),
+  'Davi Martins': _npcSprite('davi_martins'),
+  'Diogo Cesario': _npcSprite('diogo_cesario'),
+  'Eduardo Borges': _npcSprite('eduardo_borges'),
+  'Eduardo Murta': _npcSprite('eduardo_murta'),
+  'Eduardo Viana': _npcSprite('eduardo_viana'),
+  'Flavio Magnani': _npcSprite('flavio_magnani'),
+  'Heitor Lima': _npcSprite('heitor_lima'),
+  'Julia Batista': _npcSprite('julia_batista'),
+  'Marcella Belchior': _npcSprite('marcella_belchior'),
+  'Maria Fernanda': _npcSprite('maria_fernanda_maro'),
+  'Mariana Temporini': _npcSprite('mariana_temporini'),
+  'Matheus Assis': _npcSprite('matheus_assis'),
+  'Michele Almeida': _npcSprite('michele_almeida'),
+  'Pedro Felix': _npcSprite('pedro_felix'),
+  'Pedro Mattar': _npcSprite('pedro_mattar'),
+  'Pedro Niess': _npcSprite('pedro_niess'),
+  'Raphael Dantas': _npcSprite('raphael_dantas'),
+  'Larissa Varella': _npcSprite('larissa_varella'),
+  'Matheus Magalhães': _legacySprite('matheus_magalhaes'),
+  'Yasmin Torres': _legacySprite('yasmin_torres'),
 };
 
 /// Quantas fases de boss o jogador precisa concluir para cada aluno aparecer no campus.
