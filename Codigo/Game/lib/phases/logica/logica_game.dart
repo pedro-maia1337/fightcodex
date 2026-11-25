@@ -43,6 +43,7 @@ import 'logica_fx_config.dart';
 import 'logica_phase.dart';
 import 'world/bridge_arena.dart';
 import 'world/temple_arches_layer.dart';
+import 'world/temple_platform.dart';
 
 const BossHudPalette logicHudPalette = BossHudPalette(
   text: logicHudText,
@@ -274,18 +275,8 @@ class LogicaGame extends PhaseGame
       isFightActive: () =>
           director.started && !director.isDefeated && !player.controlsLocked,
       isVictory: () => director.isDefeated,
-      spawnProvider: (attempt) {
-        final half = LogicBridgeArena.centerWidth * 0.44;
-        final side = attempt.isEven ? 1.0 : -1.0;
-        return MobSpawnPoint(
-          position: Vector2(
-            LogicBridgeArena.centerX + side * LogicBridgeArena.centerWidth * 0.3,
-            logicFloorTop,
-          ),
-          minX: LogicBridgeArena.centerX - half,
-          maxX: LogicBridgeArena.centerX + half,
-        );
-      },
+      isSolidUnder: _mobHasFloor,
+      spawnProvider: _mobSpawnPoint,
     );
     await add(mobSpawner);
     // A arena já começa fechada e a vinheta da Sentinela abre a fase.
@@ -439,6 +430,60 @@ class LogicaGame extends PhaseGame
     if (refuge == null) return null;
     _checkpoint = refuge;
     return refuge;
+  }
+
+  /// Onde os Bugs de Sintaxe podem surgir: refúgios e pontes laterais.
+  /// O chão central é da Sentinela e fica de fora.
+  List<TemplePlatform> get _mobPlatforms => arena.platforms;
+
+  static const double _mobPlatformMargin = 26;
+
+  /// O mob continua de pé enquanto a ponte embaixo dele existir.
+  bool _mobHasFloor(Vector2 pos) => _mobPlatforms.any(
+    (p) =>
+        p.isSolid &&
+        pos.x >= p.position.x - 2 &&
+        pos.x <= p.position.x + p.size.x + 2 &&
+        (p.platformTopY - pos.y).abs() < 4,
+  );
+
+  /// Escolhe uma plataforma firme, sem mob, sem aviso de explosão e longe
+  /// do jogador (para o mob não nascer em cima dele).
+  MobSpawnPoint? _mobSpawnPoint(int attempt) {
+    bool occupied(TemplePlatform p) {
+      final pending = mobSpawner.pendingSpawn?.position;
+      final taken = [
+        for (final mob in mobSpawner.aliveMobs) mob.position,
+        ?pending,
+      ];
+      return taken.any(
+        (pos) =>
+            pos.x >= p.position.x - 2 &&
+            pos.x <= p.position.x + p.size.x + 2 &&
+            (p.platformTopY - pos.y).abs() < 4,
+      );
+    }
+
+    final free = _mobPlatforms
+        .where((p) => p.isSolid && !p.combatWarning && !occupied(p))
+        .toList();
+    if (free.isEmpty) return null;
+    double distance(TemplePlatform p) =>
+        (p.centerX - player.position.x).abs() +
+        (p.platformTopY - player.position.y).abs() * 0.5;
+    final far = free.where((p) => distance(p) > 240).toList();
+    final TemplePlatform chosen;
+    if (far.isNotEmpty) {
+      chosen = far[attempt % far.length];
+    } else {
+      free.sort((a, b) => distance(b).compareTo(distance(a)));
+      chosen = free.first;
+    }
+    return MobSpawnPoint(
+      position: Vector2(chosen.centerX, chosen.platformTopY),
+      minX: chosen.position.x + _mobPlatformMargin,
+      maxX: chosen.position.x + chosen.size.x - _mobPlatformMargin,
+    );
   }
 
   void _onRestart() {

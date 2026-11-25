@@ -199,7 +199,10 @@ abstract class _HammerAttack extends SentinelAttackRun {
       final reach = (wave.front.frontX - wave.origin) * wave.dir;
       while (wave.bursts.isNotEmpty && (wave.bursts.first - wave.origin) * wave.dir <= reach) {
         final x = wave.bursts.removeAt(0);
-        for (final y in ctx.arena.floorsAt(x)) {
+        final floors = ctx.arena.floorsAt(x);
+        // Nos vãos entre as plataformas não há o que estourar.
+        if (floors.isEmpty) continue;
+        for (final y in floors) {
           ctx.world.add(
             ctx.clips.make(
               LogicaClip.hammerShockwave,
@@ -333,9 +336,12 @@ class EqualsBugAttack extends _HammerAttack {
       ..show(program.lines, title: 'BUG!', active: 0)
       ..errorLine = 0
       ..write(EqualsBugProgram.variable, value);
-    final side = ctx.player.position.x < LogicBridgeArena.centerX ? -1.0 : 1.0;
+    // A runa fica na ponte baixa do lado do jogador (fora do chão central,
+    // que está fechado).
+    final left = ctx.player.position.x < LogicBridgeArena.centerX;
+    final bank = ctx.arena.banks[left ? 0 : 1].platforms.last;
     _rune = CodeRune(
-      position: Vector2(LogicBridgeArena.centerX + side * 175, 590),
+      position: Vector2(bank.centerX, bank.platformTopY - 60),
       label: '=',
       caption: 'GOLPEIE O =',
     );

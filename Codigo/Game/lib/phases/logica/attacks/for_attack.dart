@@ -12,6 +12,7 @@ import 'package:flame/components.dart';
 
 import '../boss/sentinel_config.dart';
 import '../code/code_programs.dart';
+import '../fx/attack_fx.dart';
 import '../fx/logic_fx.dart';
 import '../fx/logica_clips.dart';
 import '../fx/projectile_fx.dart';
@@ -49,11 +50,13 @@ class ForAttack extends SentinelAttackRun {
   /// Um orbe por ponte; o da ponte `i` acende na volta `i`.
   final List<ForOrb?> _orbs = List.filled(5, null);
 
-  Vector2 _orbAt(int bridge) {
-    final b = context.arena.bridges[bridge];
-    final x = bridge == 2 ? b.centerX - 130 : b.centerX;
-    return Vector2(x, 480);
-  }
+  /// A zona de perigo de cada ponte acesa (some na explosão).
+  final List<BridgeDangerZone?> _zones = List.filled(5, null);
+
+  /// Tempo de voo do tiro do canhão até o orbe.
+  static const double _shotFlight = 0.14;
+
+  Vector2 _orbAt(int bridge) => context.arena.bridges[bridge].orbPosition;
 
   double _explodeAt(int k) => lead + k * forBeat;
 
@@ -128,24 +131,62 @@ class ForAttack extends SentinelAttackRun {
       ..activeLine = 1;
     ctx.arena.numbers[bridge].highlight = 1;
     ctx.arena.warnBridges([bridge], true);
-    _orbs[bridge]?.light(forOrbLight);
-    ctx.audio
-      ..forTick(k)
-      ..orbIgnite();
-    // A Sentinela dispara o canhão na direção da ponte da vez.
+    ctx.audio.forTick(k);
+    // A Sentinela dispara o canhão na direção da ponte da vez: o tiro voa
+    // até o orbe e só então ele acende.
     ctx.boss
       ..faceTowards(_orbAt(bridge).x)
       ..hold(SentinelSheet.forCast, 2);
+    final cannon = ctx.boss.cannonPosition;
+    final orbAt = _orbAt(bridge);
+    ctx.camera.punch(
+      -(orbAt - cannon).normalized(),
+      amount: 3 * logicFeedbackScale,
+      duration: 0.12,
+    );
+    final fight = ctx.arena.bridges[bridge];
+    final zone = BridgeDangerZone(
+      area: fight.blastArea,
+      floors: _floorsAt(fight.centerX),
+      duration: forOrbLight,
+      labelX: orbAt.x,
+      barY: orbAt.y + 46,
+    );
+    _zones[bridge] = zone;
     ctx.world
       ..add(
         MuzzleFlash(
-          position: ctx.boss.cannonPosition,
-          direction: _orbAt(bridge) - ctx.boss.cannonPosition,
+          position: cannon,
+          direction: orbAt - cannon,
           color: logicCyan,
-          radius: 34,
+          radius: 40,
         ),
       )
-      ..add(Tracer(from: ctx.boss.cannonPosition, to: _orbAt(bridge)));
+      ..add(zone)
+      ..add(
+        CannonShot(
+          from: cannon,
+          to: orbAt,
+          flight: _shotFlight,
+          onArrive: () {
+            if (done) return;
+            _orbs[bridge]?.light(forOrbLight - _shotFlight);
+            ctx.audio.orbIgnite();
+            ctx.world
+              ..add(GlowPulse(position: orbAt, color: logicCyanHot, radius: 70, duration: 0.25))
+              ..add(
+                CodeGlyph(
+                  position: orbAt - Vector2(0, 30),
+                  text: 'i = $bridge',
+                  color: logicAmberHot,
+                  fontSize: 14,
+                  rise: 34,
+                  duration: 0.6,
+                ),
+              );
+          },
+        ),
+      );
     ctx.boss.add(
       TimerComponent(
         period: 0.2,
@@ -163,11 +204,15 @@ class ForAttack extends SentinelAttackRun {
     final fight = ctx.arena.bridges[bridge];
     _orbs[bridge]?.explode();
     _orbs[bridge] = null;
+    _zones[bridge]?.removeFromParent();
+    _zones[bridge] = null;
     ctx.arena.warnBridges([bridge], false);
     ctx.audio.orbExplode();
+    ctx.time.hitStop(0.03);
     ctx.camera
-      ..shake(amplitude: 4 * logicFeedbackScale, duration: 0.22)
-      ..kickZoom(amount: 0.015, duration: 0.2);
+      ..shake(amplitude: 6 * logicFeedbackScale, duration: 0.28)
+      ..punch(Vector2(0, 1), amount: 5 * logicFeedbackScale, duration: 0.2)
+      ..kickZoom(amount: 0.02, duration: 0.22);
     // O orbe mergulha na ponte (um feixe até o chão) e colunas de luz
     // sobem ao longo dela inteira, nas duas rotas, do centro para as
     // pontas, com tamanhos e lados variados para não parecer carimbo.
@@ -199,26 +244,34 @@ class ForAttack extends SentinelAttackRun {
         );
       }
     }
+    // O orbe mergulha: um feixe do orbe até o piso mais baixo da ponte e
+    // uma onda de choque que corre pela ponte inteira.
+    final floors = _floorsAt(area.center.dx);
+    final lowest = floors.reduce(math.max);
     ctx.world
+      ..add(OrbStrikeBeam(x: orbAt.x, top: orbAt.y, bottom: lowest + 4))
       ..add(
-        Tracer(
-          from: orbAt,
-          to: Vector2(orbAt.x, _floorsAt(orbAt.x).first),
-          color: logicAmber,
-          duration: 0.18,
-        ),
-      )
-      ..add(
-        GlowPulse(position: orbAt, color: logicAmberHot, radius: 130, duration: 0.4),
+        GlowPulse(position: orbAt, color: logicAmberHot, radius: 150, duration: 0.4),
       )
       ..add(
         DebrisBurst(
           position: Vector2(area.center.dx, _floorsAt(area.center.dx).first - 4),
           groundY: _floorsAt(area.center.dx).first,
-          count: 7,
-          speed: 300,
+          count: 9,
+          speed: 340,
         ),
       );
+    for (final y in floors) {
+      ctx.world.add(
+        ShockRing(
+          position: Vector2(area.center.dx, y + 2),
+          color: logicAmberHot,
+          width: area.width + 60,
+          height: 34,
+          duration: 0.4,
+        ),
+      );
+    }
     if (area.overlaps(ctx.playerBody)) {
       hurt('orbe do for', ctx.player.position.x < fight.centerX ? -1 : 1);
     }
@@ -249,6 +302,10 @@ class ForAttack extends SentinelAttackRun {
       orb?.vanish();
     }
     _orbs.fillRange(0, 5, null);
+    for (final zone in _zones) {
+      zone?.removeFromParent();
+    }
+    _zones.fillRange(0, 5, null);
     context.arena.clearWarnings();
     context.boss.charge = 0;
   }

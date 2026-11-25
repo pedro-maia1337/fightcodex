@@ -807,6 +807,14 @@ class CartographerDirector extends Component {
     presentation.playerVertex = archipelago.standingIsland;
     if (player.isOnGround) _gustArmed = true;
 
+    // Os mobs batem direto no Player, sem passar por [_hurtPlayer]: se um
+    // deles zerar a vida, ninguém avisaria o diretor e a luta travaria.
+    if (player.isDefeated &&
+        _stage != CartographerStage.defeated &&
+        _stage != CartographerStage.victory) {
+      _enterDefeated();
+    }
+
     switch (_stage) {
       case CartographerStage.cinematic:
         _timer -= dt;

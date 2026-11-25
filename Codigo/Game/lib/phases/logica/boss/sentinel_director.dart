@@ -45,6 +45,9 @@ enum SentinelStage {
   cinematic,
   attack,
   exposed,
+
+  /// Fim do repouso: o golpe que expulsa o jogador da plataforma dela.
+  repel,
   recover,
   actBreak,
   defeated,
@@ -91,6 +94,7 @@ class SentinelDirector extends Component {
   /// O ato [index] começou (o jogo troca o céu).
   final void Function(int index)? onActChanged;
   final math.Random random;
+
 
   late final SentinelSwordCombat sword = SentinelSwordCombat(
     world: world,
@@ -358,9 +362,9 @@ class SentinelDirector extends Component {
     // Cada programa começa com a Memória limpa (só as variáveis dele).
     board.clear();
     _attackKind = kind;
-    _frameArena(
-      wide: kind == SentinelAttack.forLoop || kind == SentinelAttack.fury,
-    );
+    // Tomada aberta quando o jogador precisa ver a arena inteira: as cinco
+    // pontes do `for` e o alvo que quebra o `while` (cristal, runa).
+    _frameArena(wide: kind != null && kind != SentinelAttack.ifElse);
     _attack = run..onFinished = _onAttackFinished;
     _shieldHintShown = false;
     _stage = SentinelStage.attack;
@@ -438,6 +442,7 @@ class SentinelDirector extends Component {
   /// pausa, vem o fim do ato.
   void _onActBroken() {
     _cancelAttack();
+    _pushOffPlatform();
     _stage = SentinelStage.actBreak;
     _timer = sentinelActBreakPause;
     board.clearCode();
@@ -509,7 +514,9 @@ class SentinelDirector extends Component {
       sword.deflect();
       audio.deflect();
       final away = player.position.x < boss.position.x ? -1.0 : 1.0;
-      player.position.x += away * sentinelDeflectRecoil;
+      // O tranco não pode jogar o jogador para fora da arena fechada.
+      player.position.x = (player.position.x + away * sentinelDeflectRecoil)
+          .clamp(LogicBridgeArena.fightLeft + 20, LogicBridgeArena.fightRight - 20);
       if (_stage == SentinelStage.attack && !_shieldHintShown) {
         _shieldHintShown = true;
         hud.announce(_deflectHint());
@@ -535,6 +542,129 @@ class SentinelDirector extends Component {
   }
 
   bool _shieldHintShown = false;
+
+  // ---------------------------------------------------------------------------
+  // Repulsão: o fim do repouso
+  // ---------------------------------------------------------------------------
+
+  double _repelClock = 0;
+  bool _repelled = false;
+
+  /// O repouso acabou: ela ergue o martelo e retoma a plataforma.
+  void _startRepel() {
+    _stage = SentinelStage.repel;
+    _repelClock = 0;
+    _repelled = false;
+    _attackKind = null;
+    board
+      ..clearCode()
+      ..title = 'TERMINAL';
+    boss
+      ..faceTowards(player.position.x)
+      ..hold(SentinelSheet.ifElse, 0);
+    audio.hammerWindup();
+    if (playerOnBossFloor) {
+      hud.announce('SAIA DA PLATAFORMA!');
+    }
+    world.add(
+      ShockRing(
+        position: Vector2(boss.position.x, logicFloorTop),
+        color: logicCyan,
+        width: LogicBridgeArena.centerWidth,
+        height: 40,
+        duration: sentinelRepelWindup,
+      ),
+    );
+  }
+
+  void _tickRepel(double dt) {
+    _repelClock += dt;
+    if (!_repelled) {
+      boss.charge = (_repelClock / sentinelRepelWindup).clamp(0.0, 1.0);
+      if (_repelClock >= sentinelRepelWindup - 0.18) {
+        boss.hold(SentinelSheet.ifElse, 1);
+      }
+      if (_repelClock >= sentinelRepelWindup) _repelSlam();
+      return;
+    }
+    if (_repelClock >= sentinelRepelWindup + sentinelRepelAfter) {
+      _recover(sentinelAttackGap * 0.6);
+    }
+  }
+
+  /// O martelo bate no chão dela: uma onda que só empurra (sem dano).
+  void _repelSlam() {
+    _repelled = true;
+    boss
+      ..charge = 0
+      ..hold(SentinelSheet.ifElse, 2);
+    audio.hammerImpact();
+    time.hitStop(0.05);
+    cameraDirector
+      ..shake(amplitude: 6 * logicFeedbackScale, duration: 0.35)
+      ..punch(Vector2(0, 1), amount: 6 * logicFeedbackScale, duration: 0.25);
+    final foot = Vector2(boss.position.x, logicFloorTop);
+    world
+      ..add(GlowPulse(position: foot, color: logicCyanHot, radius: 190, squash: 0.45, duration: 0.35))
+      ..add(
+        ShockRing(
+          position: foot,
+          color: logicCyanHot,
+          width: LogicBridgeArena.centerWidth + 80,
+          height: 56,
+          duration: 0.45,
+        ),
+      )
+      ..add(DebrisBurst(position: foot - Vector2(0, 4), groundY: logicFloorTop, count: 10));
+    boss.add(
+      TimerComponent(
+        period: 0.2,
+        removeOnFinish: true,
+        onTick: () {
+          if (boss.sheet == SentinelSheet.ifElse) boss.hold(SentinelSheet.ifElse, 3);
+        },
+      ),
+    );
+    _pushOffPlatform();
+  }
+
+  /// O jogador está no chão central (de pé ou no ar logo acima dele).
+  bool get playerOnBossFloor {
+    final p = player.position;
+    return (p.x - LogicBridgeArena.centerX).abs() <=
+            LogicBridgeArena.centerWidth / 2 &&
+        p.y <= logicFloorTop + 30;
+  }
+
+  /// Arremessa o jogador do chão dela para longe: o refúgio do lado em
+  /// que ele está (ou a ponte, se o refúgio tiver caído). Não fere: é o
+  /// empurrão da onda da Árvore, mas num arco alto que sempre pousa em
+  /// chão firme. Devolve se arremessou.
+  bool _pushOffPlatform() {
+    if (!playerOnBossFloor || player.isDefeated || player.isRespawning) {
+      return false;
+    }
+    final left = player.position.x < LogicBridgeArena.centerX;
+    final side = left ? 0 : 1;
+    final landing = [
+      arena.refuges[side],
+      ...arena.banks[side].platforms.reversed,
+    ].firstWhere((p) => p.isSolid, orElse: () => arena.refuges[side]);
+    player.launchTo(
+      Vector2(landing.centerX, landing.platformTopY),
+      rise: sentinelRepelRise,
+    );
+    world.add(
+      SparkBurst(
+        position: player.position - Vector2(0, 40),
+        color: logicCyan,
+        hotColor: logicCyanHot,
+        count: 12,
+        speed: 240,
+      ),
+    );
+    return true;
+  }
 
   String _deflectHint() => switch (_attackKind) {
     SentinelAttack.whileCrystal => 'golpeie o cristal laranja',
@@ -679,6 +809,7 @@ class SentinelDirector extends Component {
   @override
   void update(double dt) {
     super.update(dt);
+    _watchdog();
     if (_stage != SentinelStage.waiting &&
         _stage != SentinelStage.victory &&
         _stage != SentinelStage.attack) {
@@ -704,7 +835,9 @@ class SentinelDirector extends Component {
         break;
       case SentinelStage.exposed:
         _timer -= dt;
-        if (_timer <= 0) _recover(sentinelAttackGap);
+        if (_timer <= 0) _startRepel();
+      case SentinelStage.repel:
+        _tickRepel(dt);
       case SentinelStage.recover:
         _timer -= dt;
         if (_timer <= 0) {
@@ -722,6 +855,32 @@ class SentinelDirector extends Component {
         if (_timer <= 0) _restart();
       case SentinelStage.victory:
         _tickVictory(dt);
+    }
+  }
+
+  /// Rede de segurança contra a luta travada:
+  /// - o jogador pode zerar a vida por fora do diretor (os mobs batem
+  ///   direto no Player): sem isso o ataque se cancela sozinho, ninguém
+  ///   avisa o diretor e a Sentinela fica parada na pose do golpe;
+  /// - um ataque que terminou sem chamar [onFinished] (cancelado por
+  ///   dentro) não pode deixar o diretor esperando para sempre.
+  void _watchdog() {
+    if (fighting && _stage != SentinelStage.cinematic && player.isDefeated) {
+      _enterDefeated();
+      return;
+    }
+    if (_stage == SentinelStage.attack) {
+      final run = _attack;
+      if (run == null || run.done) {
+        _attack = null;
+        if (_finale) {
+          _recover(equalsBugRetryPause * 0.5);
+        } else if (actBroken) {
+          _onActBroken();
+        } else {
+          _recover(sentinelAttackGap);
+        }
+      }
     }
   }
 
@@ -786,7 +945,12 @@ class SentinelDirector extends Component {
   void debugNextAttack(SentinelAttack kind) {
     if (!fighting || _finale) return;
     _forced = kind;
-    if (_stage == SentinelStage.recover || _stage == SentinelStage.exposed) {
+    if (_stage == SentinelStage.exposed || _stage == SentinelStage.repel) {
+      _pushOffPlatform();
+    }
+    if (_stage == SentinelStage.recover ||
+        _stage == SentinelStage.exposed ||
+        _stage == SentinelStage.repel) {
       _timer = 0;
       _stage = SentinelStage.recover;
     }

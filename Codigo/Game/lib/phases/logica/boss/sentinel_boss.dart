@@ -96,6 +96,9 @@ class SentinelBoss extends PositionComponent {
     _step = step;
     _loop = loop;
     _held = null;
+    // Uma pose nova cancela a volta ao "stunned" de um golpe antigo (senão
+    // o próximo `hurt` do fim de ato terminaria preso no stunned).
+    _returnToStun = false;
   }
 
   /// Respira (idle em loop).
@@ -112,6 +115,7 @@ class SentinelBoss extends PositionComponent {
 
   /// Fixa o quadro [index] de [sheet].
   void hold(SentinelSheet sheet, int index) {
+    _returnToStun = false;
     _sheet = sheet;
     _frame = index.clamp(0, sheet.frames - 1);
     _held = _frame;

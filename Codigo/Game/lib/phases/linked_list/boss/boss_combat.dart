@@ -205,13 +205,13 @@ const PhaseCadence cadenceFase1 = PhaseCadence(
   canChainRemoveThenInsert: false,
 );
 
-/// Phase 2 — "~30% mais rápido", up to two (non-adjacent) holes, and
+/// Phase 2 — "~22% mais rápido", up to two (non-adjacent) holes, and
 /// insertions chained twice in a row.
 ///
-/// 0.7x is that 30%, applied uniformly to both the telegraph and the
-/// interval so the *shape* of the beat is preserved and only its tempo
-/// moves: 1.2 -> 0.84, 1.5 -> 1.05, 4.2 -> 2.94.
-const double phase2SpeedFactor = 0.7;
+/// 0.78x, applied uniformly to both the telegraph and the interval so the
+/// *shape* of the beat is preserved and only its tempo moves:
+/// 1.2 -> 0.936, 1.5 -> 1.17, 4.2 -> 3.276. (Era 0.7; suavizado.)
+const double phase2SpeedFactor = 0.78;
 const PhaseCadence cadenceFase2 = PhaseCadence(
   telegraphMin: 1.2 * phase2SpeedFactor,
   telegraphMax: 1.5 * phase2SpeedFactor,
@@ -223,11 +223,12 @@ const PhaseCadence cadenceFase2 = PhaseCadence(
 
 /// Phase 3 — maximum cadence, and `RemoverNo -> InserirNo` back to back.
 ///
-/// 0.55x of the phase-1 numbers: 1.2 -> 0.66, 1.5 -> 0.825, 4.2 -> 2.31.
+/// 0.64x of the phase-1 numbers: 1.2 -> 0.768, 1.5 -> 0.96, 4.2 -> 2.688.
+/// (Era 0.55; suavizado para o ato final não ficar punitivo demais.)
 /// The telegraph stays above the ~0.5s floor below which a wind-up stops
 /// being readable at all, which is the point past which "faster" would
 /// become "unfair" rather than "harder".
-const double phase3SpeedFactor = 0.55;
+const double phase3SpeedFactor = 0.64;
 const PhaseCadence cadenceFase3 = PhaseCadence(
   telegraphMin: 1.2 * phase3SpeedFactor,
   telegraphMax: 1.5 * phase3SpeedFactor,
@@ -427,12 +428,12 @@ const double brasaAlertLead = 0.35;
 /// percorre antes de dar a volta.
 double ponteiroSoltoSpeed(BossPhase phase) => switch (phase) {
       BossPhase.fase1 => 620,
-      BossPhase.fase2 => 720,
-      BossPhase.fase3 => 820,
+      BossPhase.fase2 => 680,
+      BossPhase.fase3 => 750,
     };
 
 double ponteiroSoltoAlcanceSlots(BossPhase phase) => switch (phase) {
       BossPhase.fase1 => 2.2,
-      BossPhase.fase2 => 2.8,
-      BossPhase.fase3 => 3.4,
+      BossPhase.fase2 => 2.6,
+      BossPhase.fase3 => 3.0,
     };

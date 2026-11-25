@@ -1,4 +1,6 @@
 import 'dart:developer' as developer;
+
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'dart:math' as math;
 import 'dart:ui' show Canvas, Color, FilterQuality, Paint;
 
@@ -399,9 +401,11 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   @override
   void update(double dt) {
-    // Limita o passo de física para evitar que picos de lag no mobile façam
-    // o jogador atravessar plataformas finas (como os vagões) sem colidir.
-    final step = math.min(dt, 1 / 45);
+    // Limita o passo de física em picos de lag. O atravessar plataformas
+    // finas é resolvido pelo hitbox varrido ([_sweepFeetHitbox]); o limite
+    // fica igual ao das arenas (1/30) para o jogador não andar mais devagar
+    // que o boss e os projéteis quando o celular roda abaixo de 45fps.
+    final step = math.min(dt, 1 / 30);
     super.update(step);
     dt = step;
 
@@ -570,6 +574,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       onSupportLost?.call(lost);
     }
 
+    final footYBefore = position.y;
     if (airDash) {
       _verticalVelocity = 0;
     } else {
@@ -580,6 +585,7 @@ class Player extends PositionComponent with CollisionCallbacks {
       _verticalVelocity += gravity * dt;
       position.y += _verticalVelocity * dt;
     }
+    _sweepFeetHitbox(position.y - footYBefore);
 
     if (position.y > deathZoneY) {
       onPlayerDeath();
@@ -829,10 +835,12 @@ class Player extends PositionComponent with CollisionCallbacks {
 
   /// Fires when the player falls past [deathZoneY]: log, hook, reset.
   void onPlayerDeath() {
-    developer.log(
-      'Player died (fell past deathZone.y=$deathZoneY at y=${position.y})',
-      name: 'Player',
-    );
+    if (kDebugMode) {
+      developer.log(
+        'Player died (fell past deathZone.y=$deathZoneY at y=${position.y})',
+        name: 'Player',
+      );
+    }
 
     final resetsBefore = _combatResets;
     onDeath?.call();
@@ -919,6 +927,20 @@ class Player extends PositionComponent with CollisionCallbacks {
     _onLandingFx(impactSpeed);
   }
 
+  /// Colisão contínua na queda: o hitbox dos pés (10px) é esticado para
+  /// cima pelo quanto o jogador caiu neste passo, cobrindo todo o trajeto
+  /// desde a posição anterior. Sem isso, numa queda rápida (pulo duplo,
+  /// arremesso do InserirNo, frame lento no mobile) os pés avançam mais que
+  /// os 20px de sobreposição possível (10px do pé + 10px do vagão) e
+  /// "pulam" por cima do colisor do vagão sem nunca o tocar.
+  void _sweepFeetHitbox(double fallDelta) {
+    if (!isLoaded) return;
+    final height = playerHitboxHeight + math.max(0.0, fallDelta);
+    if (_feetHitbox.size.y != height) {
+      _feetHitbox.size.y = height;
+    }
+  }
+
   /// Pushes the feet hitbox out of [wall] horizontally and ends any dash.
   void _resolveWall(ArenaWall wall) {
     final rect = wall.hitbox.toAbsoluteRect();
@@ -992,14 +1014,19 @@ class Player extends PositionComponent with CollisionCallbacks {
     if (reason != 'queda' && PlayerCombatBonuses.instance.consumeShieldHit()) {
       _invulnerableRemaining = playerInvulnerabilityDuration;
       _damageFlashElapsed = 0;
-      developer.log('shield absorbed $amount damage ($reason)', name: 'Player');
+      if (kDebugMode) {
+        developer.log('shield absorbed $amount damage ($reason)',
+            name: 'Player');
+      }
       return false;
     }
 
     hp = math.max(0, hp - amount);
     _invulnerableRemaining = playerInvulnerabilityDuration;
     _damageFlashElapsed = 0;
-    developer.log('took $amount damage ($reason) -> hp $hp', name: 'Player');
+    if (kDebugMode) {
+      developer.log('took $amount damage ($reason) -> hp $hp', name: 'Player');
+    }
     onDamaged?.call(reason, hp);
     return true;
   }

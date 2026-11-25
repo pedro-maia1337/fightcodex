@@ -205,7 +205,13 @@ class ForProgram {
         ),
       };
       final count = program.indices.length;
-      if (count >= 2 && count <= bridgeCount - 1) return program;
+      // A ponte 2 é o chão da Sentinela (fechado durante os ataques): tem
+      // de sobrar outra ponte segura.
+      if (count >= 2 &&
+          count <= bridgeCount - 1 &&
+          program.safe.any((b) => b != 2)) {
+        return program;
+      }
     }
     return const ForProgram(variant: ForVariant.counted, start: 0, n: 3);
   }

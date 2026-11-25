@@ -1,10 +1,24 @@
 import 'dart:math' as math;
-import 'dart:ui' show Canvas, Color, Paint, PaintingStyle, Rect;
+import 'dart:ui'
+    show
+        BlendMode,
+        Canvas,
+        Color,
+        ColorFilter,
+        Offset,
+        Paint,
+        PaintingStyle,
+        RRect,
+        Radius,
+        Rect,
+        Shadow,
+        StrokeCap;
 
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/sprite.dart';
+import 'package:flame/text.dart';
 
 import '../../hub/phone/hub_shop.dart';
 import '../player/player.dart';
@@ -20,7 +34,9 @@ class MobSpec {
     this.moveSpeed = 82,
     this.chaseSpeed = 112,
     this.aggroRange = 360,
-    this.attackRange = 86,
+    this.strikeReach = 74,
+    this.earlyStrikeReach,
+    this.attackWindup = 0.32,
     this.attackDamage = 1,
     this.contactDamage = 1,
     this.attackCooldown = 1.65,
@@ -29,6 +45,9 @@ class MobSpec {
     this.hitboxWidth = 54,
     this.hitboxHeight = 62,
     this.accentColor = const Color(0xFFFF6B35),
+    this.bottomPadNative = 56,
+    this.hoverBob = 14,
+    this.showAura = false,
   });
 
   final String id;
@@ -41,7 +60,18 @@ class MobSpec {
   final double moveSpeed;
   final double chaseSpeed;
   final double aggroRange;
-  final double attackRange;
+
+  /// Até onde o golpe chega, a partir do centro do mob, em pixels da arte
+  /// (256 px por quadro). Medido no quadro mais esticado do `attack_east`.
+  final double strikeReach;
+
+  /// Alcance no 1º quadro do golpe (o 2º da folha), quando a arte ainda não
+  /// esticou tudo. Sem valor, vale o mesmo [strikeReach] nos dois quadros.
+  final double? earlyStrikeReach;
+
+  /// Tempo em que o mob "carrega" o golpe (piscando em vermelho) antes de
+  /// atacar — a janela para o jogador reagir.
+  final double attackWindup;
   final int attackDamage;
   final int contactDamage;
   final double attackCooldown;
@@ -50,6 +80,22 @@ class MobSpec {
   final double hitboxWidth;
   final double hitboxHeight;
   final Color accentColor;
+
+  /// Linha vazia (px da arte) entre a base do desenho e a base do quadro:
+  /// alinha os "pés" (ou a base do corpo flutuante) com a posição do mob.
+  final double bottomPadNative;
+
+  /// Amplitude do flutuar (só para [floating]).
+  final double hoverBob;
+
+  /// Anel pulsante com arestas partidas atrás do mob (o "vértice isolado").
+  final bool showAura;
+
+  /// Alcance do golpe em unidades do mundo.
+  double get worldReach => strikeReach * displayScale;
+
+  /// Alcance do 1º quadro de golpe em unidades do mundo.
+  double get earlyWorldReach => (earlyStrikeReach ?? strikeReach) * displayScale;
 }
 
 /// Especificações dos 4 mobs secundários do jogo (vida escala conforme o avanço das fases).
@@ -60,6 +106,7 @@ const MobSpec kNoCorrompidoSpec = MobSpec(
   maxHp: 5,
   moveSpeed: 76,
   chaseSpeed: 105,
+  strikeReach: 72,
   displayScale: 0.92,
   accentColor: Color(0xFFC084FC),
 );
@@ -71,21 +118,33 @@ const MobSpec kFolhaOrfaSpec = MobSpec(
   maxHp: 6,
   moveSpeed: 88,
   chaseSpeed: 122,
+  strikeReach: 54,
   displayScale: 0.92,
   accentColor: Color(0xFFFF6B35),
 );
 
+/// Alcance medido na arte (`attack_east.png`, centro do quadro = 128):
+/// o quadro 2 chega a +76 px e o quadro 3 (o mais esticado) a +110 px.
+/// A base do corpo fica ~72 px acima da base do quadro.
 const MobSpec kVerticeIsoladoSpec = MobSpec(
   id: 'vertice_isolado',
   displayName: 'Vértice Isolado',
   assetDir: 'phases/grafos/mobs/vertice_isolado/',
   maxHp: 7,
-  moveSpeed: 96,
-  chaseSpeed: 130,
-  aggroRange: 440,
-  attackRange: 92,
+  moveSpeed: 84,
+  chaseSpeed: 118,
+  aggroRange: 360,
+  strikeReach: 106,
+  earlyStrikeReach: 74,
+  attackWindup: 0.36,
+  attackCooldown: 1.8,
   displayScale: 0.95,
   floating: true,
+  hitboxWidth: 60,
+  hitboxHeight: 64,
+  bottomPadNative: 72,
+  hoverBob: 9,
+  showAura: true,
   accentColor: Color(0xFF38BDF8),
 );
 
@@ -95,8 +154,12 @@ const MobSpec kBugSintaxeSpec = MobSpec(
   assetDir: 'phases/logica/mobs/bug_sintaxe/',
   hasIdleSheet: false,
   maxHp: 4,
-  moveSpeed: 84,
-  chaseSpeed: 118,
+  moveSpeed: 70,
+  chaseSpeed: 104,
+  aggroRange: 320,
+  strikeReach: 76,
+  attackWindup: 0.36,
+  attackCooldown: 1.8,
   displayScale: 0.9,
   accentColor: Color(0xFF2DD4BF),
 );
@@ -112,12 +175,58 @@ class MobSpawnPoint {
     required this.position,
     required this.minX,
     required this.maxX,
+    this.platform,
+    this.groundY,
   });
 
   final Vector2 position;
   final double minX;
   final double maxX;
+
+  /// Plataforma que se move (ex.: ilhas em órbita): o mob vai junto com ela
+  /// e some se ela deixar de ser sólida ([PlayerPlatform.isSolid]).
+  final PositionComponent? platform;
+
+  /// Altura do chão embaixo do ponto (para a sombra e o aviso de um mob
+  /// flutuante). Sem valor, usa [position].y ou o topo da [platform].
+  final double? groundY;
+
+  double get telegraphY =>
+      groundY ??
+      switch (platform) {
+        final PlayerPlatform p => p.platformTopY,
+        _ => position.y,
+      };
+
+  /// O mesmo ponto deslocado por [delta] (a plataforma andou).
+  MobSpawnPoint shifted(Vector2 delta) => MobSpawnPoint(
+        position: position + delta,
+        minX: minX + delta.x,
+        maxX: maxX + delta.x,
+        platform: platform,
+        groundY: groundY == null ? null : groundY! + delta.y,
+      );
 }
+
+/// Corpo do jogador usado para o mob acertar: um retângulo dos pés até a
+/// altura do peito, mais estreito que o sprite (só acerta se encostar).
+const double _playerBodyHalfWidth = 17;
+const double _playerBodyHeight = 82;
+
+/// Duração das fases do ataque (a animação tem 6 quadros de 0.085 s).
+const double _attackStepTime = 0.085;
+const double _attackAnimDuration = _attackStepTime * 6;
+
+/// Quadros 2 e 3 são os do golpe esticado: só neles o ataque machuca.
+const double _strikeStart = _attackStepTime * 2;
+const double _strikeEnd = _attackStepTime * 4;
+
+const double _spawnIntroDuration = 0.5;
+const double _hurtDuration = 0.3;
+const double _hitFlashDuration = 0.12;
+const double _hitStopDuration = 0.06;
+const double _deathAnimDuration = 0.54;
+const double _deathFadeDuration = 0.4;
 
 /// Boss secundário que patrulha a arena, persegue o jogador, ataca e pode ser
 /// derrotado com a espada.
@@ -130,23 +239,36 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     required this.maxX,
     this.isSolidUnder,
     this.onDefeated,
+    this.platform,
+    double? groundY,
     int priority = 2,
   })  : hp = spec.maxHp,
         _baseY = position.y,
+        _groundY = groundY,
+        _hpShown = spec.maxHp.toDouble(),
+        _hpGhost = spec.maxHp.toDouble(),
+        _floatPhase = _rng.nextDouble() * math.pi * 2,
         super(position: position, anchor: Anchor.bottomCenter, priority: priority);
+
+  static final math.Random _rng = math.Random();
 
   final MobSpec spec;
   final Player player;
-  final double minX;
-  final double maxX;
 
-  /// Opcional: verifica se o chão abaixo do mob continua sólido (ex: vagões da
-  /// lista encadeada). Se retornar `false`, o mob se dissolve.
+  /// Limites da patrulha (andam junto com a [platform], se houver).
+  double minX;
+  double maxX;
+
+  /// Plataforma em movimento que carrega o mob (ex.: ilha em órbita).
+  final PositionComponent? platform;
+  Vector2? _platformLast;
+
+  /// Opcional: verifica se o chão abaixo do mob continua sólido (ex: pontes
+  /// que explodem). Se retornar `false`, o mob se dissolve.
   final bool Function(Vector2 pos)? isSolidUnder;
   final void Function(PhaseMob mob)? onDefeated;
 
   static const double _frameSize = 256;
-  static const double _bottomPadNative = 56;
 
   int hp;
   bool get isDead => _state == MobState.death || hp <= 0;
@@ -154,26 +276,68 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
   MobState _state = MobState.run;
   MobState get state => _state;
 
+  /// Ainda surgindo: não se move nem causa dano.
+  bool get isSpawning => _spawnTimer > 0;
+
+  /// Carregando o golpe (antes da animação de ataque começar).
+  bool get isWindingUp => _state == MobState.attack && _attackElapsed < spec.attackWindup;
+
   int _facing = 1; // 1 = direita (east), -1 = esquerda (west)
   int _patrolDir = 1;
   double _stateTimer = 0;
-  double _attackCooldown = 0.8;
+  double _attackElapsed = 0;
+  double _attackCooldown = 1.0;
   double _contactCooldown = 0;
   double _knockbackVx = 0;
-  double _floatPhase = 0;
+  double _floatPhase;
+  double _hoverOffset = 0;
+  double _lean = 0;
+  double _turnPop = 0;
+  double _fallVy = 0;
+  double _auraClock = 0;
+  double? _groundY;
+  double _spawnTimer = _spawnIntroDuration;
+  double _hitFlash = 0;
+  double _hitStop = 0;
+  double _squash = 0;
+  double _deathFade = 0;
+  double _barFlash = 0;
+  double _hpShown;
+  double _hpGhost;
+  double _ghostDelay = 0;
   bool _attackHitDealt = false;
-  final double _baseY;
+  double _baseY;
 
   late final SpriteAnimationComponent _visual;
   late final RectangleHitbox _hitbox;
   final Map<MobState, SpriteAnimation> _animations = {};
 
-  final Paint _hpBgPaint = Paint()..color = const Color(0xCC0A101E);
+  final Paint _hpBgPaint = Paint()..color = const Color(0xE60A101E);
   final Paint _hpBorderPaint = Paint()
-    ..color = const Color(0xCCFFFFFF)
+    ..color = const Color(0xFFFFFFFF)
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.5;
+    ..strokeWidth = 1.2;
+  final Paint _hpGhostPaint = Paint()..color = const Color(0xFFFFE4A0);
+  final Paint _hpTickPaint = Paint()..color = const Color(0xB30A101E);
   late final Paint _hpFillPaint = Paint()..color = spec.accentColor;
+  final Paint _hpShinePaint = Paint()..color = const Color(0x59FFFFFF);
+  final Paint _warnPaint = Paint();
+  final Paint _shadowPaint = Paint();
+  final Paint _auraPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+  /// Chão embaixo do mob (sombra e queda ao morrer, para os flutuantes).
+  double? get groundY {
+    if (platform case final PlayerPlatform p) return p.platformTopY;
+    return _groundY;
+  }
+
+  /// A plataforma que carrega o mob cedeu.
+  bool get _platformGone => switch (platform) {
+        final PlayerPlatform p => !p.isSolid,
+        _ => false,
+      };
 
   @override
   Future<void> onLoad() async {
@@ -200,11 +364,11 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
         ? await loadAnim('idle_east.png', 4, stepTime: 0.16)
         : runAnim;
     _animations[MobState.attack] =
-        await loadAnim('attack_east.png', 6, stepTime: 0.085, loop: false);
+        await loadAnim('attack_east.png', 6, stepTime: _attackStepTime, loop: false);
     _animations[MobState.hurt] =
-        await loadAnim('hurt_east.png', 3, stepTime: 0.09, loop: false);
+        await loadAnim('hurt_east.png', 3, stepTime: 0.1, loop: false);
     _animations[MobState.death] =
-        await loadAnim('death_east.png', 6, stepTime: 0.09, loop: false);
+        await loadAnim('death_east.png', 6, stepTime: _deathAnimDuration / 6, loop: false);
 
     final visualScale = spec.displayScale;
     _visual = SpriteAnimationComponent(
@@ -212,8 +376,9 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
       size: cellSize,
       anchor: Anchor.bottomCenter,
       scale: Vector2.all(visualScale),
-      position: Vector2(0, _bottomPadNative * visualScale),
+      position: Vector2(0, spec.bottomPadNative * visualScale),
     );
+    _visual.opacity = 0;
     await add(_visual);
 
     _hitbox = RectangleHitbox(
@@ -226,6 +391,7 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
       collisionType: CollisionType.passive,
     );
     await add(_hitbox);
+    _platformLast = platform?.position.clone();
 
     // Efeito visual de surgimento.
     parent?.add(_MobBurstEffect(
@@ -244,15 +410,43 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     hp = math.max(0, hp - total);
 
     final pushDir = position.x >= fromX ? 1.0 : -1.0;
-    _knockbackVx = pushDir * 170;
+    _knockbackVx = pushDir * 210;
+    _hitFlash = _hitFlashDuration;
+    _hitStop = _hitStopDuration;
+    _squash = 1;
+    _barFlash = 1;
+    _ghostDelay = 0.35;
+    _spawnTimer = 0;
+    if (spec.floating) _hoverOffset -= 10;
+
+    final world = parent;
+    if (world != null) {
+      final chest = Vector2(position.x, position.y - spec.hitboxHeight * spec.displayScale * 0.6);
+      world.add(_PixelShards(
+        origin: chest,
+        color: spec.accentColor,
+        count: 8,
+        direction: pushDir,
+        speed: 180,
+        priority: priority + 2,
+      ));
+      world.add(_DamagePopup(
+        text: '-$total',
+        position: Vector2(chest.x, chest.y - 26),
+        color: hp <= 0 ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
+        priority: priority + 3,
+      ));
+    }
 
     if (hp <= 0) {
       _die();
       return true;
     }
 
-    _setState(MobState.hurt);
-    _stateTimer = 0.27;
+    // Golpe interrompe a carga/ataque: recompensa quem acerta primeiro.
+    _setState(MobState.hurt, force: true);
+    _stateTimer = _hurtDuration;
+    _attackCooldown = math.max(_attackCooldown, 0.6);
     return true;
   }
 
@@ -264,73 +458,169 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
   }
 
   void _die() {
-    _setState(MobState.death);
-    _stateTimer = 0.56;
-    _hitbox.collisionType = CollisionType.inactive;
-    parent?.add(_MobBurstEffect(
-      assetPath: kMobDeathBurstEffectPath,
-      position: position.clone(),
-      scale: spec.displayScale * 0.95,
-      priority: priority + 1,
-    ));
+    _setState(MobState.death, force: true);
+    _stateTimer = _deathAnimDuration;
+    _deathFade = 0;
+    _hitFlash = _hitFlashDuration * 1.5;
+    if (isLoaded) _hitbox.collisionType = CollisionType.inactive;
+    final world = parent;
+    if (world != null) {
+      world.add(_MobBurstEffect(
+        assetPath: kMobDeathBurstEffectPath,
+        position: position.clone(),
+        scale: spec.displayScale * 0.95,
+        priority: priority + 1,
+      ));
+      world.add(_PixelShards(
+        origin: Vector2(position.x, position.y - spec.hitboxHeight * spec.displayScale * 0.5),
+        color: spec.accentColor,
+        count: 22,
+        direction: 0,
+        speed: 230,
+        priority: priority + 2,
+      ));
+    }
     onDefeated?.call(this);
   }
 
-  void _setState(MobState next) {
-    if (_state == next) return;
+  void _setState(MobState next, {bool force = false}) {
+    if (_state == next && !force) return;
     _state = next;
     final anim = _animations[next];
     if (anim != null && isLoaded) {
       _visual.animation = anim;
       _visual.animationTicker?.reset();
+      // Sem folha de "parado", o mob segura o 1º quadro da corrida.
+      _visual.playing = !(next == MobState.idle && !spec.hasIdleSheet);
     }
   }
 
   void _setFacing(int dir) {
-    if (dir == 0 || dir == _facing) return;
+    if (dir == 0) return;
+    if (dir != _facing && _state != MobState.attack) _turnPop = 1;
     _facing = dir;
-    if (isLoaded) {
-      _visual.scale.x = spec.displayScale * _facing;
-    }
+  }
+
+  bool get _playerTargetable =>
+      !player.controlsLocked && !player.isDefeated && !player.isRespawning;
+
+  /// Retângulo do golpe, no mundo: à frente do mob, do quadril até a ponta
+  /// da arte esticada.
+  Rect get strikeRect => _strikeRectFor(spec.worldReach);
+
+  /// Área do golpe no quadro atual: no 1º quadro esticado a arte ainda não
+  /// chegou na ponta ([MobSpec.earlyWorldReach]).
+  Rect get activeStrikeRect {
+    final t = _attackElapsed - spec.attackWindup;
+    final early = t < _strikeStart + _attackStepTime;
+    return _strikeRectFor(early ? spec.earlyWorldReach : spec.worldReach);
+  }
+
+  Rect _strikeRectFor(double reach) {
+    final s = spec.displayScale;
+    final near = position.x + _facing * 6 * s;
+    final far = position.x + _facing * reach;
+    final top = position.y - spec.hitboxHeight * s * 1.15;
+    return Rect.fromLTRB(math.min(near, far), top, math.max(near, far), position.y);
+  }
+
+  /// Corpo do mob, no mundo (para o dano por contato).
+  Rect get bodyRect {
+    final s = spec.displayScale;
+    final half = spec.hitboxWidth * s * 0.42;
+    return Rect.fromLTRB(
+      position.x - half,
+      position.y - spec.hitboxHeight * s,
+      position.x + half,
+      position.y,
+    );
+  }
+
+  Rect get _playerBody => Rect.fromLTRB(
+        player.position.x - _playerBodyHalfWidth,
+        player.position.y - _playerBodyHeight,
+        player.position.x + _playerBodyHalfWidth,
+        player.position.y,
+      );
+
+  /// O jogador está à frente e dentro do alcance (com folga [slack] para
+  /// iniciar o ataque um pouco antes de encostar).
+  bool _playerInReach({double slack = 0, Rect? area}) {
+    final body = _playerBody;
+    final strike = area ?? strikeRect;
+    final reach = _facing > 0
+        ? Rect.fromLTRB(strike.left, strike.top, strike.right + slack, strike.bottom)
+        : Rect.fromLTRB(strike.left - slack, strike.top, strike.right, strike.bottom);
+    return reach.overlaps(body);
   }
 
   @override
   void update(double dt) {
     final step = math.min(dt, 1 / 45);
-    super.update(step);
     dt = step;
+
+    _hitFlash = math.max(0, _hitFlash - dt);
+    _barFlash = math.max(0, _barFlash - dt * 3);
+    _squash = math.max(0, _squash - dt * 6);
+    _turnPop = math.max(0, _turnPop - dt * 9);
+    _auraClock += dt;
+    _updateHpBar(dt);
+    _followPlatform();
+
+    // Congela o mob por um instante no impacto (hit-stop).
+    if (_hitStop > 0) {
+      _hitStop -= dt;
+      _applyVisual();
+      return;
+    }
+    super.update(step);
 
     if (_attackCooldown > 0) _attackCooldown = math.max(0, _attackCooldown - dt);
     if (_contactCooldown > 0) _contactCooldown = math.max(0, _contactCooldown - dt);
 
     if (_knockbackVx.abs() > 1) {
       position.x = (position.x + _knockbackVx * dt).clamp(minX, maxX);
-      _knockbackVx *= math.pow(0.05, dt).toDouble();
+      _knockbackVx *= math.pow(0.02, dt).toDouble();
     } else {
       _knockbackVx = 0;
     }
 
     if (_state == MobState.death) {
-      _stateTimer -= dt;
-      if (_stateTimer <= 0) removeFromParent();
+      _updateDeathFall(dt);
+      if (_stateTimer > 0) {
+        _stateTimer -= dt;
+      } else {
+        _deathFade += dt / _deathFadeDuration;
+        if (_deathFade >= 1) removeFromParent();
+      }
+      _applyVisual();
       return;
     }
 
-    if (isSolidUnder != null && !isSolidUnder!(position)) {
+    if ((isSolidUnder != null && !isSolidUnder!(position)) || _platformGone) {
       forceKill();
+      _applyVisual();
       return;
     }
 
+    final prevX = position.x;
     if (spec.floating) {
       _floatPhase += dt * 3.0;
-      position.y = _baseY + math.sin(_floatPhase) * 14;
+      position.y = _baseY + _hoverOffset + math.sin(_floatPhase) * spec.hoverBob;
+    }
+
+    if (_spawnTimer > 0) {
+      _spawnTimer = math.max(0, _spawnTimer - dt);
+      _applyVisual();
+      return;
     }
 
     if (_state == MobState.hurt) {
       _stateTimer -= dt;
-      if (_stateTimer <= 0) {
-        _setState(MobState.run);
-      }
+      if (_stateTimer <= 0) _setState(MobState.run);
+      _updateHover(dt, engaged: false);
+      _updateLean(dt, prevX);
+      _applyVisual();
       return;
     }
 
@@ -338,73 +628,53 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     final dy = player.position.y - position.y;
     final horizontalDist = dx.abs();
     final sameLevel = spec.floating ? dy.abs() < 220 : dy.abs() < 120;
+    final engaged = _playerTargetable && sameLevel && horizontalDist <= spec.aggroRange;
+    _updateHover(dt, engaged: engaged);
 
     if (_state == MobState.attack) {
-      _stateTimer -= dt;
-      if (!_attackHitDealt && _stateTimer <= 0.28) {
-        _attackHitDealt = true;
-        if (!player.controlsLocked &&
-            !player.isDefeated &&
-            horizontalDist <= spec.attackRange * 1.15 &&
-            dy.abs() < 105) {
-          if (player.takeCombatDamage(
-            spec.attackDamage,
-            reason: spec.displayName,
-          )) {
-            player.knockback(
-              direction: dx >= 0 ? 1 : -1,
-              speedX: 220,
-              speedY: 160,
-            );
-          }
-        }
-      }
-      if (_stateTimer <= 0) {
-        _attackCooldown = spec.attackCooldown;
-        _setState(MobState.run);
-      }
+      _updateAttack(dt);
+      _updateLean(dt, prevX);
+      _applyVisual();
       return;
     }
 
-    // Dano por contato direto se o jogador encostar no mob.
+    // Dano por contato só se o jogador realmente encostar no corpo do mob.
     if (_contactCooldown <= 0 &&
-        !player.controlsLocked &&
-        !player.isDefeated &&
+        _playerTargetable &&
         !player.isDashInvulnerable &&
-        horizontalDist < (spec.hitboxWidth * spec.displayScale) * 0.55 &&
-        dy.abs() < (spec.hitboxHeight * spec.displayScale) * 0.85) {
-      _contactCooldown = 0.9;
-      if (player.takeCombatDamage(
-        spec.contactDamage,
-        reason: spec.displayName,
-      )) {
-        player.knockback(
-          direction: dx >= 0 ? 1 : -1,
-          speedX: 190,
-          speedY: 140,
-        );
+        bodyRect.overlaps(_playerBody)) {
+      _contactCooldown = 1.0;
+      if (player.takeCombatDamage(spec.contactDamage, reason: spec.displayName)) {
+        player.knockback(direction: dx >= 0 ? 1 : -1, speedX: 190, speedY: 140);
       }
     }
 
-    // Inicia ataque se o jogador estiver ao alcance.
-    if (!player.controlsLocked &&
-        !player.isDefeated &&
-        sameLevel &&
-        horizontalDist <= spec.attackRange &&
-        _attackCooldown <= 0) {
+    // Inicia o ataque só com o jogador praticamente encostado na frente.
+    if (_playerTargetable && _attackCooldown <= 0) {
+      final prevFacing = _facing;
       _setFacing(dx >= 0 ? 1 : -1);
-      _attackHitDealt = false;
-      _stateTimer = 0.51;
-      _setState(MobState.attack);
+      if (_playerInReach(slack: 10)) {
+        _attackHitDealt = false;
+        _attackElapsed = 0;
+        _setState(MobState.attack);
+        if (isLoaded) _visual.playing = false; // segura o 1º quadro durante a carga
+        _applyVisual();
+        return;
+      }
+      _facing = prevFacing;
+    }
+
+    // Persegue até ficar a um passo do jogador (sem entrar nele), senão patrulha.
+    final chasing = engaged;
+    final standOff = spec.worldReach * 0.7;
+    if (chasing && horizontalDist <= standOff) {
+      _setFacing(dx >= 0 ? 1 : -1);
+      _setState(MobState.idle);
+      _updateLean(dt, prevX);
+      _applyVisual();
       return;
     }
 
-    // Perseguição dentro dos limites ou patrulha contínua.
-    final chasing = !player.controlsLocked &&
-        !player.isDefeated &&
-        sameLevel &&
-        horizontalDist <= spec.aggroRange &&
-        horizontalDist > 18;
     final dir = chasing ? (dx >= 0 ? 1 : -1) : _patrolDir;
     final speed = chasing ? spec.chaseSpeed : spec.moveSpeed;
     final nextX = position.x + dir * speed * dt;
@@ -412,40 +682,300 @@ class PhaseMob extends PositionComponent with CollisionCallbacks {
     if (nextX <= minX) {
       position.x = minX;
       _patrolDir = 1;
-      _setFacing(1);
+      _setFacing(chasing ? dir : 1);
     } else if (nextX >= maxX) {
       position.x = maxX;
       _patrolDir = -1;
-      _setFacing(-1);
+      _setFacing(chasing ? dir : -1);
     } else {
       position.x = nextX;
       _setFacing(dir);
     }
 
-    if (spec.floating && chasing) {
-      final targetY = (player.position.y - 24).clamp(_baseY - 90, _baseY + 70);
-      position.y += (targetY - position.y) * math.min(1.0, dt * 2.2);
-    }
-
     _setState(MobState.run);
+    _updateLean(dt, prevX);
+    _applyVisual();
   }
 
+  /// Anda junto com a plataforma (ilhas em órbita): posição, altura base,
+  /// chão e limites da patrulha.
+  void _followPlatform() {
+    final p = platform;
+    final last = _platformLast;
+    if (p == null || last == null) return;
+    final dx = p.position.x - last.x;
+    final dy = p.position.y - last.y;
+    if (dx == 0 && dy == 0) return;
+    last.setFrom(p.position);
+    position.x += dx;
+    position.y += dy;
+    _baseY += dy;
+    minX += dx;
+    maxX += dx;
+    if (_groundY != null) _groundY = _groundY! + dy;
+  }
+
+  /// Flutuante: sobe/desce até a altura do peito do jogador quando o
+  /// persegue e volta para a altura base quando patrulha.
+  void _updateHover(double dt, {required bool engaged}) {
+    if (!spec.floating) return;
+    final target = engaged
+        ? (player.position.y - 20 - _baseY).clamp(-90.0, 60.0)
+        : 0.0;
+    _hoverOffset += (target - _hoverOffset) * math.min(1.0, dt * 2.6);
+  }
+
+  /// Inclina o corpo na direção em que está indo.
+  void _updateLean(double dt, double prevX) {
+    final vx = dt > 0 ? (position.x - prevX) / dt : 0.0;
+    final maxLean = spec.floating ? 0.16 : 0.05;
+    final target = (vx / spec.chaseSpeed).clamp(-1.0, 1.0) * maxLean;
+    _lean += (target - _lean) * math.min(1.0, dt * 8);
+  }
+
+  /// Flutuante derrotado: cai até o chão enquanto se desfaz.
+  void _updateDeathFall(double dt) {
+    final ground = groundY;
+    if (!spec.floating || ground == null) return;
+    if (position.y >= ground) return;
+    _fallVy += 900 * dt;
+    position.y = math.min(ground, position.y + _fallVy * dt);
+    _lean += (0.5 * _facing - _lean) * math.min(1.0, dt * 3);
+  }
+
+  void _updateAttack(double dt) {
+    _attackElapsed += dt;
+    final windup = spec.attackWindup;
+    if (_attackElapsed < windup) return;
+
+    if (!_visual.playing) {
+      _visual.playing = true;
+      _visual.animationTicker?.reset();
+    }
+
+    // O golpe só machuca nos quadros esticados e só se encostar no jogador.
+    final t = _attackElapsed - windup;
+    if (!_attackHitDealt &&
+        t >= _strikeStart &&
+        t <= _strikeEnd &&
+        _playerTargetable &&
+        _playerInReach(area: activeStrikeRect)) {
+      _attackHitDealt = true;
+      if (player.takeCombatDamage(spec.attackDamage, reason: spec.displayName)) {
+        player.knockback(direction: _facing.toDouble(), speedX: 220, speedY: 160);
+        parent?.add(_PixelShards(
+          origin: Vector2(
+            player.position.x - _facing * _playerBodyHalfWidth * 0.5,
+            player.position.y - _playerBodyHeight * 0.55,
+          ),
+          color: const Color(0xFFFF5A5A),
+          count: 6,
+          direction: _facing.toDouble(),
+          speed: 150,
+          priority: priority + 2,
+        ));
+      }
+    }
+
+    if (t >= _attackAnimDuration) {
+      _attackCooldown = spec.attackCooldown;
+      _setState(MobState.run);
+    }
+  }
+
+  void _updateHpBar(double dt) {
+    _hpShown += (hp - _hpShown) * (1 - math.exp(-18 * dt));
+    if (_ghostDelay > 0) {
+      _ghostDelay -= dt;
+    } else {
+      _hpGhost += (hp - _hpGhost) * (1 - math.exp(-5 * dt));
+    }
+    if (_hpGhost < _hpShown) _hpGhost = _hpShown;
+  }
+
+  /// Escala (squash no impacto, "pop" no surgimento), opacidade e tintas.
+  void _applyVisual() {
+    if (!isLoaded) return;
+    final s = spec.displayScale;
+    var sx = 1.0;
+    var sy = 1.0;
+    var alpha = 1.0;
+
+    if (_spawnTimer > 0) {
+      final p = 1 - _spawnTimer / _spawnIntroDuration;
+      final ease = 1 - math.pow(1 - p, 3).toDouble();
+      // Sobe esticado e assenta com um leve quique.
+      sy = 0.3 + 0.7 * ease + math.sin(p * math.pi) * 0.12;
+      sx = 1.25 - 0.25 * ease;
+      alpha = math.min(1.0, p * 1.8);
+    }
+    if (_squash > 0) {
+      sx *= 1 + 0.18 * _squash;
+      sy *= 1 - 0.14 * _squash;
+    }
+    if (_turnPop > 0) sx *= 1 - 0.14 * _turnPop;
+
+    // Antecipação: recua e se encolhe enquanto carrega o golpe. No golpe a
+    // arte volta ao lugar, então a ponta desenhada é a ponta do alcance.
+    var pullBack = 0.0;
+    if (isWindingUp) {
+      final p = (_attackElapsed / spec.attackWindup).clamp(0.0, 1.0);
+      final ease = math.sin(p * math.pi / 2);
+      pullBack = 8 * ease;
+      sx *= 1 - 0.07 * ease;
+      sy *= 1 + 0.06 * ease;
+    }
+    if (_state == MobState.death && _deathFade > 0) {
+      alpha = (1 - _deathFade).clamp(0.0, 1.0);
+      sy *= 1 - 0.25 * _deathFade;
+    }
+
+    _visual.scale.setValues(s * _facing * sx, s * sy);
+    _visual.position.x = -_facing * pullBack;
+    _visual.angle = _lean;
+    _visual.opacity = alpha;
+
+    if (_hitFlash > 0) {
+      _visual.paint.colorFilter = const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcATop);
+    } else if (isWindingUp) {
+      final pulse = 0.5 + 0.5 * math.sin(_attackElapsed * 38);
+      _visual.paint.colorFilter = ColorFilter.mode(
+        Color.fromRGBO(255, 60, 60, 0.25 + 0.4 * pulse),
+        BlendMode.srcATop,
+      );
+    } else {
+      _visual.paint.colorFilter = null;
+    }
+  }
+
+  /// Desenhado antes dos filhos: sombra e aura ficam atrás do sprite.
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    if (_state == MobState.death) return;
+    _renderShadow(canvas);
+    _renderAura(canvas);
+    _renderWarning(canvas);
+    _renderHpBar(canvas);
+  }
 
-    // Mini barra de vida do boss secundário acima do mob.
-    final barW = 52.0 * spec.displayScale;
-    const barH = 6.0;
-    final barY = -(spec.hitboxHeight * spec.displayScale) - 14;
-    final bg = Rect.fromLTWH(-barW / 2, barY, barW, barH);
-    canvas.drawRect(bg, _hpBgPaint);
-    final fillW = (barW * (hp / spec.maxHp)).clamp(0.0, barW);
-    if (fillW > 0) {
-      canvas.drawRect(Rect.fromLTWH(-barW / 2, barY, fillW, barH), _hpFillPaint);
+  double get _presence {
+    if (_spawnTimer > 0) return 1 - _spawnTimer / _spawnIntroDuration;
+    if (_state == MobState.death) return (1 - _deathFade).clamp(0.0, 1.0);
+    return 1;
+  }
+
+  /// Sombra no chão sob o mob flutuante: menor e mais fraca quanto mais alto.
+  void _renderShadow(Canvas canvas) {
+    final ground = groundY;
+    if (!spec.floating || ground == null) return;
+    final h = ground - position.y;
+    if (h < -4 || h > 320) return;
+    final far = (h / 320).clamp(0.0, 1.0);
+    final s = spec.displayScale;
+    final w = spec.hitboxWidth * s * (1.1 - 0.5 * far);
+    _shadowPaint.color = Color.fromRGBO(5, 10, 25, 0.32 * (1 - far) * _presence);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, h), width: w, height: w * 0.22),
+      _shadowPaint,
+    );
+  }
+
+  /// Anel do vértice com arestas partidas girando devagar. Na carga do
+  /// golpe ele se fecha e fica vermelho.
+  void _renderAura(Canvas canvas) {
+    if (!spec.showAura) return;
+    final alpha = _presence;
+    if (alpha <= 0.01) return;
+    final s = spec.displayScale;
+    final center = Offset(0, -spec.hitboxHeight * s * 0.5);
+    final pulse = 0.5 + 0.5 * math.sin(_auraClock * 3.2);
+    var radius = spec.hitboxWidth * s * 0.78 + pulse * 3;
+    var color = spec.accentColor;
+    if (isWindingUp) {
+      final p = (_attackElapsed / spec.attackWindup).clamp(0.0, 1.0);
+      radius *= 1 - 0.25 * p;
+      color = Color.lerp(color, const Color(0xFFFF4A4A), p)!;
     }
-    canvas.drawRect(bg, _hpBorderPaint);
+
+    _auraPaint
+      ..strokeWidth = 2
+      ..color = color.withValues(alpha: (0.22 + 0.18 * pulse) * alpha);
+    canvas.drawCircle(center, radius, _auraPaint);
+
+    // Três arestas cortadas: um traço que sai do anel e some no meio.
+    const edges = 3;
+    final spin = _auraClock * 0.6;
+    for (var i = 0; i < edges; i++) {
+      final a = spin + i * math.pi * 2 / edges;
+      final dir = Offset(math.cos(a), math.sin(a));
+      final start = center + dir * (radius + 3);
+      final mid = center + dir * (radius + 15);
+      final tip = center + dir * (radius + 22 + pulse * 3);
+      _auraPaint
+        ..strokeWidth = 2.5
+        ..color = color.withValues(alpha: 0.55 * alpha);
+      canvas.drawLine(start, mid, _auraPaint);
+      _auraPaint
+        ..strokeWidth = 1.5
+        ..color = color.withValues(alpha: 0.22 * alpha);
+      canvas.drawLine(mid + dir * 3, tip, _auraPaint);
+    }
+  }
+
+  /// "!" sobre a cabeça enquanto carrega o golpe.
+  void _renderWarning(Canvas canvas) {
+    if (!isWindingUp) return;
+    final s = spec.displayScale;
+    final p = (_attackElapsed / spec.attackWindup).clamp(0.0, 1.0);
+    final y = -(spec.hitboxHeight * s) - 34 - 4 * math.sin(p * math.pi);
+    _warnPaint.color = Color.fromRGBO(255, 70, 70, 0.6 + 0.4 * p);
+    canvas.drawRect(Rect.fromLTWH(-2.5, y - 12, 5, 10), _warnPaint);
+    canvas.drawRect(Rect.fromLTWH(-2.5, y + 1, 5, 4), _warnPaint);
+  }
+
+  void _renderHpBar(Canvas canvas) {
+    var alpha = 1.0;
+    if (_spawnTimer > 0) alpha = 1 - _spawnTimer / _spawnIntroDuration;
+    if (_state == MobState.death) {
+      alpha = _stateTimer > 0 ? 1 : (1 - _deathFade * 2).clamp(0.0, 1.0);
+    }
+    if (alpha <= 0.01) return;
+
+    final s = spec.displayScale;
+    final barW = 56.0 * s;
+    const barH = 7.0;
+    final shake = _barFlash > 0 ? math.sin(_barFlash * 60) * 1.5 * _barFlash : 0.0;
+    final left = -barW / 2 + shake;
+    final barY = -(spec.hitboxHeight * s) - 18;
+    final bg = Rect.fromLTWH(left, barY, barW, barH);
+    final max = spec.maxHp.toDouble();
+
+    _hpBgPaint.color = Color.fromRGBO(10, 16, 30, 0.9 * alpha);
+    canvas.drawRRect(RRect.fromRectAndRadius(bg.inflate(1.5), const Radius.circular(2)), _hpBgPaint);
+
+    final ghostW = (barW * (_hpGhost / max)).clamp(0.0, barW);
+    if (ghostW > 0) {
+      _hpGhostPaint.color = Color.fromRGBO(255, 228, 160, 0.85 * alpha);
+      canvas.drawRect(Rect.fromLTWH(left, barY, ghostW, barH), _hpGhostPaint);
+    }
+    final fillW = (barW * (_hpShown / max)).clamp(0.0, barW);
+    if (fillW > 0) {
+      final low = hp / max <= 0.34;
+      final base = low ? const Color(0xFFFF5A5A) : spec.accentColor;
+      final flashed = Color.lerp(base, const Color(0xFFFFFFFF), _barFlash * 0.8)!;
+      _hpFillPaint.color = flashed.withValues(alpha: alpha);
+      canvas.drawRect(Rect.fromLTWH(left, barY, fillW, barH), _hpFillPaint);
+      _hpShinePaint.color = Color.fromRGBO(255, 255, 255, 0.35 * alpha);
+      canvas.drawRect(Rect.fromLTWH(left, barY, fillW, 2), _hpShinePaint);
+    }
+    // Divisões: uma por ponto de vida.
+    _hpTickPaint.color = Color.fromRGBO(10, 16, 30, 0.7 * alpha);
+    for (var i = 1; i < spec.maxHp; i++) {
+      final x = left + barW * i / max;
+      canvas.drawRect(Rect.fromLTWH(x - 0.5, barY, 1, barH), _hpTickPaint);
+    }
+    _hpBorderPaint.color = Color.fromRGBO(255, 255, 255, 0.8 * alpha);
+    canvas.drawRRect(RRect.fromRectAndRadius(bg.inflate(1.5), const Radius.circular(2)), _hpBorderPaint);
   }
 }
 
@@ -480,6 +1010,181 @@ class _MobBurstEffect extends SpriteAnimationComponent {
   }
 }
 
+/// Estilhaços quadrados (pixel art) que saltam no impacto ou na morte.
+class _PixelShards extends Component {
+  _PixelShards({
+    required Vector2 origin,
+    required Color color,
+    required int count,
+    required double direction,
+    required double speed,
+    super.priority,
+  }) {
+    final rng = math.Random();
+    for (var i = 0; i < count; i++) {
+      // direction 0 = explode para todos os lados; ±1 = cone para o lado.
+      final angle = direction == 0
+          ? -math.pi / 2 + (rng.nextDouble() - 0.5) * math.pi * 1.6
+          : (direction > 0 ? 0.0 : math.pi) +
+              (direction > 0 ? -1 : 1) * rng.nextDouble() * 1.1;
+      final v = speed * (0.45 + rng.nextDouble() * 0.75);
+      _shards.add(_Shard(
+        x: origin.x + (rng.nextDouble() - 0.5) * 10,
+        y: origin.y + (rng.nextDouble() - 0.5) * 10,
+        vx: math.cos(angle) * v,
+        vy: math.sin(angle) * v - 60,
+        size: 2.5 + rng.nextDouble() * 3.5,
+        life: 0.35 + rng.nextDouble() * 0.35,
+        color: rng.nextDouble() < 0.3 ? const Color(0xFFFFFFFF) : color,
+      ));
+    }
+  }
+
+  final List<_Shard> _shards = [];
+  final Paint _paint = Paint();
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    var alive = false;
+    for (final s in _shards) {
+      if (s.age >= s.life) continue;
+      alive = true;
+      s.age += dt;
+      s.vy += 620 * dt;
+      s.vx *= math.pow(0.15, dt).toDouble();
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+    }
+    if (!alive) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    for (final s in _shards) {
+      if (s.age >= s.life) continue;
+      final t = 1 - s.age / s.life;
+      _paint.color = s.color.withValues(alpha: t.clamp(0.0, 1.0));
+      final size = s.size * (0.5 + 0.5 * t);
+      canvas.drawRect(Rect.fromCenter(center: Offset(s.x, s.y), width: size, height: size), _paint);
+    }
+  }
+}
+
+class _Shard {
+  _Shard({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.life,
+    required this.color,
+  });
+
+  double x;
+  double y;
+  double vx;
+  double vy;
+  final double size;
+  final double life;
+  final Color color;
+  double age = 0;
+}
+
+/// Número de dano que sobe e some acima do mob.
+class _DamagePopup extends PositionComponent {
+  _DamagePopup({
+    required this.text,
+    required Vector2 position,
+    required this.color,
+    super.priority,
+  }) : super(position: position, anchor: Anchor.center);
+
+  static const double _life = 0.7;
+  final String text;
+  final Color color;
+  double _age = 0;
+  final double _drift = (math.Random().nextDouble() - 0.5) * 30;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _age += dt;
+    position.y -= (70 * (1 - _age / _life)) * dt;
+    position.x += _drift * dt;
+    if (_age >= _life) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final t = (_age / _life).clamp(0.0, 1.0);
+    final alpha = t < 0.6 ? 1.0 : 1 - (t - 0.6) / 0.4;
+    final pop = t < 0.15 ? 1 + (0.15 - t) * 4 : 1.0;
+    final paint = TextPaint(
+      style: TextStyle(
+        fontFamily: 'PressStart2P',
+        fontSize: 10 * pop,
+        color: color.withValues(alpha: alpha),
+        shadows: [
+          Shadow(
+            color: Color.fromRGBO(10, 16, 30, alpha),
+            offset: const Offset(1.5, 1.5),
+          ),
+        ],
+      ),
+    );
+    paint.render(canvas, text, Vector2.zero(), anchor: Anchor.center);
+  }
+}
+
+/// Marca no chão que avisa onde um mob vai surgir.
+class _SpawnTelegraph extends PositionComponent {
+  _SpawnTelegraph({
+    required Vector2 position,
+    required this.color,
+    required this.duration,
+    super.priority,
+  }) : super(position: position);
+
+  final Color color;
+  final double duration;
+  double _age = 0;
+  final Paint _paint = Paint();
+
+  bool get done => _age >= duration;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _age += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final p = (_age / duration).clamp(0.0, 1.0);
+    final pulse = 0.5 + 0.5 * math.sin(_age * 18);
+    final w = 22 + 30 * p;
+    _paint
+      ..style = PaintingStyle.fill
+      ..color = color.withValues(alpha: 0.18 + 0.22 * pulse);
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: w * 2, height: 10), _paint);
+    _paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = color.withValues(alpha: 0.5 + 0.4 * pulse);
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: w * 2, height: 10), _paint);
+    // Fagulhas subindo.
+    _paint.style = PaintingStyle.fill;
+    for (var i = 0; i < 4; i++) {
+      final phase = (_age * 1.6 + i / 4) % 1.0;
+      final x = math.sin(i * 2.1 + _age * 3) * w * 0.6;
+      _paint.color = color.withValues(alpha: (1 - phase) * 0.8);
+      canvas.drawRect(Rect.fromLTWH(x - 1.5, -phase * 46, 3, 3), _paint);
+    }
+  }
+}
+
 /// Gerencia o surgimento e reaparecimento do mob secundário durante a luta do boss.
 class PhaseMobSpawner extends Component {
   PhaseMobSpawner({
@@ -494,6 +1199,7 @@ class PhaseMobSpawner extends Component {
     this.initialDelay = 2.5,
     this.staggerDelay = 2.6,
     this.respawnDelay = 10.0,
+    this.telegraphDuration = 0.8,
     this.mobPriority = 2,
   }) : _cooldown = initialDelay;
 
@@ -508,13 +1214,22 @@ class PhaseMobSpawner extends Component {
   final double initialDelay;
   final double staggerDelay;
   final double respawnDelay;
+
+  /// Quanto tempo a marca no chão aparece antes do mob surgir (0 = sem aviso).
+  final double telegraphDuration;
   final int mobPriority;
 
   final List<PhaseMob> _alive = [];
   double _cooldown;
   int _spawnCount = 0;
+  _SpawnTelegraph? _telegraph;
+  MobSpawnPoint? _pendingPoint;
+  Vector2? _pendingPlatformAt;
 
   List<PhaseMob> get aliveMobs => List.unmodifiable(_alive);
+
+  /// Pontos onde um mob está para surgir (já reservados).
+  MobSpawnPoint? get pendingSpawn => _pendingPoint;
 
   /// Remove imediatamente os mobs ativos (ex.: ao reiniciar a luta).
   void reset() {
@@ -522,7 +1237,28 @@ class PhaseMobSpawner extends Component {
       mob.removeFromParent();
     }
     _alive.clear();
+    _cancelTelegraph();
     _cooldown = initialDelay;
+  }
+
+  void _cancelTelegraph() {
+    _telegraph?.removeFromParent();
+    _telegraph = null;
+    _pendingPoint = null;
+    _pendingPlatformAt = null;
+  }
+
+  /// O aviso anda junto com a plataforma (ilhas em órbita).
+  void _followPendingPlatform() {
+    final point = _pendingPoint;
+    final at = _pendingPlatformAt;
+    final platform = point?.platform;
+    if (point == null || at == null || platform == null) return;
+    final delta = platform.position - at;
+    if (delta.isZero()) return;
+    at.setFrom(platform.position);
+    _pendingPoint = point.shifted(delta);
+    _telegraph?.position.add(delta);
   }
 
   /// Tenta aplicar dano de espada caso [target] seja um [PhaseMob].
@@ -534,17 +1270,38 @@ class PhaseMobSpawner extends Component {
   @override
   void update(double dt) {
     super.update(dt);
-    _alive.removeWhere((m) => !m.isMounted || m.isDead);
+    _alive.removeWhere((m) => m.isRemoved || m.isDead);
 
     if (isVictory()) {
       for (final mob in List<PhaseMob>.from(_alive)) {
         mob.forceKill();
       }
       _alive.clear();
+      _cancelTelegraph();
       return;
     }
 
     if (!isFightActive() || player.isDefeated) {
+      _cancelTelegraph();
+      return;
+    }
+
+    // Aviso no chão: quando acaba, o mob surge (se o chão ainda existir).
+    _followPendingPlatform();
+    final telegraph = _telegraph;
+    final pending = _pendingPoint;
+    if (telegraph != null && pending != null) {
+      if (!telegraph.done) return;
+      _cancelTelegraph();
+      final platformOk = switch (pending.platform) {
+        final PlayerPlatform p => p.isSolid,
+        _ => true,
+      };
+      if (platformOk && (isSolidUnder == null || isSolidUnder!(pending.position))) {
+        _spawn(pending);
+      } else {
+        _cooldown = 1.5;
+      }
       return;
     }
 
@@ -559,12 +1316,30 @@ class PhaseMobSpawner extends Component {
       return;
     }
 
+    if (telegraphDuration <= 0) {
+      _spawn(point);
+      return;
+    }
+    _pendingPoint = point;
+    _pendingPlatformAt = point.platform?.position.clone();
+    _telegraph = _SpawnTelegraph(
+      position: Vector2(point.position.x, point.telegraphY),
+      color: spec.accentColor,
+      duration: telegraphDuration,
+      priority: mobPriority,
+    );
+    world.add(_telegraph!);
+  }
+
+  void _spawn(MobSpawnPoint point) {
     final mob = PhaseMob(
       spec: spec,
       player: player,
       position: point.position,
       minX: point.minX,
       maxX: point.maxX,
+      platform: point.platform,
+      groundY: point.groundY,
       isSolidUnder: isSolidUnder,
       priority: mobPriority,
       onDefeated: (_) {

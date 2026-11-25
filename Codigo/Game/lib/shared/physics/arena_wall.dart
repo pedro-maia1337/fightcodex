@@ -28,7 +28,10 @@ class ArenaWall extends PositionComponent {
     hitbox = RectangleHitbox(
       size: size.clone(),
       collisionType: CollisionType.passive,
-    );
+    )
+      // Sólido: um player que termine o passo inteiro dentro da parede (sem
+      // bordas se cruzando) também colide e é empurrado para fora.
+      ..isSolid = true;
     await add(hitbox);
   }
 }

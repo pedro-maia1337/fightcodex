@@ -129,7 +129,13 @@ class BridgeCrystal extends PositionComponent {
 /// Uma das cinco pontes da luta (0..4, da esquerda para a direita): onde
 /// ela fica e o que explode quando o `for` chega nela.
 class FightBridge {
-  const FightBridge(this.index, this.left, this.right, this.surfaces);
+  const FightBridge(
+    this.index,
+    this.left,
+    this.right,
+    this.surfaces, {
+    this.anchorX,
+  });
 
   final int index;
   final double left;
@@ -140,9 +146,45 @@ class FightBridge {
 
   double get centerX => (left + right) / 2;
 
-  /// A área da explosão: a largura da ponte, do alto da rota alta até
-  /// abaixo da rota baixa.
-  Rect get blastArea => Rect.fromLTRB(left - 6, 470, right + 6, 770);
+  /// Onde ficam a placa e o orbe (nas pontas, sobre o refúgio, não no
+  /// meio da ponte alargada pelas plataformas laterais).
+  final double? anchorX;
+
+  /// O piso mais alto da ponte (rota alta ou plataforma lateral).
+  double get topSurface =>
+      surfaces.map((s) => s.position.y).reduce(math.min);
+
+  /// A área da explosão: a largura da ponte, do alto do piso mais alto até
+  /// abaixo da rota baixa (as plataformas laterais não são esconderijo).
+  Rect get blastArea =>
+      Rect.fromLTRB(left - 6, math.min(470, topSurface - 85), right + 6, 770);
+
+  /// O piso mais alto que passa por [x].
+  double _topAt(double x) {
+    double? top;
+    for (final s in surfaces) {
+      final (l, r) = s is FlatGround
+          ? (s.position.x - s.groundWidth / 2, s.position.x + s.groundWidth / 2)
+          : (s.position.x, s.position.x + s.size.x);
+      if (x >= l && x <= r && (top == null || s.position.y < top)) {
+        top = s.position.y;
+      }
+    }
+    return top ?? topSurface;
+  }
+
+  /// Onde o orbe do `for` paira: acima do piso mais alto embaixo dele (no
+  /// chão central, deslocado para não cobrir a Sentinela).
+  Vector2 get orbPosition {
+    final x = anchorX ?? (index == 2 ? centerX - 130 : centerX);
+    return Vector2(x, math.min(480, _topAt(x) - 110));
+  }
+
+  /// Onde a placa com o número fica pendurada (acima do orbe).
+  Vector2 get numberPosition {
+    final x = anchorX ?? centerX;
+    return Vector2(x, math.min(395, math.min(480, _topAt(x) - 110) - 80));
+  }
 }
 
 /// A placa com o número da ponte (Ato II em diante), pendurada acima dela.
@@ -204,9 +246,14 @@ class LogicBridgeArena extends Component {
   static const centerX = width / 2;
   static const centerWidth = 400.0;
 
-  /// A luta acontece entre o refúgio 1 e o refúgio 2.
-  static const fightLeft = 640.0;
-  static const fightRight = 1760.0;
+  /// A luta vai das plataformas laterais esquerdas às direitas (os
+  /// refúgios 1 e 2 ficam logo para dentro delas).
+  /// Alturas das duas rotas dos bancos de ponte.
+  static const bankUpperTop = 525.0;
+  static const bankLowerTop = 745.0;
+
+  static const fightLeft = 300.0;
+  static const fightRight = 2100.0;
 
   /// Os refúgios das bordas da arena: 1 (esquerdo, onde o jogador começa)
   /// e 2 (direito, o do cristal laranja).
@@ -222,6 +269,19 @@ class LogicBridgeArena extends Component {
   late final FlatGround ground;
   final List<TemplePlatform> refuges = [];
   final List<BridgeBank> banks = [];
+
+  /// Plataformas laterais (fora dos refúgios): um degrau de pedra e uma
+  /// ponte suspensa mais alta de cada lado, ocupando as pontas da arena.
+  final List<TemplePlatform> leftSide = [];
+  final List<TemplePlatform> rightSide = [];
+  List<TemplePlatform> get sidePlatforms => [...leftSide, ...rightSide];
+
+  /// Todas as plataformas (sem o chão central).
+  List<TemplePlatform> get platforms => [
+    ...refuges,
+    for (final bank in banks) ...bank.platforms,
+    ...sidePlatforms,
+  ];
   final List<FightBridge> bridges = [];
   final List<BridgeNumber> numbers = [];
 
@@ -238,21 +298,33 @@ class LogicBridgeArena extends Component {
     // Só a arena: os refúgios e bancos das pontas (da antiga travessia)
     // saíram — eles atravessavam as paredes da arena e pareciam um caminho.
     refuges.addAll([
-      TemplePlatform(x: fightLeft, top: 660, width: 180),
-      TemplePlatform(x: fightRight - 180, top: 660, width: 180),
+      TemplePlatform(x: 640, top: 660, width: 180),
+      TemplePlatform(x: 1580, top: 660, width: 180),
     ]);
     banks.addAll([
+      // Rota alta e baixa bem separadas (220 px): dá para passar por
+      // baixo da alta sem bater a cabeça, e a alta segue a um pulo do chão.
       BridgeBank([
-        TemplePlatform(x: 860, top: 555, width: 140, route: TempleRoute.upper, suspended: true),
-        TemplePlatform(x: 850, top: 720, width: 150, route: TempleRoute.lower),
+        TemplePlatform(x: 860, top: bankUpperTop, width: 140, route: TempleRoute.upper, suspended: true),
+        TemplePlatform(x: 850, top: bankLowerTop, width: 150, route: TempleRoute.lower),
       ]),
       BridgeBank([
-        TemplePlatform(x: 1400, top: 555, width: 140, route: TempleRoute.upper, suspended: true),
-        TemplePlatform(x: 1400, top: 720, width: 150, route: TempleRoute.lower),
+        TemplePlatform(x: 1400, top: bankUpperTop, width: 140, route: TempleRoute.upper, suspended: true),
+        TemplePlatform(x: 1400, top: bankLowerTop, width: 150, route: TempleRoute.lower),
       ]),
     ]);
+    // Lado a lado, em escada: um degrau de pedra junto ao refúgio e, mais
+    // para a ponta, a ponte suspensa (nenhuma fica em cima de outra).
+    leftSide.addAll([
+      TemplePlatform(x: 320, top: 520, width: 150, route: TempleRoute.upper, suspended: true),
+      TemplePlatform(x: 490, top: 610, width: 130),
+    ]);
+    rightSide.addAll([
+      TemplePlatform(x: 1930, top: 520, width: 150, route: TempleRoute.upper, suspended: true),
+      TemplePlatform(x: 1780, top: 610, width: 130),
+    ]);
     await add(ground);
-    await addAll([...refuges, for (final bank in banks) ...bank.platforms]);
+    await addAll(platforms);
     orangeCrystal = BridgeCrystal(
       index: 2,
       player: player,
@@ -261,11 +333,12 @@ class LogicBridgeArena extends Component {
     );
     await add(orangeCrystal);
     bridges.addAll([
-      FightBridge(0, 640, 820, [refuges[0]]),
+      // As pontes das pontas levam junto as plataformas laterais.
+      FightBridge(0, fightLeft, 820, [...leftSide, refuges[0]], anchorX: 730),
       FightBridge(1, 850, 1000, banks[0].platforms),
       FightBridge(2, 1000, 1400, [ground]),
       FightBridge(3, 1400, 1550, banks[1].platforms),
-      FightBridge(4, 1580, 1760, [refuges[1]]),
+      FightBridge(4, 1580, fightRight, [...rightSide, refuges[1]], anchorX: 1670),
     ]);
     final numberImage = await Flame.images.load(bridgeNumbersAssetPath);
     final numberSheet = SpriteSheet(
@@ -275,7 +348,7 @@ class LogicBridgeArena extends Component {
     for (final bridge in bridges) {
       final number = BridgeNumber(
         index: bridge.index,
-        position: Vector2(bridge.centerX, 395),
+        position: bridge.numberPosition,
         sprite: numberSheet.getSprite(0, bridge.index),
       );
       numbers.add(number);
@@ -288,7 +361,11 @@ class LogicBridgeArena extends Component {
   int? refugeOf(Object? platform) {
     if (identical(platform, ground)) return 1;
     final i = refuges.indexWhere((r) => identical(r, platform));
-    return i < 0 ? null : i + 1;
+    if (i >= 0) return i + 1;
+    // As plataformas laterais contam como o refúgio vizinho.
+    if (leftSide.any((p) => identical(p, platform))) return 1;
+    if (rightSide.any((p) => identical(p, platform))) return 2;
+    return null;
   }
 
   /// Ponto firme logo acima de onde renascer.
@@ -374,7 +451,7 @@ class LogicBridgeArena extends Component {
   /// Todos os níveis firmes em [x] (as duas rotas de um banco).
   List<double> floorsAt(double x) => [
     if ((x - centerX).abs() <= centerWidth / 2) logicFloorTop,
-    for (final platform in [...refuges, for (final bank in banks) ...bank.platforms])
+    for (final platform in platforms)
       if (platform.isSolid &&
           x >= platform.position.x &&
           x <= platform.position.x + platform.size.x)
@@ -383,11 +460,11 @@ class LogicBridgeArena extends Component {
 
   /// O chão sob [x] (o mais alto entre as superfícies firmes).
   double? surfaceYAt(double x) {
-    if (x >= centerX - centerWidth / 2 && x <= centerX + centerWidth / 2) {
-      return logicFloorTop;
-    }
-    double? top;
-    for (final platform in [...refuges, for (final bank in banks) ...bank.platforms]) {
+    // O chão central entra como mais um piso: os mirantes acima dele ganham.
+    double? top = (x >= centerX - centerWidth / 2 && x <= centerX + centerWidth / 2)
+        ? logicFloorTop
+        : null;
+    for (final platform in platforms) {
       if (platform.isSolid &&
           x >= platform.position.x &&
           x <= platform.position.x + platform.size.x) {
