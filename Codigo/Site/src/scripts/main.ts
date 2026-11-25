@@ -52,16 +52,8 @@ function tocar(nome: Som, volume = 0.35) {
   c.volume = volume;
   void c.play().catch(() => {});
 }
-/* Movimento: o visitante pode pausar tudo que anima sozinho (WCAG 2.2.2).
-   Começa pausado com movimento reduzido; a escolha fica guardada como a do som. */
-let pausado = (() => {
-  try {
-    const salvo = localStorage.getItem('fc-pausa');
-    return salvo === null ? reduzir : salvo === '1';
-  } catch {
-    return reduzir;
-  }
-})();
+/* Movimento: com movimento reduzido no sistema, tudo que anima sozinho fica parado. */
+const pausado = reduzir;
 const botaoSom = $('[data-som-botao]');
 const estadoSom = $('[data-som-estado]');
 function pintarSom() {
@@ -172,24 +164,7 @@ const ioVideo = new IntersectionObserver((entradas) => {
 }, { threshold: 0.25 });
 [videoHero, videoAto].forEach((v) => v && ioVideo.observe(v));
 
-const botaoPausa = $('[data-pausa-botao]');
-function aplicarPausa() {
-  document.documentElement.classList.toggle('pausado', pausado);
-  botaoPausa?.setAttribute('aria-pressed', String(pausado));
-  videosNaTela.forEach((v) => (pausado ? v.pause() : void v.play().catch(() => {})));
-  if (pausado) [videoHero, videoAto].forEach((v) => v?.pause());
-}
-aplicarPausa();
-botaoPausa?.addEventListener('click', () => {
-  pausado = !pausado;
-  try {
-    localStorage.setItem('fc-pausa', pausado ? '1' : '0');
-  } catch {
-    /* sem armazenamento: vale só nesta visita */
-  }
-  aplicarPausa();
-  tocar('abrir');
-});
+document.documentElement.classList.toggle('pausado', pausado);
 
 /* ------------------------------------------------------------------ */
 /* Terminal do hero: sorteia um if/else novo com as regras do jogo     */
@@ -519,83 +494,149 @@ if (!reduzir) {
     });
   }
 
-  // Biomas: travessia horizontal fixada no desktop
-  const mm = gsap.matchMedia();
-  mm.add('(min-width: 900px)', () => {
-    const secao = $('.biomas');
-    const trilho = $('[data-trilho]');
-    if (!secao || !trilho) return;
-    secao.classList.add('horizontal');
-    // ?parado&rolar=biomas-N (N pode ser 1.5): mostra só a travessia, parada naquela posição, para capturas
-    const rolar = parado ? parametros.get('rolar')?.match(/^biomas-([\d.]+)$/) : null;
-    // Barra de progresso no estilo da barra de vida do chefe: um segmento por bioma, que enche
-    // aos poucos (em degraus de pixel) conforme a rolagem avança
-    const segmentos = $$('[data-segmento]', secao);
-    const encher = (i: number, valor: number) => {
-      const v = Math.round(gsap.utils.clamp(0, 1, valor) * 10) / 10;
-      segmentos[i]?.style.setProperty('--cheio', String(v));
-      segmentos[i]?.classList.toggle('cheio', v >= 1);
-    };
-    if (rolar) {
-      document.documentElement.classList.add('so-biomas');
-      gsap.set(trilho, { x: -(Number(rolar[1]) - 1) * window.innerWidth });
-      segmentos.forEach((_, i) => encher(i, Number(rolar[1]) - i));
-      return () => secao.classList.remove('horizontal');
-    }
-    const distancia = () => trilho.scrollWidth - window.innerWidth;
-    const viagem = gsap.to(trilho, {
-      x: () => -distancia(),
-      ease: 'none',
-      scrollTrigger: {
-        trigger: secao,
-        start: 'top top',
-        end: () => `+=${distancia()}`,
-        pin: true,
-        scrub: parado ? true : 0.6,
-        invalidateOnRefresh: true,
-        snap: parado ? undefined : { snapTo: 1 / ($$('[data-bioma]').length - 1), duration: 0.5, ease: 'power2.out', delay: 0.05 },
-      },
-    });
-    // O 1º segmento enche enquanto a travessia sobe por cima do campus; os outros, durante a travessia
-    ScrollTrigger.create({
-      trigger: secao,
-      start: 'top bottom',
-      end: 'top top',
-      onUpdate: (st) => encher(0, st.progress),
-    });
-    ScrollTrigger.create({
-      trigger: secao,
-      start: 'top top',
-      end: () => `+=${distancia()}`,
-      onUpdate: (st) => {
-        const andado = st.progress * (segmentos.length - 1);
-        segmentos.forEach((_, i) => i > 0 && encher(i, andado - (i - 1)));
-      },
-    });
-    // Fichas dos chefes em cascata, presas à travessia (o 1º painel usa a rolagem vertical)
-    if (!parado) {
-      $$('[data-bioma]').forEach((b, i) => {
-        const gatilho = i === 0
-          ? { trigger: secao, start: 'top 55%', once: true }
-          : { trigger: b, containerAnimation: viagem, start: 'left 55%', toggleActions: 'play none none none' };
-        gsap.from($$('.ficha > *', b), { x: 40, opacity: 0, duration: 0.5, stagger: 0.08, ease: 'expo.out', scrollTrigger: gatilho });
-      });
-    }
-    // Profundidade dentro de cada bioma
-    $$('[data-bioma]').forEach((b) => {
-      $$('[data-profundidade]', b).forEach((img) => {
-        const d = Number(img.dataset.profundidade);
-        gsap.fromTo(img, { xPercent: 3 + d * 3 }, {
-          xPercent: -3 - d * 3,
-          ease: 'none',
-          scrollTrigger: { trigger: b, containerAnimation: viagem, start: 'left right', end: 'right left', scrub: true },
-        });
-      });
-    });
-    return () => secao.classList.remove('horizontal');
+}
+
+/* ------------------------------------------------------------------ */
+/* Biomas: carrossel horizontal nativo no desktop                      */
+/* O trilho é um overflow-x com scroll-snap. Ele só se move com gesto  */
+/* horizontal (trackpad, Shift+roda), arraste do mouse, setas ou       */
+/* teclado; a roda vertical nunca é interceptada e rola a página.      */
+/* ------------------------------------------------------------------ */
+gsap.matchMedia().add('(min-width: 900px)', () => {
+  const secao = $('.biomas');
+  const trilho = $('[data-trilho]');
+  const nav = $('[data-navegacao]');
+  if (!secao || !trilho || !nav) return;
+  const biomas = $$('[data-bioma]', trilho);
+  const setas = $$<HTMLButtonElement>('[data-seta]', nav);
+  const segmentos = $$('[data-segmento]', nav);
+  const camadas = biomas.map((b) => $$('[data-profundidade]', b));
+  nav.hidden = false;
+  const ac = new AbortController();
+  const { signal } = ac;
+  const largura = () => trilho.clientWidth || 1;
+  const comportamento: ScrollBehavior = reduzir ? 'auto' : 'smooth';
+
+  // Barra de vida do chefe: um segmento por bioma, enchendo em degraus de pixel. O 1º enche enquanto a
+  // seção sobe por cima do campus; os outros, conforme o carrossel anda.
+  const encher = (i: number, valor: number) => {
+    const v = Math.round(gsap.utils.clamp(0, 1, valor) * 10) / 10;
+    segmentos[i]?.style.setProperty('--cheio', String(v));
+    segmentos[i]?.classList.toggle('cheio', v >= 1);
+  };
+  const entrada = ScrollTrigger.create({
+    trigger: secao,
+    start: 'top bottom',
+    end: 'top top',
+    onUpdate: (st) => encher(0, st.progress),
   });
 
-}
+  let quadro = 0;
+  const atualizar = () => {
+    quadro = 0;
+    const andado = trilho.scrollLeft / largura();
+    segmentos.forEach((_, i) => i > 0 && encher(i, andado - (i - 1)));
+    setas[0].disabled = andado < 0.02;
+    setas[1].disabled = andado > biomas.length - 1.02;
+    // Profundidade: cada camada desliza um pouco contra o movimento, mais quanto mais perto
+    if (!reduzir) {
+      biomas.forEach((_, i) => {
+        const desvio = gsap.utils.clamp(-1, 1, i - andado);
+        camadas[i].forEach((el) => {
+          el.style.transform = `translateX(${desvio * (3 + Number(el.dataset.profundidade) * 3)}%)`;
+        });
+      });
+    }
+  };
+  const agendar = () => { if (!quadro) quadro = requestAnimationFrame(atualizar); };
+  trilho.addEventListener('scroll', agendar, { passive: true, signal });
+  window.addEventListener('resize', agendar, { signal });
+
+  const irPara = (i: number) => {
+    const alvo = gsap.utils.clamp(0, biomas.length - 1, i);
+    trilho.scrollTo({ left: alvo * largura(), behavior: comportamento });
+  };
+  const atual = () => Math.round(trilho.scrollLeft / largura());
+  setas.forEach((s) => s.addEventListener('click', () => {
+    irPara(atual() + Number(s.dataset.seta));
+    tocar('selecionar', 0.3);
+  }, { signal }));
+
+  // Arraste com o mouse (toque e trackpad já arrastam nativamente). Só começa a mover depois de
+  // alguns pixels na horizontal, então um clique comum continua sendo clique.
+  let inicioX = 0;
+  let inicioScroll = 0;
+  let segurando = false;
+  let arrastou = false;
+  const soltar = () => {
+    if (!segurando) return;
+    segurando = false;
+    if (!arrastou) return;
+    arrastou = false;
+    const fracao = trilho.scrollLeft / largura();
+    const destino = Math.abs(fracao - inicioScroll / largura()) > 0.15
+      ? (fracao > inicioScroll / largura() ? Math.ceil(fracao) : Math.floor(fracao))
+      : Math.round(fracao);
+    document.documentElement.classList.remove('arrastando');
+    irPara(destino);
+  };
+  trilho.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('a, button')) return;
+    segurando = true;
+    inicioX = e.clientX;
+    inicioScroll = trilho.scrollLeft;
+  }, { signal });
+  window.addEventListener('pointermove', (e) => {
+    if (!segurando) return;
+    const dx = e.clientX - inicioX;
+    if (!arrastou && Math.abs(dx) < 6) return;
+    if (!arrastou) {
+      arrastou = true;
+      document.documentElement.classList.add('arrastando');
+    }
+    trilho.scrollLeft = inicioScroll - dx;
+  }, { signal });
+  window.addEventListener('pointerup', soltar, { signal });
+  window.addEventListener('pointercancel', soltar, { signal });
+  trilho.addEventListener('dragstart', (e) => e.preventDefault(), { signal });
+
+  // Fichas dos chefes em cascata quando cada painel aparece (horizontal ou verticalmente)
+  let io: IntersectionObserver | undefined;
+  if (!reduzir && !parado) {
+    const fichas = biomas.map((b) => $$('.ficha > *', b));
+    fichas.forEach((f) => gsap.set(f, { x: 40, opacity: 0 }));
+    io = new IntersectionObserver((entradas) => {
+      entradas.forEach(({ target, isIntersecting }) => {
+        if (!isIntersecting) return;
+        io?.unobserve(target);
+        gsap.to(fichas[biomas.indexOf(target as HTMLElement)], { x: 0, opacity: 1, duration: 0.5, stagger: 0.08, ease: 'expo.out' });
+      });
+    }, { threshold: 0.45 });
+    biomas.forEach((b) => io!.observe(b));
+  }
+
+  // ?parado&rolar=biomas-N (N pode ser 1.5): mostra só o carrossel, parado naquela posição, para capturas
+  const rolar = parado ? parametros.get('rolar')?.match(/^biomas-([\d.]+)$/) : null;
+  if (rolar) {
+    document.documentElement.classList.add('so-biomas');
+    trilho.style.scrollSnapType = 'none';
+    trilho.scrollLeft = (Number(rolar[1]) - 1) * largura();
+    encher(0, 1);
+  }
+  atualizar();
+
+  return () => {
+    nav.hidden = true;
+    entrada.kill();
+    io?.disconnect();
+    cancelAnimationFrame(quadro);
+    ac.abort();
+    document.documentElement.classList.remove('arrastando');
+    camadas.flat().forEach((el) => { el.style.transform = ''; });
+    trilho.style.scrollSnapType = '';
+  };
+});
 
 // Movimento reduzido: sem parallax, sem nada preso à rolagem e sem pulso; o cartão do professor
 // e a torre de luz só aparecem com um fade simples (o feixe fica aceso e parado)
