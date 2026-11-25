@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="6" nextobjectid="35">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="6" nextobjectid="36">
  <tileset firstgid="1" source="Room_Builder_32x32.tsx"/>
  <tileset firstgid="8589" source="Exteriors_32x32.tsx"/>
  <tileset firstgid="99053" source="Interiors_32x32.tsx"/>
@@ -305,5 +305,6 @@
   <object id="32" type="building" x="446" y="930" width="308" height="8"/>
   <object id="33" type="building" x="-4" y="928" width="325" height="8"/>
   <object id="34" type="entrada" x="322" y="927" width="125" height="31"/>
+  <object id="35" type="task" x="282" y="358" width="76" height="46"/>
  </objectgroup>
 </map>

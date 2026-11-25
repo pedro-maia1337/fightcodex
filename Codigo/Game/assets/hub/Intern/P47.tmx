@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="73">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="75">
  <tileset firstgid="1" source="Room_Builder_32x32.tsx"/>
  <tileset firstgid="8589" source="Interiors_32x32.tsx"/>
  <layer id="1" name="Camada de Blocos 1" width="30" height="20">
@@ -1090,5 +1090,7 @@
   <object id="69" type="building" x="-958" y="30" width="384" height="9"/>
   <object id="70" type="building" x="-591" y="26" width="18" height="38"/>
   <object id="71" type="entrada" x="32" y="320" width="191" height="7"/>
+  <object id="73" type="task" x="-831" y="101" width="91" height="68"/>
+  <object id="74" type="egg" x="599" y="-300" width="36" height="45"/>
  </objectgroup>
 </map>
