@@ -177,8 +177,15 @@ void main() {
       expect(inv.isEquipped('shop_espada_grafos'), isTrue);
       expect(PlayerCombatBonuses.instance.bonusDamage, 2);
 
-      // Usa a poção na mochila (consome 1 e aplica +1 vida)
-      final (useOk, _) = inv.useOrEquip('shop_pocao_vida');
+      // No hub (allowPotions: false), poções não podem ser usadas nem consumidas
+      final (hubPotionOk, hubPotionMsg) = inv.useOrEquip('shop_pocao_vida');
+      expect(hubPotionOk, isFalse);
+      expect(hubPotionMsg, contains('COMBATE'));
+      expect(inv.items.any((e) => e.id == 'shop_pocao_vida'), isTrue);
+      expect(PlayerCombatBonuses.instance.bonusHp, 0);
+
+      // Em combate (allowPotions: true), usa a poção na mochila (consome 1 e aplica +1 vida)
+      final (useOk, _) = inv.useOrEquip('shop_pocao_vida', allowPotions: true);
       expect(useOk, isTrue);
       expect(inv.items.any((e) => e.id == 'shop_pocao_vida'), isFalse);
       expect(PlayerCombatBonuses.instance.bonusHp, 1);

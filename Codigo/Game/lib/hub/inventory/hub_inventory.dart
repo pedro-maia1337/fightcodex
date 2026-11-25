@@ -135,12 +135,15 @@ class HubInventoryService extends ChangeNotifier {
   }
 
   /// Equipa/desequipa uma espada ou consome uma poção da mochila.
-  /// Quando [onHealInBattle] é informado (durante uma luta contra boss), a poção
-  /// cura a vida atual imediatamente; se já estiver cheia, aumenta a vida máxima.
+  /// Poções só podem ser usadas durante batalhas contra bosses
+  /// ([allowPotions] verdadeiro ou [onHealInBattle] informado).
+  /// Quando [onHealInBattle] é informado, a poção de vida cura a vida atual
+  /// imediatamente; se já estiver cheia, aumenta a vida máxima.
   /// Retorna `(ok, mensagem)` para feedback imediato na UI.
   (bool, String) useOrEquip(
     String id, {
     int Function(int amount)? onHealInBattle,
+    bool allowPotions = false,
   }) {
     final idx = _items.indexWhere((e) => e.id == id);
     if (idx < 0) return (false, 'ITEM NÃO ENCONTRADO.');
@@ -160,6 +163,11 @@ class HubInventoryService extends ChangeNotifier {
       notifyListeners();
       unawaited(_save());
       return (true, '${shop.name.toUpperCase()} EQUIPADA (${shop.statBadge})!');
+    }
+
+    final canUsePotions = allowPotions || onHealInBattle != null;
+    if (!canUsePotions) {
+      return (false, 'POÇÕES SÓ PODEM SER USADAS EM COMBATE!');
     }
 
     // Poção de efeito temporário (velocidade, pulo, fúria ou escudo).

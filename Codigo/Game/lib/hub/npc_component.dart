@@ -314,6 +314,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   bool _leftCampus = false;
   bool _indoorMode = false;
   bool _hidden = false;
+  Vector2? _presentationPos;
+  String? _presentationBark;
   Vector2? _savedOutdoorPosition;
   Vector2? _savedOutdoorHome;
   List<Vector2> _indoorWaypoints = const [];
@@ -435,13 +437,19 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       npc.y * data.tileHeight * kMapScale,
     );
     if (!_indoorMode) {
-      position = _dbHome.clone();
-      final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
-      if (first != null) position = _stopPosition(first);
-      _stop = first;
-      _snapToFree();
-      position.setFrom(game.snapToReachable(position));
-      _home = position.clone();
+      if (_presentationPos != null) {
+        position = _presentationPos!.clone();
+        _home = position.clone();
+        _stop = null;
+      } else {
+        position = _dbHome.clone();
+        final first = kNpcSchedules[npc.nome]?.at(game.time.value.minutes);
+        if (first != null) position = _stopPosition(first);
+        _stop = first;
+        _snapToFree();
+        position.setFrom(game.snapToReachable(position));
+        _home = position.clone();
+      }
     } else {
       _savedOutdoorPosition ??= _dbHome.clone();
       _savedOutdoorHome ??= _dbHome.clone();
@@ -469,9 +477,58 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     }
 
     paint.filterQuality = FilterQuality.none;
-    _idle();
+    if (_presentationPos != null) {
+      _facingLeft = false;
+      if (_wave != null) {
+        _play(_wave!);
+        _poseTimer = 5.4;
+      } else if (_front != null) {
+        _play(_front!);
+      } else {
+        _idle();
+      }
+      if (_presentationBark != null) {
+        _showBark(_presentationBark!, duration: 5.0, celebration: true);
+      }
+    } else {
+      _idle();
+    }
 
     _restTimer = _between(0.3, 2.0);
+  }
+
+  /// Posiciona o NPC na formação de apresentação na saída do campus e acena.
+  void stageForPresentation(Vector2 pos, {String? bark}) {
+    _presentationPos = pos.clone();
+    _presentationBark = bark;
+    _leftCampus = false;
+    _hidden = false;
+    opacity = 1;
+    _clearRoute();
+    _target = null;
+    _attending = false;
+    position.setFrom(pos);
+    _home = pos.clone();
+    _facingLeft = false;
+    if (_positioned) {
+      if (_wave != null) {
+        _play(_wave!);
+        _poseTimer = 5.4;
+      } else if (_front != null) {
+        _play(_front!);
+      }
+      if (bark != null) {
+        _showBark(bark, duration: 5.0, celebration: true);
+      }
+    }
+  }
+
+  /// Após a apresentação na saída, libera o NPC para caminhar até sua rotina no campus.
+  void releaseFromPresentation() {
+    _presentationPos = null;
+    _presentationBark = null;
+    _stop = null;
+    _poseTimer = 0;
   }
 
   Future<_Clip?> _load(NpcAnim? anim, {bool mirrored = false}) async {
@@ -507,6 +564,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     super.update(dt);
     if (_leftCampus) return;
     _updatePriority();
+    if (_presentationPos != null) {
+      _tickBark(dt);
+      return;
+    }
     if (!_indoorMode) _followSchedule();
     _tickBark(dt);
     if (!_canWalk) return;
@@ -813,6 +874,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
             progression: game.progression,
             completedQuests: completedQuests,
             turn: turn ~/ 2,
+            passedQuizProfessors: game.passedQuizProfessors,
           )
         : null;
     final line = resolveNpcBark(
@@ -823,6 +885,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       progression: game.progression,
       completedQuests: completedQuests,
       turn: turn,
+      passedQuizProfessors: game.passedQuizProfessors,
     );
     if (line == null) return;
     _showBark(line, celebration: progressBark != null && line == progressBark);

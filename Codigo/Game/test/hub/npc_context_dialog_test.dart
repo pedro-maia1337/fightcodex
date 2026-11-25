@@ -38,17 +38,31 @@ void main() {
       expect(script.text.toLowerCase(), contains('bom dia'));
     });
 
-    test('Ane reage ao progresso do jogador nas fases', () {
+    test('Ane só parabeniza que passou após vencer o boss E passar na prova do professor', () {
       final progression = ProgressionService(lembrarNoAparelho: false);
       progression.registrarConclusao(logicaPhase.faseId);
-      final afterLogic = resolveNpcDialog(
+
+      // Apenas venceu o boss, mas ainda não passou na prova do Felipe Belém: não parabeniza.
+      final beforeQuiz = resolveNpcDialog(
         npcName: 'Ane Madjarian',
         base: kNpcDialogs['Ane Madjarian']!,
         time: const HubTime(day: 0, hour: 14, minute: 0),
         stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
         progression: progression,
       );
+      expect(beforeQuiz.text, isNot(contains('Sentinela')));
+
+      // Depois de passar na prova do Felipe Belém: parabeniza!
+      final afterLogic = resolveNpcDialog(
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
+        progression: progression,
+        passedQuizProfessors: const {'Felipe Belém'},
+      );
       expect(afterLogic.text, contains('Sentinela'));
+      expect(afterLogic.text.toLowerCase(), contains('prova'));
 
       progression.registrarConclusao(linkedListPhase.faseId);
       final afterList = resolveNpcDialog(
@@ -57,6 +71,7 @@ void main() {
         time: const HubTime(day: 0, hour: 14, minute: 0),
         stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
         progression: progression,
+        passedQuizProfessors: const {'Felipe Belém', 'Ilo'},
       );
       expect(afterList.text, contains('Vagoneiro'));
     });
@@ -144,12 +159,23 @@ void main() {
       expect(questBark, 'Salva-vidas do campus!');
 
       progression.registrarConclusao(logicaPhase.faseId);
+      final beforeQuizBark = resolveNpcBark(
+        npcName: 'Kaiky França',
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: null,
+        locked: false,
+        progression: progression,
+        turn: 0,
+      );
+      expect(beforeQuizBark, isNot('Passou do Felipe Belém?!'));
+
       final kaikyShock = resolveNpcBark(
         npcName: 'Kaiky França',
         time: const HubTime(day: 0, hour: 14, minute: 0),
         stop: null,
         locked: false,
         progression: progression,
+        passedQuizProfessors: const {'Felipe Belém'},
         turn: 0,
       );
       expect(kaikyShock, 'Passou do Felipe Belém?!');

@@ -72,6 +72,7 @@ class PhaseInventoryOverlay extends StatelessWidget {
         return _BackpackScreen(
           inventory: HubInventoryService.instance,
           onClose: onClose,
+          allowPotions: true,
           onHealInBattle: player?.heal,
           battleHp: player == null ? null : () => (player.hp, player.maxHp),
         );
@@ -85,6 +86,7 @@ class _BackpackScreen extends StatefulWidget {
     required this.inventory,
     required this.onClose,
     this.quests,
+    this.allowPotions = false,
     this.onHealInBattle,
     this.battleHp,
   });
@@ -92,6 +94,7 @@ class _BackpackScreen extends StatefulWidget {
   final HubInventoryService inventory;
   final HubQuestService? quests;
   final VoidCallback onClose;
+  final bool allowPotions;
   final int Function(int amount)? onHealInBattle;
   final (int, int) Function()? battleHp;
 
@@ -119,6 +122,7 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
     final (ok, msg) = widget.inventory.useOrEquip(
       item.id,
       onHealInBattle: widget.onHealInBattle,
+      allowPotions: widget.allowPotions,
     );
     UiSounds.instance.play(ok ? UiSound.confirm : UiSound.error);
     setState(() {
@@ -278,6 +282,7 @@ class _BackpackScreenState extends State<_BackpackScreen> with SingleTickerProvi
                                           item: selected,
                                           equipped: selected != null && widget.inventory.isEquipped(selected.id),
                                           isEmptyBag: heldItems.isEmpty,
+                                          allowPotions: widget.allowPotions,
                                           s: s,
                                           onAction: selected == null ? null : () => _useSelected(selected),
                                         ),
@@ -555,6 +560,7 @@ class _ItemDetailPocket extends StatelessWidget {
     required this.item,
     required this.equipped,
     required this.isEmptyBag,
+    required this.allowPotions,
     required this.s,
     required this.onAction,
   });
@@ -562,15 +568,19 @@ class _ItemDetailPocket extends StatelessWidget {
   final InventoryItem? item;
   final bool equipped;
   final bool isEmptyBag;
+  final bool allowPotions;
   final double s;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final shop = item == null ? null : shopItemById(item!.id);
+    final blockedPotion = shop != null && shop.kind != ShopItemKind.sword && !allowPotions;
     final actionLabel = shop == null
         ? null
-        : (shop.kind == ShopItemKind.sword ? (equipped ? 'TIRAR' : 'EQUIPAR') : 'USAR');
+        : (shop.kind == ShopItemKind.sword
+            ? (equipped ? 'TIRAR' : 'EQUIPAR')
+            : (blockedPotion ? 'SÓ COMBATE' : 'USAR'));
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 10 * s),
@@ -631,15 +641,22 @@ class _ItemDetailPocket extends StatelessWidget {
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 10 * s, vertical: 8 * s),
                   decoration: BoxDecoration(
-                    color: equipped ? const Color(0xFF334155) : const Color(0xFF15803D),
+                    color: blockedPotion
+                        ? const Color(0xFF1E293B)
+                        : (equipped ? const Color(0xFF334155) : const Color(0xFF15803D)),
                     border: Border.all(
-                      color: equipped ? const Color(0xFF94A3B8) : const Color(0xFFA7F070),
+                      color: blockedPotion
+                          ? const Color(0xFF475569)
+                          : (equipped ? const Color(0xFF94A3B8) : const Color(0xFFA7F070)),
                       width: 2,
                     ),
                   ),
                   child: Text(
                     actionLabel,
-                    style: pixelText(math.max(8 * s, 7), Colors.white),
+                    style: pixelText(
+                      math.max(8 * s, 7),
+                      blockedPotion ? const Color(0xFF94A3B8) : Colors.white,
+                    ),
                   ),
                 ),
               ),

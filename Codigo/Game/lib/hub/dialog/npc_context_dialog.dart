@@ -545,32 +545,34 @@ const Map<HubPeriod, String> _kGenericStudentBarksByPeriod = {
   HubPeriod.night: 'Turno da noite!',
 };
 
-/// Comentário sobre a fase mais recente que o jogador venceu ou entregas no campus.
+/// Comentário sobre a disciplina mais recente em que o jogador passou na prova
+/// (após derrotar o boss e ser aprovado na prova do professor) ou entregas no campus.
 String? progressReactionFor(
   ProgressionService progression, {
   String? npcName,
   int completedQuests = 0,
+  Set<String> passedQuizProfessors = const {},
 }) {
   final isKaiky = npcName == 'Kaiky França';
-  if (progression.concluida(grafosPhase.faseId)) {
+  if (progression.concluida(grafosPhase.faseId) && passedQuizProfessors.contains('Silvio')) {
     return isKaiky
-        ? 'Você derrotou o Cartógrafo dos Grafos do Silvio?! Retiro tudo que eu disse, você é uma lenda!'
-        : 'Você derrotou o Cartógrafo dos Grafos?! Virou lenda aqui na PUC!';
+        ? 'Você derrotou o Cartógrafo dos Grafos e ainda passou na prova do Silvio?! Retiro tudo que eu disse, você é uma lenda!'
+        : 'Parabéns por passar na prova do Silvio e derrotar o Cartógrafo dos Grafos! Virou lenda aqui na PUC!';
   }
-  if (progression.concluida(binaryTreePhase.faseId)) {
+  if (progression.concluida(binaryTreePhase.faseId) && passedQuizProfessors.contains('Max')) {
     return isKaiky
-        ? 'NÃO ACREDITO que você sobreviveu à Árvore Binária do Max... você é de ferro?!'
-        : 'Fiquei sabendo que você venceu a Árvore Binária do Max! Só falta Grafos agora.';
+        ? 'NÃO ACREDITO que você passou na prova de Árvore Binária do Max... você é de ferro?!'
+        : 'Parabéns! Fiquei sabendo que você venceu a Árvore Binária e passou na prova do Max! Só falta Grafos agora.';
   }
-  if (progression.concluida(linkedListPhase.faseId)) {
+  if (progression.concluida(linkedListPhase.faseId) && passedQuizProfessors.contains('Ilo')) {
     return isKaiky
-        ? 'Você venceu o Vagoneiro do Ilo sem perder nenhum ponteiro?! Que medo de você!'
-        : 'Mandou muito bem contra o Vagoneiro na Lista Encadeada! O Max já pode falar com você.';
+        ? 'Você venceu o Vagoneiro e passou na prova do Ilo sem perder nenhum ponteiro?! Que medo de você!'
+        : 'Parabéns! Mandou muito bem contra o Vagoneiro e passou na prova de Lista Encadeada! O Max já pode falar com você.';
   }
-  if (progression.concluida(logicaPhase.faseId)) {
+  if (progression.concluida(logicaPhase.faseId) && passedQuizProfessors.contains('Felipe Belém')) {
     return isKaiky
-        ? 'Passou pela Sentinela do Felipe Belém de boa?! Calma que o Ilo ainda vai dar trabalho...'
-        : 'Soube que você passou pela Sentinela do Felipe Belém! O Ilo já tá liberado pra você.';
+        ? 'Passou pela Sentinela e ainda passou na prova do Felipe Belém de boa?! Calma que o Ilo ainda vai dar trabalho...'
+        : 'Parabéns! Soube que você venceu a Sentinela e passou na prova do Felipe Belém! O Ilo já tá liberado pra você.';
   }
   if (completedQuests >= 3) {
     return 'Aliás, todo mundo no campus tá comentando que você ajuda a turma inteira nas entregas!';
@@ -578,33 +580,34 @@ String? progressReactionFor(
   return null;
 }
 
-/// Balão flutuante curto reagindo às vitórias contra bosses ou entregas concluídas.
+/// Balão flutuante curto reagindo às aprovações nas provas dos professores ou entregas concluídas.
 String? progressBarkFor({
   required String npcName,
   required ProgressionService progression,
   int completedQuests = 0,
   int turn = 0,
+  Set<String> passedQuizProfessors = const {},
 }) {
   if (!kStudentContextLines.containsKey(npcName)) return null;
-  if (progression.concluida(grafosPhase.faseId)) {
+  if (progression.concluida(grafosPhase.faseId) && passedQuizProfessors.contains('Silvio')) {
     if (npcName == 'Kaiky França') return 'Sobreviveu ao Silvio?!';
     if (npcName == 'Vitor Hugo') return 'Zerou o FightCodex!!';
     if (npcName == 'Ane Madjarian') return 'Lenda da PUC!';
     const lines = ['Lenda dos Grafos!', 'Zerou o campus!', 'Mestre da PUC!'];
     return lines[turn % lines.length];
   }
-  if (progression.concluida(binaryTreePhase.faseId)) {
-    if (npcName == 'Kaiky França') return 'Venceu o Max?! Chocado!';
+  if (progression.concluida(binaryTreePhase.faseId) && passedQuizProfessors.contains('Max')) {
+    if (npcName == 'Kaiky França') return 'Passou no Max?! Chocado!';
     if (npcName == 'Ane Madjarian') return 'Mandou bem no Max!';
-    const lines = ['Venceu o Max!', 'Só falta Grafos!', 'Fera em AEDS II!'];
+    const lines = ['Passou no Max!', 'Só falta Grafos!', 'Fera em AEDS II!'];
     return lines[turn % lines.length];
   }
-  if (progression.concluida(linkedListPhase.faseId)) {
-    if (npcName == 'Kaiky França') return 'Venceu o Vagoneiro?!';
+  if (progression.concluida(linkedListPhase.faseId) && passedQuizProfessors.contains('Ilo')) {
+    if (npcName == 'Kaiky França') return 'Passou no Ilo?!';
     const lines = ['Mandou bem no Ilo!', 'Ponteiros dominados!', 'Bora pro Max!'];
     return lines[turn % lines.length];
   }
-  if (progression.concluida(logicaPhase.faseId)) {
+  if (progression.concluida(logicaPhase.faseId) && passedQuizProfessors.contains('Felipe Belém')) {
     if (npcName == 'Kaiky França') return 'Passou do Felipe Belém?!';
     const lines = ['Boa no Felipe Belém!', 'Ilo liberado!', 'Mandou bem!'];
     return lines[turn % lines.length];
@@ -633,6 +636,7 @@ NpcDialogScript resolveNpcDialog({
   int turn = 0,
   bool lessonSeen = false,
   bool quizPassed = false,
+  Set<String> passedQuizProfessors = const {},
   bool tutoringDone = true,
   TutoringMission? pendingTutoring,
 }) {
@@ -652,6 +656,7 @@ NpcDialogScript resolveNpcDialog({
       progression,
       npcName: npcName,
       completedQuests: completedQuests,
+      passedQuizProfessors: passedQuizProfessors,
     );
     final fullText = reaction == null ? chosen : '$chosen $reaction';
     return NpcDialogScript(
@@ -670,6 +675,7 @@ NpcDialogScript resolveNpcDialog({
       progression,
       npcName: npcName,
       completedQuests: completedQuests,
+      passedQuizProfessors: passedQuizProfessors,
     );
     final parts = [
       base.text,
@@ -769,6 +775,7 @@ String? resolveNpcBark({
   ProgressionService? progression,
   int completedQuests = 0,
   int turn = 0,
+  Set<String> passedQuizProfessors = const {},
 }) {
   if (locked) return 'Vença a fase anterior!';
 
@@ -778,6 +785,7 @@ String? resolveNpcBark({
       progression: progression,
       completedQuests: completedQuests,
       turn: turn ~/ 2,
+      passedQuizProfessors: passedQuizProfessors,
     );
     if (reaction != null) return reaction;
   }

@@ -47,6 +47,7 @@ import 'lesson/lesson_controller.dart';
 import 'lesson/lesson_overlay.dart';
 import 'map/map_overlay.dart';
 import 'map/minimap.dart';
+import 'progression/npc_arrival_cutscene.dart';
 import 'progression/period_passed_overlay.dart';
 import 'progression/zone_unlock_overlay.dart';
 import 'quests/hub_quest_hud.dart';
@@ -358,6 +359,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                     hub.introCutscene,
                     hub.graduationCutscene,
                     hub.cinematic,
+                    hub.npcArrival,
                   ]),
                   builder: (context, child) =>
                       hub.mapView.value != null ||
@@ -366,7 +368,8 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                               hub.activeTutoring.value != null ||
                               hub.introCutscene.value != null ||
                               hub.graduationCutscene.value != null ||
-                              hub.cinematic.value != null
+                              hub.cinematic.value != null ||
+                              hub.npcArrival.value != null
                           ? const SizedBox.shrink()
                           : child!,
                   child: Row(
@@ -480,6 +483,7 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
           if (_game case final HubGame hub) Positioned.fill(child: HubIntroCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: HubGraduationCutsceneOverlay(game: hub)),
           if (_game case final HubGame hub) Positioned.fill(child: PeriodPassedOverlay(game: hub)),
+          if (_game case final HubGame hub) Positioned.fill(child: NpcArrivalOverlay(game: hub)),
           if (_game case final HubGame hub)
             Positioned.fill(child: AchievementUnlockOverlay(unlocked: hub.unlockedAchievement)),
           if (_game is PhaseGame)

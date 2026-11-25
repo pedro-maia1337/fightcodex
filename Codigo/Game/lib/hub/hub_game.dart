@@ -1,4 +1,4 @@
-import 'dart:math' show cos, pi, sin;
+import 'dart:math' show cos, min, pi, sin;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -9,7 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueNotifier, defaultTargetPlatform, kDebugMode;
-import 'package:flutter/material.dart' show Colors;
+import 'package:flutter/material.dart' show Colors, Curves;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +46,7 @@ import 'phone/hub_shop.dart';
 import 'playable_fog.dart';
 import 'progression/hub_seals.dart';
 import 'progression/hub_zones.dart';
+import 'progression/npc_arrival_cutscene.dart';
 import 'progression/period_passed_overlay.dart';
 import 'time/ambient_lighting.dart';
 import 'time/hub_time.dart';
@@ -137,6 +138,9 @@ class HubGame extends FlameGame
   /// Letreiro cinematográfico de passagem de período ao voltar de um boss vencido.
   final ValueNotifier<PeriodCompletionInfo?> periodBanner = ValueNotifier(null);
 
+  /// Cutscene de apresentação dos novos colegas reunidos na saída do campus.
+  final ValueNotifier<NpcArrivalInfo?> npcArrival = ValueNotifier(null);
+
   /// Conquista de período desbloqueada ao concluir um boss.
   final ValueNotifier<Conquista?> unlockedAchievement = ValueNotifier(null);
 
@@ -200,7 +204,6 @@ class HubGame extends FlameGame
 
   final Map<String, int> _dialogTurns = {};
   final Map<String, int> _pairChatTurns = {};
-  final Set<String> _celebratedPhases = {};
   double _pairChatCheckTimer = 1.5;
   double _rewardNoticeTimer = 0;
 
@@ -225,6 +228,7 @@ class HubGame extends FlameGame
       introCutscene.value != null ||
       graduationCutscene.value != null ||
       periodBanner.value != null ||
+      npcArrival.value != null ||
       dialog.value != null ||
       lesson.value != null ||
       quiz.value != null ||
@@ -237,15 +241,34 @@ class HubGame extends FlameGame
       cinematic.value != null ||
       sleeping.value != null;
 
-  /// Quantidade de fases de boss já concluídas (usado para liberar novos NPCs no campus).
+  /// Quantidade de fases de boss já concluídas.
   int get beatenPhaseCount =>
       progression.ordem.where(progression.concluida).length;
+
+  /// Quantidade de períodos 100% concluídos (boss vencido E prova aprovada),
+  /// usada para liberar e apresentar os novos grupos de colegas na saída.
+  int get completedPeriodCount {
+    const profs = ['Felipe Belém', 'Ilo', 'Max', 'Silvio'];
+    var count = 0;
+    for (final prof in profs) {
+      if (_isBossBeatenForProfessor(prof) && _passedQuizProfessors.contains(prof)) {
+        count++;
+      }
+    }
+    return count;
+  }
 
   final List<Npc> _allDbNpcs = [];
   final Set<String> _spawnedNpcNames = {};
   final Set<String> _passedQuizProfessors = {};
+  Set<String> get passedQuizProfessors => _passedQuizProfessors;
   final Set<String> _seenLessonProfessors = {};
   final Set<String> _completedTutoringIds = {};
+  final Set<int> _presentedNpcTiers = {};
+  final List<int> _npcIntroQueue = [];
+  final List<NpcComponent> _stagedArrivalNpcs = [];
+  bool _introCompletedForNpcs = true;
+  Vector2? _npcArrivalStartCam;
   double _posSaveTimer = 0;
   double? _lastSavedX;
   double? _lastSavedY;
@@ -253,6 +276,9 @@ class HubGame extends FlameGame
   bool _graduateAfterPeriodBanner = false;
 
   static const String _kIntroSeenKey = 'hub.intro.seen';
+  static const String _kPresentedNpcTiersKey = 'hub.npc_intro.presented_tiers';
+
+  String get _scopedPresentedNpcTiersKey => SaveSlotService.instance.key(_kPresentedNpcTiersKey);
   static const String _kLessonsSeenKey = 'hub.lessons.seen';
   static const String _kTutoringDoneKey = 'hub.tutoring.done';
   static const String _kPlayerPosXKey = 'hub.player.x';
@@ -422,9 +448,7 @@ class HubGame extends FlameGame
     _passedQuizProfessors
       ..clear()
       ..addAll(await quizRepository.passedProfessorNames());
-    for (final phaseId in progression.ordem) {
-      if (progression.concluida(phaseId)) _celebratedPhases.add(phaseId);
-    }
+    await _loadNpcPresentationState();
 
     _allDbNpcs
       ..clear()
@@ -488,7 +512,10 @@ class HubGame extends FlameGame
       }());
       introCutscene.value = HubIntroCutsceneController(
         character: SelectedCharacterService.instance.current,
-        onFinish: () => introCutscene.value = null,
+        onFinish: () {
+          introCutscene.value = null;
+          _onIntroCutsceneFinished();
+        },
       );
     }
     unawaited(SaveSlotService.instance.syncActiveSummaryFromState(clock: time));
@@ -499,6 +526,7 @@ class HubGame extends FlameGame
   static const String _kHubMusic = 'hub_medieval_theme.mp3';
   static const String _kGraduationMusic = 'graduation_theme.mp3';
   static const String _kPeriodFanfare = 'period_victory_fanfare.mp3';
+  static const String _kNpcArrivalFanfare = 'npc_arrival_fanfare.wav';
 
   Future<void> _reconcileEarnedAchievements({int? skipPeriod}) async {
     const repo = ConquistaRepository();
@@ -614,6 +642,7 @@ class HubGame extends FlameGame
       _startGraduationCutscene();
       unawaited(_audio?.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.4));
     } else {
+      _celebrateNearbyNpcs();
       unawaited(_audio?.crossfadeMusic(_kHubMusic, volume: 0.50, fadeIn: 1.6));
     }
   }
@@ -701,14 +730,59 @@ class HubGame extends FlameGame
     return !isNpcSealed(comp.npc);
   }
 
+  Future<void> _loadNpcPresentationState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedTiers = prefs.getStringList(_scopedPresentedNpcTiersKey);
+      _presentedNpcTiers.clear();
+      if (savedTiers != null) {
+        for (final raw in savedTiers) {
+          final parsed = int.tryParse(raw);
+          if (parsed != null) _presentedNpcTiers.add(parsed);
+        }
+      }
+      final introAlreadySeen = prefs.getBool(_scopedIntroSeenKey) ?? false;
+      // Se a cutscene de introdução do Felipe Belém vai rodar agora, segura o tier 0
+      // para apresentar os colegas logo ao fim da introdução.
+      _introCompletedForNpcs = !(playIntroCutscene && !introAlreadySeen);
+    } catch (_) {}
+  }
+
+  Future<void> _saveNpcPresentationState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = _presentedNpcTiers.toList()..sort();
+      await prefs.setStringList(
+        _scopedPresentedNpcTiersKey,
+        [for (final t in sorted) '$t'],
+      );
+    } catch (_) {}
+  }
+
+  void _onIntroCutsceneFinished() {
+    _introCompletedForNpcs = true;
+    if (_sinceLoad < kRevealDelay) _sinceLoad = kRevealDelay;
+    _syncUnlockedNpcs();
+  }
+
+  void _queueNpcPresentationTier(int tier) {
+    if (tier < 0 || tier > 3) return;
+    if (_presentedNpcTiers.contains(tier) || _npcIntroQueue.contains(tier)) return;
+    _npcIntroQueue.add(tier);
+  }
+
   void _syncUnlockedNpcs() {
     final chosenNpc = SelectedCharacterService.instance.current.npcName?.trim().toLowerCase();
-    final tier = beatenPhaseCount;
+    final tier = completedPeriodCount;
+    final allowTier0Students = _introCompletedForNpcs || tier > 0;
     for (final npc in _allDbNpcs) {
       final normalized = npc.nome.trim().toLowerCase();
       if (chosenNpc != null && normalized == chosenNpc) continue;
       if (_spawnedNpcNames.contains(normalized)) continue;
-      if (npcUnlockTier(npc.nome) > tier) continue;
+      final isStudent = kNpcUnlockTier.containsKey(npc.nome);
+      final reqTier = npcUnlockTier(npc.nome);
+      if (isStudent && reqTier == 0 && !allowTier0Students) continue;
+      if (reqTier > tier) continue;
       _spawnedNpcNames.add(normalized);
       final component = NpcComponent(npc);
       component.setHidden(isIndoor || isNpcWaitingForTutoringIndoors(npc.nome));
@@ -717,6 +791,12 @@ class HubGame extends FlameGame
       if (!isIndoor && !component.isHidden && hubMap.value != null) {
         component.ensureReachable();
       }
+    }
+    if (allowTier0Students) {
+      _queueNpcPresentationTier(0);
+    }
+    for (var t = 1; t <= tier && t <= 3; t++) {
+      _queueNpcPresentationTier(t);
     }
     if (!isIndoor) {
       for (final comp in npcs) {
@@ -731,13 +811,6 @@ class HubGame extends FlameGame
 
   void _onProgression() {
     _syncUnlockedNpcs();
-    var newlyBeaten = false;
-    for (final phaseId in progression.ordem) {
-      if (progression.concluida(phaseId) && _celebratedPhases.add(phaseId)) {
-        newlyBeaten = true;
-      }
-    }
-    if (newlyBeaten) _celebrateNearbyNpcs();
 
     final seals = this.seals;
     if (seals == null) return;
@@ -795,6 +868,7 @@ class HubGame extends FlameGame
         progression: progression,
         completedQuests: quests.completed.length,
         turn: cheered,
+        passedQuizProfessors: _passedQuizProfessors,
       );
       if (line == null) continue;
       npc.celebrateProgress(player.position, line);
@@ -819,6 +893,129 @@ class HubGame extends FlameGame
     _sinceLoad = kRevealDelay - 0.6;
     _refreshNav();
     unawaited(_rememberRevealed());
+  }
+
+  Vector2 _campusExitWorldPos() {
+    final data = mapData;
+    final place = placeNamed(kCampusExitPlace);
+    if (data == null || place == null) return player.position.clone();
+    final raw = Vector2(
+      place.tileX * data.tileWidth * kMapScale,
+      place.tileY * data.tileHeight * kMapScale,
+    );
+    return snapToReachable(raw);
+  }
+
+  void _startNextNpcArrival() {
+    if (_npcIntroQueue.isEmpty || npcArrival.value != null) return;
+    final tier = _npcIntroQueue.removeAt(0);
+    _presentedNpcTiers.add(tier);
+    unawaited(_saveNpcPresentationState());
+
+    final group = <NpcComponent>[
+      for (final comp in npcs)
+        if (kNpcUnlockTier.containsKey(comp.npc.nome) &&
+            npcUnlockTier(comp.npc.nome) == tier &&
+            !isNpcWaitingForTutoringIndoors(comp.npc.nome))
+          comp,
+    ];
+    if (group.isEmpty) return;
+
+    final exitCenter = _campusExitWorldPos();
+    const barks = [
+      'Chegamos!',
+      'Bora codar!',
+      'Oi pessoal!',
+      'Partiu PUC!',
+      'Turma reunida!',
+    ];
+
+    _stagedArrivalNpcs
+      ..clear()
+      ..addAll(group);
+
+    final cols = (group.length / 2).ceil().clamp(1, 6);
+    for (var i = 0; i < group.length; i++) {
+      final row = i ~/ cols;
+      final col = i % cols;
+      final rowCount = row == 0 ? min(cols, group.length) : group.length - cols;
+      final offsetX = (col - (rowCount - 1) / 2) * 18.0;
+      final offsetY = (row - 0.5) * 16.0;
+      final spot = snapToReachable(Vector2(exitCenter.x + offsetX, exitCenter.y + offsetY));
+      final bark = i < 3 ? barks[(tier + i) % barks.length] : null;
+      group[i].stageForPresentation(spot, bark: bark);
+    }
+
+    final info = buildNpcArrivalInfo(
+      tier,
+      [for (final c in group) c.npc.nome],
+      exitCenter,
+    );
+    if (info == null) {
+      for (final c in _stagedArrivalNpcs) {
+        c.releaseFromPresentation();
+      }
+      _stagedArrivalNpcs.clear();
+      return;
+    }
+
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    hubMap.value?.navigator.clear();
+    _npcArrivalStartCam = camera.viewfinder.position.clone();
+    camera.stop();
+
+    unawaited(
+      _audio
+          ?.load(
+            sfx: const {},
+            streams: const [_kNpcArrivalFanfare],
+          )
+          .then((_) {
+            _audio?.playChannel('_npc_arrival_fanfare', _kNpcArrivalFanfare, volume: 0.72, music: true);
+          }),
+    );
+
+    npcArrival.value = info;
+  }
+
+  void updateNpcArrivalCamera(double t, Vector2 targetWorldPos) {
+    final start = _npcArrivalStartCam ?? player.position;
+    final viewfinder = camera.viewfinder;
+    const peakZoom = kZoom * 1.16;
+    if (t < 0.16) {
+      final k = Curves.easeOutCubic.transform((t / 0.16).clamp(0.0, 1.0));
+      viewfinder.position = Vector2(
+        start.x + (targetWorldPos.x - start.x) * k,
+        start.y + (targetWorldPos.y - start.y) * k,
+      );
+      viewfinder.zoom = kZoom + (peakZoom - kZoom) * k;
+    } else if (t <= 0.82) {
+      viewfinder.position = targetWorldPos.clone();
+      viewfinder.zoom = peakZoom;
+    } else {
+      final k = Curves.easeInOutCubic.transform(((t - 0.82) / 0.18).clamp(0.0, 1.0));
+      final back = player.position;
+      viewfinder.position = Vector2(
+        targetWorldPos.x + (back.x - targetWorldPos.x) * k,
+        targetWorldPos.y + (back.y - targetWorldPos.y) * k,
+      );
+      viewfinder.zoom = peakZoom + (kZoom - peakZoom) * k;
+    }
+  }
+
+  void finishNpcArrival() {
+    if (npcArrival.value == null) return;
+    for (final c in _stagedArrivalNpcs) {
+      c.releaseFromPresentation();
+    }
+    _stagedArrivalNpcs.clear();
+    _npcArrivalStartCam = null;
+    camera.viewfinder.zoom = kZoom;
+    camera.viewfinder.position = player.position.clone();
+    camera.follow(player);
+    npcArrival.value = null;
+    unawaited(_audio?.crossfadeMusic(_kHubMusic, volume: 0.50, fadeIn: 1.2));
   }
 
   void _refreshNav() {
@@ -861,6 +1058,16 @@ class HubGame extends FlameGame
     _tickPairChats(dt);
     if (cinematic.value == null && _revealQueue.isNotEmpty && _sinceLoad >= kRevealDelay && !inputLocked) {
       _startReveal();
+    } else if (npcArrival.value == null &&
+        _npcIntroQueue.isNotEmpty &&
+        _sinceLoad >= kRevealDelay &&
+        !isIndoor &&
+        !inputLocked &&
+        cinematic.value == null &&
+        _revealQueue.isEmpty &&
+        periodBanner.value == null &&
+        unlockedAchievement.value == null) {
+      _startNextNpcArrival();
     }
     introCutscene.value?.tick(dt);
     graduationCutscene.value?.tick(dt);
@@ -1442,7 +1649,7 @@ class HubGame extends FlameGame
     final offer = locked == null && pickup == null && delivery == null
         ? quests.offerFor(
             npc.npc.nome,
-            unlockedTier: beatenPhaseCount,
+            unlockedTier: completedPeriodCount,
             isNpcAvailable: isNpcAvailableForQuest,
           )
         : null;
@@ -1482,6 +1689,7 @@ class HubGame extends FlameGame
         turn: turn,
         lessonSeen: _seenLessonProfessors.contains(npc.npc.nome),
         quizPassed: _passedQuizProfessors.contains(npc.npc.nome),
+        passedQuizProfessors: _passedQuizProfessors,
         tutoringDone: isTutoringDoneForProfessor(npc.npc.nome),
         pendingTutoring: tutoringMissionForProfessor(npc.npc.nome),
       );
@@ -1515,7 +1723,7 @@ class HubGame extends FlameGame
                 hubMap.value?.navigator.clear();
               }
               unawaited(
-                quests.completeActive(unlockedTier: beatenPhaseCount).then((_) async {
+                quests.completeActive(unlockedTier: completedPeriodCount).then((_) async {
                   final count = quests.completed.length;
                   const milestones = [
                     (1, 'c2000001-7d3b-4e91-8a52-6c0f9e2b4d01'),
@@ -1839,6 +2047,13 @@ class HubGame extends FlameGame
       this.keysPressed.clear();
       if (event is KeyDownEvent && (_isConfirm(event.logicalKey) || event.logicalKey == LogicalKeyboardKey.escape)) {
         cine.skip();
+      }
+      return KeyEventResult.handled;
+    }
+    if (npcArrival.value != null) {
+      this.keysPressed.clear();
+      if (event is KeyDownEvent && (_isConfirm(event.logicalKey) || event.logicalKey == LogicalKeyboardKey.escape)) {
+        finishNpcArrival();
       }
       return KeyEventResult.handled;
     }
