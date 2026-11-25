@@ -1,22 +1,26 @@
-# Artefatos do Projeto
+# Artefatos do Projeto — FightCodex
 
-Este diretorio mantem os artefatos produzidos ao longo do projeto. Liste os artefatos com suas localizacoes e descricao do conteudo.
+Este diretório concentra os artefatos de apoio produzidos ao longo do desenvolvimento do **FightCodex: Codex das Estruturas**. Abaixo estão listados os principais artefatos do projeto e suas respectivas localizações no repositório.
 
-## Exemplos de organizacao
+## Organização dos artefatos
 
-**Artefatos de gestao e reunioes:**
+**Artefatos de gestão e reuniões:**
 
-* `/atas` - Atas de reuniao.
-* `/canvas` - Canvas de modelo de negocios, proposta de valor ou definicao do problema.
-* `/cronograma` - Planejamento, entregas e acompanhamento das atividades.
+* Atas de reunião, acompanhamento de sprints e divisão de papéis da equipe (GameDev, Level Designer, Game Designer e Scrum Master) mantidos neste diretório conforme as entregas da disciplina.
 
-**Artefatos tecnicos:**
+**Artefatos técnicos:**
 
-* `/diagramas` - Diagramas de casos de uso, classes, sequencia, componentes, arquitetura, banco de dados ou fluxo.
-* `/especificacoes` - Documentos de requisitos, APIs, telas, historias de usuario ou regras de negocio.
-* `/prototipos` - Prototipos de interface, wireframes ou fluxos de navegacao.
-* `/experimentos` - Registros de execucoes, metricas, comparacoes e resultados, quando aplicavel.
-
-**Outros:**
-
-* Crie diretorios conforme os artefatos exigidos pela disciplina e descreva-os neste arquivo.
+* **Diagrama e esquema de banco de dados:**
+  * [`../Codigo/Game/docs/BD-GAME.png`](../Codigo/Game/docs/BD-GAME.png) - Diagrama entidade-relacionamento (DER) do modelo de dados compartilhado entre SQLite e PostgreSQL.
+  * [`../Codigo/Game/docs/schema.sql`](../Codigo/Game/docs/schema.sql) - Esquema SQL base das tabelas do projeto.
+* **Especificações de arquitetura e design de fases:**
+  * [`../Codigo/Game/docs/ESTRUTURA.md`](../Codigo/Game/docs/ESTRUTURA.md) - Arquitetura do jogo, contrato de fase (`PhaseDefinition` / `PhaseGame`) e regras de organização do código.
+  * [`../Codigo/Game/docs/phases/logica/logica-design.md`](../Codigo/Game/docs/phases/logica/logica-design.md) - Especificação da Fase 1 (Lógica de Programação — *A Sentinela do Fluxo*).
+  * [`../Codigo/Game/docs/phases/linked_list/boss-vagoneiro-design.md`](../Codigo/Game/docs/phases/linked_list/boss-vagoneiro-design.md) - Especificação da Fase 2 (Lista Encadeada — *O Vagoneiro*).
+  * [`../Codigo/Game/docs/phases/grafos/grafos-design.md`](../Codigo/Game/docs/phases/grafos/grafos-design.md) - Especificação da Fase 4 (Grafos — *O Cartógrafo Perdido*).
+* **Experimentos e dataset de Inteligência Artificial:**
+  * [`../Documentacao/IA/arvore_binaria/dataset_golpe_da_raiz.xlsx`](../Documentacao/IA/arvore_binaria/dataset_golpe_da_raiz.xlsx) - Dataset com 27.132 registros (1.016 estados × 7 comportamentos × 4 caminhos), dicionário de colunas, metodologia e validação da árvore de decisão CART.
+  * [`../Documentacao/IA/arvore_binaria/README.md`](../Documentacao/IA/arvore_binaria/README.md) - Registro técnico do pipeline de simulação, treino no Google Colab e validação em 261 episódios no motor real do jogo.
+  * [`../Codigo/Game/assets/phases/binary_tree/ai/arvore_cart.json`](../Codigo/Game/assets/phases/binary_tree/ai/arvore_cart.json) - Modelo CART exportado em JSON e embarcado na fase Árvore Binária.
+* **Contrato da API:**
+  * Especificação OpenAPI gerada automaticamente pelos controladores Spring Boot e navegável em `/swagger-ui.html` ao executar `Codigo/Backend`.

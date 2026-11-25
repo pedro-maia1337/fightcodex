@@ -1,25 +1,18 @@
-# Documentacao do Projeto
+# Documentação do Projeto — FightCodex
 
-Use este diretorio para arquivar a documentacao produzida ao longo do projeto, conforme as orientacoes da disciplina.
+Este diretório concentra a documentação acadêmica e técnica produzida ao longo do desenvolvimento do **FightCodex: Codex das Estruturas**, jogo educativo de ação e plataforma voltado ao ensino de estruturas de dados e algoritmos no Trabalho Interdisciplinar (TI 4) de Ciência da Computação da PUC Minas.
 
-Esta pasta pode conter versoes de relatorios, documentos de apoio, especificacoes, manuais, registros tecnicos, evidencias de avaliacao e outros materiais textuais que ajudem a entender, acompanhar ou reproduzir o trabalho.
+## Documentação básica
 
-## Documentacao basica
+* **`01-contexto-problema-justificativa.md`** - Contexto, problema, objetivo geral, objetivos específicos, justificativa e público-alvo do FightCodex.
+* **`02-escopo-requisitos.md`** - Escopo da solução, itens fora do escopo, requisitos funcionais, requisitos não funcionais, restrições e critérios de sucesso.
 
-* **`01-contexto-problema-justificativa.md`** - Contexto, problema, objetivos, justificativa e publico-alvo.
-* **`02-escopo-requisitos.md`** - Escopo da solucao, requisitos, restricoes e criterios de sucesso.
+## Outros documentos do projeto
 
-## Outros documentos possiveis
+Além da documentação básica deste diretório, o repositório organiza registros técnicos e artefatos específicos nas pastas abaixo:
 
-Crie outros arquivos ou subdiretorios conforme a necessidade do projeto ou exigencia dos professores, por exemplo:
-
-* Relatorios parciais ou finais.
-* Arquitetura da solucao.
-* Metodologia de desenvolvimento ou pesquisa.
-* Especificacoes de APIs, telas, regras de negocio ou banco de dados.
-* Diagramas de casos de uso, classes, componentes, sequencia ou implantacao.
-* Manuais de uso, instalacao ou configuracao.
-* Resultados de testes, experimentos ou avaliacoes.
-* Documentos de entrega solicitados pela disciplina.
-
-Se forem mantidas varias versoes de um relatorio, use nomes claros, datas ou identificadores de entrega para facilitar a rastreabilidade.
+* **`IA/arvore_binaria/`** - Documentação (`README.md`) e planilha (`dataset_golpe_da_raiz.xlsx`) com o dataset de 27.132 registros, dicionário de colunas, metodologia e validação da árvore de decisão CART usada pela IA do chefe *O Guardião da Raiz*.
+* **`../Codigo/Game/docs/ESTRUTURA.md`** - Arquitetura interna do jogo em Flutter e Flame, regra de isolamento entre `lib/shared/` e `lib/phases/` e contrato de fase (`PhaseDefinition` / `PhaseGame`).
+* **`../Codigo/Game/docs/phases/`** - Documentos de design das fases e chefes (`logica/logica-design.md`, `linked_list/boss-vagoneiro-design.md`, `grafos/grafos-design.md`).
+* **`../Codigo/Game/docs/BD-GAME.png` e `../Codigo/Game/docs/schema.sql`** - Diagrama entidade-relacionamento e esquema relacional do banco de dados compartilhado entre SQLite local e PostgreSQL da API.
+* **`../Codigo/Backend/README.md`** - Instruções de configuração, autenticação JWT, migrações Flyway, execução via Docker Compose e acesso à documentação OpenAPI (`/swagger-ui.html`).
