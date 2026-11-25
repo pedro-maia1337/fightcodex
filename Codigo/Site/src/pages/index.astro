@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import Campus from '../components/Campus.astro';
+import Fases from '../components/Fases.astro';
+import Chefes from '../components/Chefes.astro';
+import Herois from '../components/Herois.astro';
+import Baixar from '../components/Baixar.astro';
+import Extras from '../components/Extras.astro';
+import Rodape from '../components/Rodape.astro';
+---
+<Base
+  title="FightCodex: Codex das Estruturas"
+  description="Jogo de ação em pixel art em que os chefes executam código. Cada fase é uma estrutura de dados: leia o ataque, desvie e vença. Demo para Windows e Android."
+>
+  <Hero />
+  <main>
+    <Campus />
+    <Fases />
+    <Chefes />
+    <Herois />
+    <Baixar />
+  </main>
+  <Rodape />
+  <Extras />
+  <script>
+    import '../scripts/main';
+  </script>
+</Base>

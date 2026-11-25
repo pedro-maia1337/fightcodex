@@ -1,0 +1,55 @@
+---
+import { siGithub } from 'simple-icons';
+import Icone from './Icone.astro';
+
+// GitHub de cada integrante. Sem usuário confirmado, o nome aparece sem link.
+const equipe: { nome: string; github?: string }[] = [
+  { nome: 'Gabriel Evangelista Massara', github: 'GabrielMassara' },
+  { nome: 'Gabriel Egídio Santos Beloni', github: 'gabrielbeloni06' },
+  { nome: 'Pedro Henrique Cardoso Maia', github: 'pedro-maia1337' },
+  { nome: 'Thiago Aurélio Nunes Martins', github: 'thiagoanm' },
+  { nome: 'Gabriel Ferreira Pereira', github: 'Ferreira502' },
+];
+const orientacao = ['Cristiano Neves Rodrigues', 'Ilo Amy Saldanha Rivero', 'Pedro Henrique Ramos Costa', 'Rosilane Ribeiro da Mota'];
+---
+<footer class="rodape">
+  <p class="t-pixel marca-rodape">FightCodex</p>
+  <ul class="equipe" aria-label="Equipe">
+    {equipe.map((m) => (
+      <li>
+        {m.github ? (
+          <a href={`https://github.com/${m.github}`} rel="noopener" target="_blank">
+            <Icone icone={siGithub} />
+            <span>{m.nome}</span>
+            <span class="sr-only">(GitHub, abre em nova aba)</span>
+          </a>
+        ) : (
+          <span class="sem-link">{m.nome}</span>
+        )}
+      </li>
+    ))}
+  </ul>
+  <p>Orientação de {orientacao.slice(0, -1).join(', ')} e {orientacao.at(-1)}.</p>
+  <p>Trabalho Interdisciplinar · Ciência da Computação · PUC Minas · 2026. Feito com Flutter e Flame; as imagens desta página são do jogo, e as cenas de luta foram renderizadas pelo próprio motor dele.</p>
+</footer>
+
+<style>
+  .rodape {
+    padding: 2.5rem clamp(1.25rem, 5vw, 5rem) 3rem;
+    background: var(--color-tinta);
+    border-top: 2px solid var(--color-noite-2);
+    display: grid;
+    gap: 0.75rem;
+    color: var(--color-papel-2);
+    font-size: 1rem;
+  }
+  .rodape p { margin: 0; max-width: 60ch; }
+  .marca-rodape { font-size: 0.75rem; color: #fff; }
+  .equipe { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+  .equipe a, .sem-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--color-papel); min-height: 2.75rem; }
+  .equipe a { text-decoration: none; }
+  .equipe a span:not(.sr-only) { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-runa) 50%, transparent); text-underline-offset: 0.25em; }
+  .equipe a:hover { color: #fff; }
+  .equipe a:hover span:not(.sr-only) { text-decoration-color: var(--color-runa); }
+  .equipe :global(.icone) { width: 1.1rem; height: 1.1rem; }
+</style>

@@ -1,0 +1,122 @@
+---
+import { DOWNLOAD_URL, DOWNLOAD_DESTINO } from '../config';
+import Plataformas from './Plataformas.astro';
+
+// Controles de toque do jogo (lib/shared/input/touch_controls.dart): os rótulos são os dos botões na tela.
+const toque = [
+  { gesto: 'Metade esquerda', acao: 'tocar e segurar para andar' },
+  { gesto: 'PULAR', acao: 'dois toques para o pulo duplo' },
+  { gesto: 'Deslizar', acao: 'arraste para o lado para dar dash' },
+  { gesto: 'ATAQUE', acao: 'golpe de espada' },
+  { gesto: 'AÇÃO', acao: 'conversar com quem está perto' },
+];
+---
+<section class="baixar" id="baixar" aria-labelledby="baixar-titulo">
+  <picture><source media="(max-aspect-ratio: 3/5)" srcset="/img/mundo/templo-ceu-ato3-retrato.webp" width="600" height="941" /><img class="baixar-fundo pixel" src="/img/mundo/templo-ceu-ato3.webp" alt="" width="1672" height="941" loading="lazy" decoding="async" /></picture>
+  <div class="baixar-conteudo">
+    <h2 id="baixar-titulo" class="chamada sombra-degrau revela">O chefe já está compilando.</h2>
+    <p class="prosa revela">Escolhe o herói, entra na arena e lê o código antes do golpe.</p>
+    <div class="revela">
+      <a class="acao acao-grande" href={DOWNLOAD_URL} data-som="confirmar">
+        <span class="seta" aria-hidden="true">›</span> Baixar a demo
+      </a>
+    </div>
+    <div class="destino revela">
+      <Plataformas />
+      <p>{DOWNLOAD_DESTINO}</p>
+    </div>
+
+    <dl class="instalar painel-fino revela" id="instalar" aria-label="Como instalar">
+      <div>
+        <dt class="t-pixel">Windows</dt>
+        <dd>O SmartScreen costuma avisar sobre programas sem assinatura digital, como esta build de projeto acadêmico. Clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</dd>
+      </div>
+      <div>
+        <dt class="t-pixel">Android</dt>
+        <dd>Baixe o arquivo <code>.apk</code> e, quando o celular pedir, permita instalar apps desta fonte.</dd>
+      </div>
+      <p class="fonte">Os arquivos “Source code” são o código-fonte do jogo, não precisa baixar.</p>
+    </dl>
+
+    <div class="controles revela">
+      <p class="t-pixel controles-titulo">Controles na tela</p>
+      <dl>
+        {toque.map((c) => (
+          <div class="controle">
+            <dt class="t-pixel">{c.gesto}</dt>
+            <dd>{c.acao}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </div>
+</section>
+
+
+<style>
+  .baixar {
+    position: relative;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+    padding: clamp(5rem, 10vw, 8rem) clamp(1.25rem, 5vw, 5rem);
+    text-align: center;
+  }
+  .baixar-fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .baixar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(70% 60% at 50% 50%, rgb(7 2 13 / 0.84), rgb(7 2 13 / 0.5) 70%, rgb(7 2 13 / 0.78));
+  }
+  .baixar-conteudo { display: grid; justify-items: center; gap: 1.5rem; max-width: 60rem; }
+  .chamada {
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(1.6rem, 5.4vw, 4.5rem);
+    line-height: 1.5;
+    margin: 0;
+    color: #fff;
+    text-wrap: balance;
+  }
+  .baixar .prosa { margin: 0; font-size: 1.25rem; color: var(--color-papel); }
+  .acao-grande { font-size: clamp(0.95rem, 1.8vw, 1.25rem); padding: 1.4em 2em 1.3em 1.6em; }
+  .destino { margin: 0; display: grid; justify-items: center; gap: 0.5rem; }
+  .destino p { margin: 0; font-size: 1rem; color: var(--color-papel); }
+
+  .instalar {
+    margin: 0.5rem 0 0;
+    text-align: left;
+    display: grid;
+    gap: 0.75rem;
+    max-width: 40rem;
+  }
+  .instalar div { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; align-items: baseline; }
+  .instalar dt { font-size: 0.75rem; color: var(--color-runa); }
+  .instalar dd { margin: 0; font-size: 1rem; color: var(--color-papel); }
+  .instalar strong { color: #fff; }
+  .instalar code { font-family: var(--font-codigo); color: var(--color-runa-clara); }
+  .fonte { margin: 0.25rem 0 0; font-size: 1rem; color: var(--color-papel-2); }
+
+  .controles { margin: 1rem 0 0; display: grid; justify-items: center; gap: 0.9rem; }
+  .controles-titulo { margin: 0; font-size: 0.75rem; color: var(--color-runa); }
+  .controles dl { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 1.5rem; }
+  .controle { display: flex; align-items: center; gap: 0.6rem; }
+  .controle dt {
+    font-size: 0.75rem;
+    color: var(--color-papel);
+    padding: 0.55rem 0.7rem;
+    border: 2px solid var(--color-runa);
+    background: var(--color-noite-2);
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--color-runa) 30%, var(--color-tinta));
+  }
+  .controle dd { margin: 0; color: var(--color-papel); font-size: 1rem; text-align: left; }
+
+  @media (max-width: 600px) {
+    .instalar div { grid-template-columns: 1fr; gap: 0.25rem; }
+  }
+</style>

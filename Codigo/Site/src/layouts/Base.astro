@@ -1,0 +1,43 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const og = new URL('/img/menu/completo.webp', Astro.site).href;
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#07020D" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preload" href="/fonts/FightCodexPixel.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={og} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      // ?parado (capturas): cada <img> vira eager no momento em que o parser o cria,
+      // então o evento load só dispara com todas as imagens carregadas.
+      if (new URLSearchParams(location.search).has('parado')) {
+        new MutationObserver((mudancas) => {
+          for (const m of mudancas) for (const n of m.addedNodes) {
+            if (n.nodeName === 'IMG') { n.loading = 'eager'; n.decoding = 'sync'; }
+          }
+        }).observe(document.documentElement, { childList: true, subtree: true });
+      }
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

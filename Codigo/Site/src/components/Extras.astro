@@ -1,0 +1,86 @@
+<div class="controles-fixos">
+  <button class="som t-pixel" type="button" aria-pressed="false" data-pausa-botao>
+    Pausar<span class="detalhe"> movimento</span>
+  </button>
+  <button class="som t-pixel" type="button" aria-pressed="false" data-som-botao>
+    Som<span class="detalhe">: <span data-som-estado>desligado</span></span>
+  </button>
+</div>
+
+<div class="toast painel-fino" role="status" aria-live="polite" data-toast hidden>
+  <img src="/img/conquistas/lg.webp" alt="" width="256" height="258" loading="lazy" decoding="async" />
+  <p><span class="t-pixel">Conquista desbloqueada</span><span class="toast-texto">Leu o codex até o fim</span></p>
+</div>
+
+<div class="camada-fx" aria-hidden="true" data-fx></div>
+
+<style>
+  /* Controles fixos: pausar o movimento (WCAG 2.2.2) e ligar o som */
+  .controles-fixos {
+    position: fixed;
+    right: clamp(0.75rem, 2vw, 1.5rem);
+    bottom: clamp(0.75rem, 2vw, 1.25rem);
+    z-index: 40;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .som {
+    min-height: 44px;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.75rem;
+    color: var(--color-papel);
+    background: rgb(7 2 13 / 0.82);
+    border: 2px solid var(--color-noite-2);
+    transition: border-color 160ms var(--ease-saida), color 160ms var(--ease-saida);
+  }
+  .som:hover { border-color: var(--color-runa); }
+  .som[aria-pressed='true'] { color: var(--color-ouro); border-color: var(--color-ouro); }
+  /* No celular saem da zona do polegar */
+  @media (max-width: 760px) {
+    .controles-fixos { bottom: auto; top: 0.75rem; right: auto; left: 0.75rem; }
+    .som { padding: 0.5rem 0.7rem; }
+    /* No celular fica só a palavra; o estado vem da cor e do aria-pressed */
+    .detalhe { display: none; }
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    top: 1.25rem;
+    z-index: 50;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    min-width: min(22rem, calc(100vw - 2rem));
+  }
+  .toast img { width: 3rem; height: 3rem; object-fit: contain; }
+  .toast p { margin: 0; display: grid; gap: 0.35rem; }
+  .toast .t-pixel { font-size: 0.75rem; color: var(--color-ouro); }
+  .toast-texto { font-size: 1rem; color: #fff; }
+
+  .camada-fx { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  :global(.corte) {
+    position: absolute;
+    width: 192px;
+    height: 192px;
+    margin: -96px 0 0 -96px;
+    background: url('/img/fx/corte.webp') 0 0 / 768px 384px no-repeat;
+    image-rendering: pixelated;
+    animation: corte 0.28s steps(4) forwards;
+  }
+  :global(.corte.diagonal) { background-position-y: -192px; animation-name: corte-diagonal; }
+  @keyframes corte { to { background-position-x: -768px; } }
+  @keyframes corte-diagonal { to { background-position: -768px -192px; } }
+  :global(.dash) {
+    position: absolute;
+    width: 384px;
+    height: 32px;
+    margin: -16px 0 0 -384px;
+    background: url('/img/fx/dash.webp') 0 0 / 384px 32px no-repeat;
+    image-rendering: pixelated;
+    animation: dash 0.35s ease-out forwards;
+  }
+  @keyframes dash { from { opacity: 1; transform: translateX(-40px) scaleX(0.6); } to { opacity: 0; transform: translateX(60px) scaleX(1); } }
+</style>

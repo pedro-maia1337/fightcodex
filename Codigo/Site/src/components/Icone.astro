@@ -1,0 +1,26 @@
+---
+// Ícone de marca oficial do pacote simple-icons (SVG 24×24, desenhado em currentColor).
+import type { SimpleIcon } from 'simple-icons';
+
+interface Props {
+  icone: SimpleIcon;
+  tamanho?: string;
+  rotulo?: string; // sem rótulo o ícone é decorativo (o texto ao lado diz o nome)
+}
+const { icone, tamanho = '1.1em', rotulo } = Astro.props;
+---
+<svg
+  class="icone"
+  viewBox="0 0 24 24"
+  width={tamanho}
+  height={tamanho}
+  fill="currentColor"
+  role={rotulo ? 'img' : undefined}
+  aria-label={rotulo}
+  aria-hidden={rotulo ? undefined : 'true'}
+  focusable="false"
+><path d={icone.path} /></svg>
+
+<style>
+  .icone { display: inline-block; flex: none; vertical-align: -0.15em; }
+</style>

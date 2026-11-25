@@ -1,0 +1,203 @@
+---
+const atos = [
+  {
+    id: 'i',
+    nome: 'Ato I',
+    tema: 'if / else',
+    video: '/media/gameplay-sentinela.mp4',
+    memoria: 'ponte = 3',
+    codigo: ['if (ponte <= 1) {', '  esmagar(DIREITA);', '} else {', '  esmagar(ESQUERDA);', '}'],
+    leitura:
+      'A variável vem do painel Memória. ponte vale 3, a condição é falsa, o martelo desce na esquerda. Vai pra direita antes do aviso.',
+  },
+  {
+    id: 'ii',
+    nome: 'Ato II',
+    tema: 'for',
+    video: '/media/sentinela-for.mp4',
+    memoria: '',
+    codigo: ['for (i = 0; i < n; i++) {', '  explodir(ponte[i]);', '}'],
+    leitura:
+      'Os orbes numerados explodem as pontes na ordem do índice. Repara onde o laço começa e onde para: a ponte que ele não alcança é a sua.',
+  },
+  {
+    id: 'iii',
+    nome: 'Ato III',
+    tema: 'while',
+    video: '/media/sentinela-furia.mp4',
+    memoria: 'x = 0',
+    codigo: ['x = 0;', 'while (x < 3) {', '  disparar();', '  // falta o x = x + 1', '}'],
+    leitura:
+      'O laço nunca termina porque falta o incremento. O bug é dela, o conserto é seu: golpeie a runa x = x + 1 até o x chegar a 3.',
+  },
+];
+// Abre no Ato III: o hero já mostra o if/else; aqui a luta escala até o while com o bug.
+const inicial = 2;
+---
+<section class="chefes" id="chefes" aria-labelledby="chefes-titulo">
+  <div class="abertura">
+    <h2 id="chefes-titulo" class="titulo-secao sombra-degrau revela">Os chefes executam código</h2>
+    <p class="prosa revela">
+      O chefe imprime o ataque antes de bater.{' '}
+      <strong>Quem lê o código desvia primeiro.</strong>
+    </p>
+  </div>
+
+  <!-- Sentinela do Fluxo -->
+  <article class="sentinela" aria-labelledby="sentinela-nome" data-sentinela>
+    <div class="tela">
+      <video
+        class="tela-video"
+        data-ato-video
+        muted
+        loop
+        playsinline
+        preload="metadata"
+        
+        aria-label="Gameplay real da luta contra a Sentinela do Fluxo"
+      >
+        <source src={atos[inicial].video} type="video/mp4" />
+      </video>
+    </div>
+
+    <div class="ficha">
+      <header class="ficha-topo">
+        <img class="sprite-sentinela pixel" src="/img/chefes/sentinela-parada.webp" alt="" width="184" height="156" aria-hidden="true" loading="lazy" decoding="async" />
+        <div>
+          <h3 id="sentinela-nome" class="nome-chefe">Sentinela do Fluxo</h3>
+          <p class="t-pixel materia-chefe">Lógica de Programação</p>
+        </div>
+      </header>
+
+      <div class="atos" role="tablist" aria-label="Atos da luta">
+        {atos.map((a, i) => (
+          <button
+            class="ato t-pixel"
+            role="tab"
+            id={`ato-${a.id}`}
+            aria-selected={i === inicial ? 'true' : 'false'}
+            aria-controls="ato-painel"
+            tabindex={i === inicial ? 0 : -1}
+            data-ato={i}
+          >
+            <span class="ato-nome">{a.nome}</span>
+            <span class="ato-tema">{a.tema}</span>
+          </button>
+        ))}
+      </div>
+
+      <div id="ato-painel" role="tabpanel" aria-labelledby={`ato-${atos[inicial].id}`} class="terminal painel">
+        <p class="t-pixel rotulo-terminal"><span>Terminal</span><span class="memoria" data-tela-memoria hidden={!atos[inicial].memoria}>{atos[inicial].memoria}</span></p>
+        <pre class="codigo" data-terminal><code>{atos[inicial].codigo.join('\n')}</code></pre>
+      </div>
+      <p class="prosa leitura" data-tela-leitura aria-live="polite">{atos[inicial].leitura}</p>
+      {/* Fonte única do conteúdo dos atos: as abas só guardam o índice (data-ato) */}
+      <script is:inline type="application/json" data-atos set:html={JSON.stringify(atos)} />
+    </div>
+  </article>
+
+</section>
+
+<style>
+  .chefes {
+    position: relative;
+    padding: clamp(5rem, 12vw, 9rem) clamp(1.25rem, 5vw, 5rem) clamp(5rem, 10vw, 8rem);
+    background:
+      radial-gradient(120% 60% at 80% 0%, color-mix(in srgb, var(--color-noite-2) 70%, transparent), transparent 70%),
+      var(--color-tinta);
+  }
+  .abertura { max-width: 64rem; margin: 0 auto clamp(3rem, 7vw, 5rem); display: grid; gap: 1.5rem; }
+  .abertura .titulo-secao { margin: 0; color: #fff; font-size: clamp(1.6rem, 5vw, 4rem); }
+  .abertura .prosa { margin: 0; max-width: 52ch; color: var(--color-papel-2); font-size: 1.25rem; }
+  .abertura strong { color: #fff; }
+
+  .nome-chefe {
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(1rem, 2.2vw, 1.6rem);
+    line-height: 1.5;
+    margin: 0;
+    color: #fff;
+  }
+  .materia-chefe { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--color-runa); }
+
+  /* ---- Sentinela ---- */
+  .sentinela {
+    max-width: 88rem;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: start;
+  }
+  .tela {
+    overflow: hidden;
+    position: sticky;
+    top: 1.5rem;
+    border: 3px solid var(--color-noite-2);
+    outline: 2px solid var(--color-runa);
+    outline-offset: -1px;
+    background: var(--color-noite);
+    aspect-ratio: 16 / 9;
+  }
+  .tela-video { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  .ficha { display: grid; gap: 1.25rem; }
+  .ficha-topo { display: flex; align-items: end; gap: 1rem; }
+  .sprite-sentinela {
+    width: 92px;
+    height: 78px;
+    object-fit: cover;
+    object-position: 0 0;
+    flex: none;
+  }
+  .atos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+  .ato {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.8rem 0.6rem;
+    text-align: left;
+    background: transparent;
+    color: var(--color-papel-2);
+    border: 2px solid var(--color-noite-2);
+    font-size: 0.75rem;
+    transition: border-color 160ms var(--ease-saida), color 160ms var(--ease-saida), background-color 160ms var(--ease-saida);
+  }
+  .ato-tema { font-size: 0.75rem; opacity: 0.85; }
+  .ato:hover { border-color: var(--color-runa); color: var(--color-papel); }
+  .ato[aria-selected='true'] {
+    border-color: var(--color-runa);
+    background: color-mix(in srgb, var(--color-runa) 14%, transparent);
+    color: #fff;
+  }
+  .ato[aria-selected='true'] .ato-nome::before { content: '› '; color: var(--color-runa); }
+  .terminal { margin: 0; }
+  .rotulo-terminal {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0 0.75rem;
+    font-size: 0.75rem;
+    color: var(--color-papel-2);
+  }
+  .memoria { color: var(--color-runa-clara); text-transform: none; }
+  .codigo {
+    margin: 0;
+    font-family: var(--font-codigo);
+    font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+    line-height: 1.65;
+    color: var(--color-runa-clara);
+    white-space: pre-wrap;
+    min-height: 8.3em;
+  }
+  .leitura { margin: 0; color: var(--color-papel); }
+
+  @media (max-width: 960px) {
+    .sentinela { grid-template-columns: 1fr; }
+    .tela { position: relative; top: 0; }
+  }
+  @media (max-width: 520px) {
+    .atos { grid-template-columns: 1fr; }
+    .ato { grid-template-columns: auto 1fr; align-items: center; }
+  }
+</style>

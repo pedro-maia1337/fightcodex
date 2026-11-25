@@ -1,0 +1,339 @@
+---
+// Uma fase por painel: bioma, aula, chefe (com uma linha real de código ou HUD) e a medalha do período.
+// Ordem única em toda a página: Lógica → Lista → Árvore → Grafos.
+const fases = [
+  {
+    id: 'logica',
+    estrutura: 'Lógica de Programação',
+    lugar: 'Templo suspenso',
+    tom: 'pedra',
+    foco: '50% 50%',
+    camadas: ['/img/mundo/templo-ceu.webp', '/img/mundo/templo-cidade.webp'],
+    // A torre de luz ciano da arte: a virada do campus para a arena acende em cima dela
+    feixe: true,
+    alt: 'Cidade-templo de pedra com cascatas e uma torre de luz ciano ao pôr do sol',
+    texto:
+      'Pontes suspensas com duas rotas, a alta com runas ciano e a baixa com runas âmbar. Fora delas é abismo: caiu, perde uma vida e volta pro último chão firme que pisou.',
+    chefe: 'Sentinela do Fluxo',
+    sprite: { src: '/img/chefes/sentinela-parada.webp', quadros: 4, w: 184, h: 156 },
+    linha: 'if (ponte <= 1) …\nif (vidas < 5) …\nif (idade <= 23) …',
+    sobreChefe: 'Cada golpe é um programa sorteado na hora, e ele aparece no Terminal antes de acontecer. Decorar o lado não adianta; ler adianta.',
+    professor: { slug: 'felipe-belem', nome: 'Felipe Belém', w: 47, h: 145 },
+    medalha: { img: 'periodo-1', nome: '1º Período Concluído' },
+  },
+  {
+    id: 'lista',
+    estrutura: 'Lista Encadeada',
+    lugar: 'Caverna gótica',
+    tom: 'por-do-sol',
+    foco: '50% 50%',
+    camadas: ['/img/mundo/caverna.webp'],
+    alt: 'Caverna gótica escura com lanternas e veios de lava',
+    texto:
+      'Vagões pendurados por corrente em cima da lava, um nó depois do outro. A cabeça fica na doca do Vagoneiro; o último vagão aponta pra placa NULL.',
+    chefe: 'O Vagoneiro',
+    sprite: { src: '/img/chefes/vagoneiro-parado.webp', quadros: 6, w: 200, h: 200 },
+    linha: '> removerNo(slot[7]) -> tremor -> falling',
+    sobreChefe: 'Ele não mira em você, mira na lista. Tirou o nó de baixo do seu vagão? Você cai junto.',
+    professor: { slug: 'ilo', nome: 'Ilo', w: 60, h: 143 },
+    medalha: { img: 'periodo-2', nome: '2º Período Concluído' },
+  },
+  {
+    id: 'arvore',
+    estrutura: 'Árvore Binária',
+    lugar: 'Castelos flutuantes',
+    tom: 'papel',
+    foco: '16% 50%',
+    camadas: ['/img/mundo/arvore-ceu.webp', '/img/mundo/arvore-castelos.webp'],
+    alt: 'Castelos escuros flutuando num céu violeta, com cachoeiras de luz azul',
+    texto: 'Castelos soltos no céu violeta, a luz escorrendo pelas bordas. Lá embaixo, a raiz.',
+    chefe: 'O Guardião da Raiz',
+    sprite: { src: '/img/chefes/guardiao-raiz.webp', quadros: 1, w: 420, h: 601 },
+    linha: '4 caminhos: E-E · E-D · D-E · D-D\n(E = esquerda, D = direita)',
+    sobreChefe:
+      'O Golpe da Raiz desce por um dos quatro caminhos da árvore. Quem escolhe é uma árvore de decisão que lê você: posição, velocidade, se está no ar ou no dash.',
+    professor: { slug: 'max', nome: 'Max', w: 56, h: 145 },
+    medalha: { img: 'periodo-3', nome: '3º Período Concluído' },
+  },
+  {
+    id: 'grafos',
+    estrutura: 'Grafos',
+    lugar: 'Arquipélago no céu',
+    tom: 'por-do-sol',
+    foco: '50% 50%',
+    camadas: ['/img/mundo/templo-ceu.webp', '/img/mundo/grafos-nuvens-longe.webp', '/img/mundo/grafos-nuvens-perto.webp'],
+    ilha: true,
+    alt: 'Nuvens claras e uma ilha de pedra flutuante',
+    texto:
+      'Cada ilha é um vértice; existe aresta quando o seu pulo alcança a próxima. As ilhas giram, então o grafo muda enquanto você pula.',
+    chefe: 'O Cartógrafo Perdido',
+    sprite: { src: '/img/chefes/cartografo-parado.webp', quadros: 4, w: 81, h: 92 },
+    linha: 'Ato I    BFS · fila\nAto II   DFS · pilha\nAto III  Dijkstra · heap',
+    sobreChefe: 'Ele se teleporta de ilha em ilha na ordem da busca. Leia a estrutura no HUD e chegue antes.',
+    professor: { slug: 'silvio', nome: 'Silvio', w: 57, h: 144 },
+    medalha: { img: 'periodo-4', nome: '4º Período Concluído' },
+  },
+];
+---
+<section class="biomas" id="mundo" aria-labelledby="fases-titulo">
+  <h2 id="fases-titulo" class="sr-only">As fases: uma estrutura de dados, um professor e um chefe por fase</h2>
+  <div class="trilho" data-trilho>
+    {fases.map((f) => (
+      <article class={`bioma tom-${f.tom}`} aria-labelledby={`fase-${f.id}`} data-bioma style={`--foco: ${f.foco}`}>
+        {f.camadas.map((src, j) => (
+          <picture>
+            {/* Celular em pé: só a faixa que aparece, na resolução nativa */}
+            <source media="(max-aspect-ratio: 3/5)" srcset={src.replace('.webp', '-retrato.webp')} width="600" height="941" />
+            <img
+              class="fundo pixel"
+              data-profundidade={j}
+              src={src}
+              alt={j === f.camadas.length - 1 ? f.alt : ''}
+              width="1672"
+              height="941"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        ))}
+        {f.feixe && (
+          // Mesma caixa e mesma profundidade da camada da cidade, para o brilho andar colado à torre
+          <div class="fundo feixe" data-profundidade="1" data-feixe aria-hidden="true">
+            <div class="feixe-caixa"><span class="raio" data-raio></span></div>
+          </div>
+        )}
+        {f.ilha && <img class="ilha pixel" src="/img/mundo/grafos-ilha.webp" alt="" width="399" height="150" loading="lazy" />}
+
+        <div class="placa">
+          <h3 id={`fase-${f.id}`} class="estrutura sombra-degrau">{f.estrutura}</h3>
+          <p class="t-pixel lugar">{f.lugar}</p>
+          <p class="prosa descricao">{f.texto}</p>
+          <p class="aula">
+            <img class="pixel" src={`/img/hub/${f.professor.slug}-mini.webp`} alt="" width={f.professor.w} height={f.professor.h} loading="lazy" decoding="async" />
+            <span><span class="t-pixel aula-rotulo">Aula</span> Prof. {f.professor.nome}</span>
+          </p>
+        </div>
+
+        <div class="ficha painel">
+          <div class="ficha-topo">
+            <span
+              class={`sprite pixel ${f.sprite.quadros > 1 ? 'anima' : ''}`}
+              style={`--folha: url('${f.sprite.src}'); --quadros: ${f.sprite.quadros}; --razao: ${f.sprite.w / f.sprite.h};`}
+              role="img"
+              aria-label={`${f.chefe}, chefe da fase`}
+            ></span>
+            <div>
+              <p class="t-pixel ficha-rotulo">Chefe</p>
+              <p class="nome-chefe">{f.chefe}</p>
+            </div>
+          </div>
+          <code class="linha">{f.linha}</code>
+          <p class="sobre">{f.sobreChefe}</p>
+          <p class="medalha">
+            <img src={`/img/conquistas/${f.medalha.img}.webp`} alt="" width="256" height="256" loading="lazy" />
+            <span><span class="t-pixel ficha-rotulo">Medalha ao vencer</span> {f.medalha.nome}</span>
+          </p>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="progresso" aria-hidden="true">
+    {fases.map(() => <span class="segmento" data-segmento></span>)}
+  </div>
+</section>
+
+<style>
+  .biomas { position: relative; background: var(--color-tinta); overflow: clip; }
+  .trilho { display: flex; flex-direction: column; }
+  .bioma {
+    position: relative;
+    min-height: 100svh;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 0.9fr);
+    align-items: end;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    padding: 6rem clamp(1.25rem, 5vw, 5rem) clamp(2.5rem, 7vh, 4.5rem);
+    isolation: isolate;
+  }
+  .fundo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--foco, 50% 50%);
+    z-index: -2;
+  }
+  .ilha {
+    position: absolute;
+    right: 38%;
+    top: 22%;
+    width: clamp(9rem, 20vw, 18rem);
+    height: auto;
+    z-index: -1;
+    animation: flutuar 6s ease-in-out infinite;
+  }
+  @keyframes flutuar { 50% { transform: translateY(-14px); } }
+
+  /* Feixe da torre de luz: uma caixa que imita o object-fit: cover da arte (1672×941, foco 50% 50%),
+     com o raio no ponto exato da torre (x 58,7%, y 6–34%). Sem JS, fica aceso e parado. */
+  .feixe { pointer-events: none; container-type: size; }
+  .feixe-caixa {
+    --torre-x: 58.67%;
+    --torre-w: 5.4%;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100cqw, 100cqh * 1672 / 941);
+    height: max(100cqh, 100cqw * 941 / 1672);
+    translate: -50% -50%;
+  }
+  .raio {
+    position: absolute;
+    left: var(--torre-x);
+    top: 4%;
+    width: var(--torre-w);
+    height: 31%;
+    translate: -50% 0;
+    transform-origin: 50% 95%;
+    mix-blend-mode: screen;
+    opacity: 0.85;
+  }
+  .raio::before, .raio::after { content: ''; position: absolute; }
+  /* Núcleo: a coluna de luz */
+  .raio::before {
+    inset: 0 34%;
+    background: linear-gradient(to bottom, transparent, rgb(156 246 255 / 0.9) 22%, rgb(53 224 240 / 0.85) 82%, transparent);
+    filter: blur(2px);
+  }
+  /* Halo: o brilho em volta, que respira */
+  .raio::after {
+    inset: -6% -70%;
+    background: radial-gradient(closest-side, rgb(53 224 240 / 0.45), rgb(53 224 240 / 0.14) 62%, transparent);
+  }
+  :global(.feixe.aceso) .raio::before { animation: pulsar-nucleo 2.4s steps(6, jump-none) infinite alternate; }
+  :global(.feixe.aceso) .raio::after { animation: pulsar-halo 2.4s steps(6, jump-none) infinite alternate; }
+  @keyframes pulsar-nucleo { from { opacity: 0.7; } to { opacity: 1; } }
+  @keyframes pulsar-halo { from { opacity: 0.45; transform: scaleX(0.8); } to { opacity: 1; transform: scaleX(1.2); } }
+
+  .bioma::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, rgb(7 2 13 / 0.95) 0%, rgb(7 2 13 / 0.72) 42%, rgb(7 2 13 / 0) 68%);
+  }
+
+  .placa { display: grid; gap: 0.75rem; max-width: 44rem; min-width: 0; }
+  .estrutura {
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(1.25rem, 4.6vw, 4rem);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    margin: 0;
+    color: #fff;
+    text-wrap: balance;
+  }
+  .lugar { margin: 0; font-size: 0.75rem; text-shadow: 0.1em 0.1em 0 var(--color-tinta), -0.05em 0 0 var(--color-tinta), 0 -0.05em 0 var(--color-tinta); }
+  .tom-pedra .lugar { color: var(--color-pedra); }
+  .tom-por-do-sol .lugar { color: var(--color-por-do-sol); }
+  .tom-papel .lugar { color: var(--color-papel-2); }
+  .descricao { margin: 0.25rem 0 0; font-size: 1.125rem; color: var(--color-papel); }
+  .aula { margin: 0.5rem 0 0; display: flex; align-items: end; gap: 0.75rem; color: var(--color-papel); }
+  .aula img { height: 4.5rem; width: auto; }
+  .aula-rotulo, .ficha-rotulo { display: block; font-size: 0.75rem; color: var(--color-runa); margin-bottom: 0.3rem; }
+
+  .ficha { display: grid; gap: 0.9rem; max-width: 30rem; justify-self: end; width: 100%; }
+  .ficha-topo { display: flex; align-items: end; gap: 1rem; }
+  .ficha-topo p { margin: 0; }
+  .sprite {
+    flex: none;
+    height: 5.5rem;
+    aspect-ratio: var(--razao);
+    background: var(--folha) 0 0 / calc(100% * var(--quadros)) 100% no-repeat;
+  }
+  .sprite.anima { animation: quadros 0.8s steps(var(--quadros), jump-none) 6 paused; }
+  :global(.visivel) .sprite.anima { animation-play-state: running; }
+  @keyframes quadros { to { background-position: 100% 0; } }
+  .nome-chefe {
+    font-family: var(--font-pixel);
+    text-transform: uppercase;
+    font-size: clamp(0.95rem, 1.6vw, 1.25rem);
+    line-height: 1.5;
+    color: #fff;
+  }
+  .linha {
+    display: block;
+    font-family: var(--font-codigo);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-runa-clara);
+    background: rgb(7 2 13 / 0.6);
+    padding: 0.6rem 0.8rem;
+    white-space: pre-wrap;
+  }
+  .sobre { margin: 0; font-size: 1rem; line-height: 1.55; color: var(--color-papel); }
+  .medalha { margin: 0.25rem 0 0; display: flex; align-items: center; gap: 0.75rem; color: #fff; font-size: 1rem; }
+  .medalha img { width: 3.25rem; height: 3.25rem; object-fit: contain; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ilha, .sprite.anima { animation: none; }
+    :global(.feixe.aceso) .raio::before, :global(.feixe.aceso) .raio::after { animation: none; }
+  }
+
+  /* Desktop: a travessia horizontal fixada (o JS liga a classe) */
+  :global(.horizontal) .trilho { flex-direction: row; width: max-content; height: 100svh; }
+  :global(.horizontal) .bioma { width: 100vw; height: 100svh; flex: none; }
+  :global(.horizontal) .fundo { width: 114%; max-width: none; left: -7%; }
+
+  /* Progresso da travessia: a barra segmentada da vida do chefe, só no desktop fixado */
+  .progresso { display: none; }
+  :global(.horizontal) .progresso {
+    position: absolute;
+    top: 2rem;
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    grid-template-columns: repeat(4, clamp(3rem, 6vw, 5.5rem));
+    gap: 4px;
+    padding: 4px;
+    background: var(--color-tinta);
+    border: 2px solid var(--color-noite-2);
+    z-index: 2;
+  }
+  /* Cada segmento enche da esquerda para a direita conforme a rolagem (--cheio, 0 a 1, posto pelo JS) */
+  .segmento { position: relative; height: 10px; background: var(--color-noite-2); overflow: hidden; }
+  .segmento::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-runa);
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--color-runa) 55%, var(--color-tinta));
+    transform-origin: 0 50%;
+    transform: scaleX(var(--cheio, 0));
+  }
+  /* Segmento completo: o brilho claro da vida cheia */
+  :global(.segmento.cheio)::after { background: var(--color-runa-clara); }
+
+  /* Recortes de celular já vêm centrados no ponto focal */
+  @media (max-aspect-ratio: 3/5) {
+    .fundo { object-position: 50% 50%; }
+    /* O recorte -retrato (600×941) é a faixa central da arte: a torre cai em x 74,2% */
+    .feixe-caixa {
+      --torre-x: 74.17%;
+      --torre-w: 15%;
+      width: max(100cqw, 100cqh * 600 / 941);
+      height: max(100cqh, 100cqw * 941 / 600);
+    }
+  }
+  @media (max-width: 899px) {
+    .bioma { grid-template-columns: 1fr; align-content: end; padding-top: 40svh; }
+    .bioma::after { background: linear-gradient(to top, rgb(7 2 13 / 0.96) 0%, rgb(7 2 13 / 0.82) 55%, rgb(7 2 13 / 0) 80%); }
+    .ficha { justify-self: stretch; max-width: none; }
+    .ficha, .placa { min-width: 0; }
+    .ilha { right: 10%; top: 12%; }
+  }
+</style>

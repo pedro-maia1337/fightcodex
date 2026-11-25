@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+/* Fontes: a pixel é a do próprio jogo; Atkinson para leitura. */
+/* FightCodex Pixel = Press Start 2P (OFL) com as maiúsculas acentuadas consertadas; ver tools/patch-font.py */
+@font-face {
+  font-family: "FightCodex Pixel";
+  src: url("/fonts/FightCodexPixel.woff2") format("woff2"), url("/fonts/FightCodexPixel.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-next-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+FEFF, U+FFFD;
+}
+
+@theme {
+  /* Paleta extraída da arte do jogo */
+  --color-noite: #031c3a;      /* céu do menu */
+  --color-noite-2: #0c2844;
+  --color-painel: #0e1a33;     /* painel Sobre */
+  --color-tinta: #07020d;      /* HUD, mais escuro */
+  --color-ouro: #ffd54f;       /* HUD: a ação */
+  --color-ouro-escuro: #b88a12;
+  --color-runa: #35e0f0;       /* seleção do menu, runas de código */
+  --color-runa-clara: #9cf6ff;
+  --color-brasa: #bd014c;      /* céu do Ato III */
+  --color-por-do-sol: #fbb363;
+  --color-pedra: #ab95b6;      /* cidade-templo */
+  --color-papel: #e6eef8;      /* texto do painel */
+  --color-papel-2: #a9b8cf;
+
+  --font-pixel: "FightCodex Pixel", ui-monospace, monospace;
+  --font-texto: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-codigo: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  color-scheme: dark;
+  /* Cursor: seta em pixel, desenhada no passo de 2px do jogo */
+  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Cpath fill='%2307020D' d='M2 0h4v2h2v2h2v2h2v2h2v2h2v2h2v4h-6v2h2v4h-4v-2h-2v-4h-2v2H6v2H2z'/%3E%3Cpath fill='%2335E0F0' d='M4 4h2v2h2v2h2v2h2v2h2v2h2v2h-6v2h2v2h-2v-2h-2v-2H8v2H6v2H4z'/%3E%3C/svg%3E") 2 0, auto;
+  --cursor-acao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Cpath fill='%2307020D' d='M2 0h4v2h2v2h2v2h2v2h2v2h2v2h2v4h-6v2h2v4h-4v-2h-2v-4h-2v2H6v2H2z'/%3E%3Cpath fill='%23FFD54F' d='M4 4h2v2h2v2h2v2h2v2h2v2h2v2h-6v2h2v2h-2v-2h-2v-2H8v2H6v2H4z'/%3E%3C/svg%3E") 2 0, pointer;
+}
+
+html {
+  background: var(--color-tinta);
+  scroll-behavior: smooth;
+  scrollbar-color: var(--color-runa) var(--color-tinta);
+  scrollbar-width: thin;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  font-family: var(--font-texto);
+  color: var(--color-papel);
+  background: var(--color-tinta);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  cursor: var(--cursor);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a, button, [role="tab"], label { cursor: var(--cursor-acao); }
+
+::selection { background: var(--color-ouro); color: var(--color-tinta); }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: var(--color-tinta); }
+::-webkit-scrollbar-thumb { background: var(--color-runa); border: 2px solid var(--color-tinta); }
+
+:focus-visible {
+  outline: 2px solid var(--color-runa);
+  outline-offset: 4px;
+}
+
+.pixel { image-rendering: pixelated; }
+
+/* ---------- Tipografia como elemento gráfico ---------- */
+.t-pixel {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+/* Sombra em degraus, como o texto do menu do jogo */
+.sombra-degrau {
+  text-shadow:
+    0.06em 0.06em 0 var(--color-tinta),
+    0.12em 0.12em 0 color-mix(in srgb, var(--color-tinta) 55%, transparent);
+}
+.titulo-secao {
+  font-family: var(--font-pixel);
+  text-transform: uppercase;
+  font-size: clamp(1.5rem, 4.2vw, 3.5rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.prosa { max-width: 62ch; text-wrap: pretty; }
+p, dd, figcaption { text-wrap: pretty; }
+.prosa strong { color: #fff; font-weight: 700; }
+
+code, .codigo { font-family: var(--font-codigo); }
+
+/* ---------- Painel 9-slice do jogo ---------- */
+.painel {
+  border: 28px solid transparent;
+  border-image: url("/img/ui/painel-9slice.png") 28 fill / 28px / 0 stretch;
+  image-rendering: pixelated;
+}
+.painel-fino {
+  border: 18px solid transparent;
+  border-image: url("/img/ui/painel-9slice.png") 28 fill / 18px / 0 stretch;
+  image-rendering: pixelated;
+}
+
+/* ---------- Ação principal: o item selecionado do menu ---------- */
+.acao {
+  --chanfro: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 1.15em 1.6em 1.05em 1.3em;
+  font-family: var(--font-pixel);
+  font-size: clamp(0.8rem, 1.4vw, 1rem);
+  text-transform: uppercase;
+  color: var(--color-tinta);
+  background: var(--color-ouro);
+  text-decoration: none;
+  clip-path: polygon(var(--chanfro) 0, calc(100% - var(--chanfro)) 0, 100% var(--chanfro), 100% calc(100% - var(--chanfro)), calc(100% - var(--chanfro)) 100%, var(--chanfro) 100%, 0 calc(100% - var(--chanfro)), 0 var(--chanfro));
+  box-shadow: inset 0 -4px 0 var(--color-ouro-escuro);
+  transition: background-color 160ms var(--ease-saida), transform 160ms var(--ease-saida);
+}
+.acao .seta { animation: piscar 1s steps(1) infinite; }
+.acao:hover, .acao:focus-visible {
+  background: #ffe27a;
+  transform: translateY(-2px);
+}
+.acao:active { transform: translateY(1px); box-shadow: inset 0 -1px 0 var(--color-ouro-escuro); }
+/* O clip-path corta o outline; o foco vira um anel interno, tinta + branco, que sobrevive ao chanfro */
+.acao:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--color-tinta), inset 0 0 0 6px #fff, inset 0 -4px 0 var(--color-ouro-escuro);
+}
+
+@keyframes piscar { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .acao .seta { animation: none; }
+}
+
+/* Teclas dos controles */
+.tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6em;
+  height: 2.6em;
+  padding: 0 0.7em;
+  font-family: var(--font-pixel);
+  font-size: 0.75rem;
+  color: var(--color-papel);
+  background: var(--color-noite-2);
+  border: 2px solid var(--color-runa);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--color-runa) 30%, var(--color-tinta));
+}
+
+/* Movimento pausado pelo visitante: tudo que anima em CSS congela */
+.pausado *, .pausado *::before, .pausado *::after { animation-play-state: paused !important; }
+
+/* Modo de captura dos biomas (?parado&rolar=biomas-N) */
+.so-biomas body > header,
+.so-biomas main > section:not(.biomas),
+.so-biomas .rodape,
+.so-biomas .som { display: none !important; }
+.so-secao body > header,
+.so-secao main > section:not(.secao-isolada),
+.so-secao .rodape,
+.so-secao .som { display: none !important; }

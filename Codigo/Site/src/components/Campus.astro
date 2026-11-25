@@ -1,0 +1,95 @@
+---
+const fala =
+  'Você vai assistir aulas, fazer provas e enfrentar chefes épicos: comece comigo em Fundamentos, depois siga para Listas com o Ilo, Árvores com o Max e Grafos com o Silvio!';
+
+---
+<section class="campus" id="campus" aria-labelledby="campus-titulo">
+  <div class="cena" data-cena>
+    <picture><source media="(max-width: 760px)" srcset="/img/menu/ceu-quadrado.webp" width="941" height="941" /><img class="camada pixel" data-camada="ceu" src="/img/menu/ceu.webp" alt="" width="1672" height="941" loading="lazy" decoding="async" /></picture>
+    <picture><source media="(max-width: 760px)" srcset="/img/menu/campus-quadrado.webp" width="941" height="941" /><img class="camada pixel" data-camada="campus" src="/img/menu/campus.webp" alt="" width="1672" height="941" loading="lazy" decoding="async" /></picture>
+    <picture><source media="(max-width: 760px)" srcset="/img/menu/frente-quadrado.webp" width="941" height="941" /><img class="camada pixel" data-camada="frente" src="/img/menu/frente.webp" alt="O mago do Codex no portão da PUC Minas, ao pôr do sol, com o livro aceso e símbolos de estruturas de dados flutuando" width="1672" height="941" loading="lazy" decoding="async" /></picture>
+
+    <div class="texto">
+      <h2 id="campus-titulo" class="titulo-secao sombra-degrau revela">Tudo começa no campus</h2>
+      <p class="prosa revela">
+        O hub é o campus da PUC Minas: professores, colegas, loja e as portas das arenas. A Sentinela já está liberada, dá pra ir direto pra luta.{' '}
+        <strong>A prova continua valendo:</strong> chefe derrotado e nota 6 ou mais na prova do professor fecham o período.
+      </p>
+
+      <figure class="dialogo painel revela" data-dialogo>
+        <img class="rosto pixel" src="/img/hub/felipe-belem-rosto.webp" alt="" width="144" height="208" loading="lazy" decoding="async" />
+        <figcaption>
+          <span class="t-pixel quem">Prof. Felipe Belém</span>
+          <blockquote class="fala" data-digita={fala}>{fala}</blockquote>
+        </figcaption>
+      </figure>
+      <p class="prosa nota revela">
+        Entre uma aula e outra, os colegas pelo campus passam mini-missões que pagam em moedas. A loja vende espadas e poções. Ninguém entra na arena de mãos vazias.
+      </p>
+    </div>
+  </div>
+
+</section>
+
+<style>
+  .campus { position: relative; background: var(--color-noite); }
+  .cena {
+    position: relative;
+    min-height: 100svh;
+    overflow: hidden;
+    display: grid;
+    align-items: center;
+    justify-items: end;
+    isolation: isolate;
+  }
+  .camada {
+    position: absolute;
+    inset: -6% 0 auto 0;
+    width: 100%;
+    height: 112%;
+    object-fit: cover;
+    object-position: 20% 50%;
+    z-index: -1;
+  }
+  .texto {
+    width: min(36rem, 100%);
+    margin-right: clamp(1.25rem, 6vw, 6rem);
+    padding: 4rem 0;
+    display: grid;
+    gap: 1.5rem;
+  }
+  .texto .titulo-secao { color: #fff; margin: 0; }
+  .texto .prosa { margin: 0; color: var(--color-papel); }
+  .texto .prosa strong { color: #fff; }
+
+  .dialogo {
+    margin: 0.5rem 0 0;
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+  .rosto {
+    width: 4.5rem;
+    height: 6.5rem;
+    object-fit: cover;
+    object-position: top;
+    background: var(--color-tinta);
+    border: 2px solid var(--color-runa);
+  }
+  .quem { font-size: 0.75rem; color: var(--color-runa); display: block; margin-bottom: 0.5rem; }
+  .fala { margin: 0; font-size: 1.125rem; line-height: 1.55; min-height: 6.2em; }
+
+  .nota { margin: 0; color: var(--color-papel-2); font-size: 1rem; }
+
+  /* Celular: a cena vira uma janela quadrada no topo, enquadrada no portão e no mago; o texto vem abaixo */
+  @media (max-width: 760px) {
+    .cena { justify-items: stretch; align-items: start; min-height: 0; }
+    .camada { inset: 0 0 auto 0; height: 100vw; object-position: 50% 78%; }
+    .texto {
+      margin: 0;
+      padding: calc(100vw - 3rem) 1.25rem 3.5rem;
+      background: linear-gradient(to bottom, transparent calc(100vw - 6rem), var(--color-noite) calc(100vw - 1rem));
+    }
+  }
+</style>

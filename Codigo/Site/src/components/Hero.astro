@@ -1,0 +1,193 @@
+---
+import { DOWNLOAD_URL, DOWNLOAD_DESTINO } from '../config';
+import Plataformas from './Plataformas.astro';
+
+// Primeiro programa (o mesmo do clipe); o script sorteia os próximos com as regras do jogo.
+const programaAtoI = ['if (ponte <= 1) {', '  esmagar(DIREITA);', '} else {', '  esmagar(ESQUERDA);', '}'];
+const linhaQueRoda = 3; // ponte = 3, a condição é falsa: roda o else
+---
+<header class="hero" id="topo">
+  <div class="hero-midia" data-hero-midia>
+    <!-- Pôster nítido (quadro-fonte do motor, não do vídeo comprimido); cada tela baixa só o seu -->
+    <picture>
+      <source media="(max-width: 600px)" srcset="/img/gameplay/sentinela-poster-celular.webp" width="640" height="480" />
+      <source media="(min-width: 1281px), (min-width: 1101px) and (min-resolution: 1.5dppx)" srcset="/img/gameplay/sentinela-poster-1672.webp" width="1672" height="940" />
+      <img class="hero-quadro" src="/img/gameplay/sentinela-poster.webp" alt="" width="1280" height="720" fetchpriority="high" decoding="async" />
+    </picture>
+    <video
+      class="hero-quadro"
+      data-hero-video
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="metadata"
+      aria-label="Gameplay real: o herói enfrenta a Sentinela do Fluxo enquanto o ataque aparece como if/else no painel Terminal"
+    >
+      <!-- Celular: janela 4:3 já recortada, 640×480 (~1,7 MB).
+           Telas grandes (mais de 1280 px exibidos, ou alta densidade): resolução nativa do motor, 1672×940 (~6,4 MB).
+           Demais: 1280×720 (~4 MB). -->
+      <source src="/media/gameplay-sentinela-celular.mp4" type="video/mp4" media="(max-width: 600px)" />
+      <source src="/media/gameplay-sentinela-1672.mp4" type="video/mp4" media="(min-width: 1281px), (min-width: 1101px) and (min-resolution: 1.5dppx)" />
+      <source src="/media/gameplay-sentinela.mp4" type="video/mp4" />
+    </video>
+  </div>
+  <div class="hero-escurece" aria-hidden="true"></div>
+
+  <!-- O Terminal da Sentinela em texto legível: sorteia um programa novo a cada golpe, como no jogo -->
+  <figure class="terminal-hero painel-fino" data-terminal-sorteado>
+    <p class="t-pixel rotulo"><span>Terminal</span><span class="mem" data-mem>ponte = 3</span></p>
+    <pre><code data-programa>{programaAtoI.map((l, i) => <span class={i === linhaQueRoda ? 'l roda' : 'l'}>{l}</span>)}</code></pre>
+    <figcaption class="aviso">O programa muda a cada golpe. Decorar o lado não adianta.</figcaption>
+  </figure>
+
+  <div class="cartao" data-cartao>
+    <span class="regua" data-regua aria-hidden="true"></span>
+    <h1 class="marca sombra-degrau" data-marca aria-label="FightCodex">
+      <span class="linha" aria-hidden="true">Fight</span><span class="linha" aria-hidden="true">Codex</span>
+    </h1>
+    <p class="t-pixel subtitulo" data-cartao-item>Codex das Estruturas</p>
+    <p class="gancho" data-cartao-item>
+      O chefe imprime o ataque antes de bater. <strong>Quem lê o código desvia primeiro.</strong>
+    </p>
+    <div class="cartao-acao" data-cartao-item>
+      <a class="acao" href={DOWNLOAD_URL} data-som="confirmar">
+        <span class="seta" aria-hidden="true">›</span> Baixar a demo
+      </a>
+      <Plataformas />
+      <p class="destino">{DOWNLOAD_DESTINO} <a href="#instalar">Como instalar</a></p>
+    </div>
+  </div>
+
+</header>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 100svh;
+    display: grid;
+    align-items: end;
+    justify-items: start;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--color-tinta);
+  }
+  .hero-midia {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+  }
+  .hero-quadro {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 62% 40%;
+    image-rendering: auto;
+  }
+  /* Escurece só a coluna do cartão; a luta (herói, golem, aviso do if) fica livre à direita e o HUD no topo. */
+  .hero-escurece {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(to right, rgb(7 2 13 / 0.95) 0%, rgb(7 2 13 / 0.86) 26%, rgb(7 2 13 / 0) 46%),
+      linear-gradient(to top, rgb(7 2 13 / 0.6) 0%, rgb(7 2 13 / 0) 26%);
+  }
+  .cartao {
+    width: min(100%, 36rem);
+    padding: 0 0 clamp(3.5rem, 9vh, 6rem) clamp(1.5rem, 3.5vw, 3.5rem);
+    display: grid;
+    justify-items: start;
+    gap: 1rem;
+  }
+  .regua {
+    width: clamp(4rem, 9vw, 8rem);
+    height: 4px;
+    background: var(--color-ouro);
+    box-shadow: 0 4px 0 var(--color-ouro-escuro);
+    transform-origin: left center;
+    margin-bottom: 0.4rem;
+  }
+  .marca {
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(2.4rem, 6.6vw, 6rem);
+    line-height: 1.12;
+    color: #fff;
+    margin: 0;
+  }
+  .linha { display: block; }
+  .subtitulo {
+    font-size: clamp(0.75rem, 1.3vw, 1rem);
+    color: var(--color-runa);
+    margin: 0.25rem 0 0;
+  }
+  .gancho {
+    max-width: 30ch;
+    margin: 0.25rem 0 0.5rem;
+    font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+    line-height: 1.45;
+    color: var(--color-papel);
+    text-wrap: pretty;
+  }
+  .gancho strong { color: #fff; font-weight: 700; }
+  .cartao-acao { display: grid; justify-items: start; gap: 0.9rem; }
+  .destino { margin: 0; max-width: 30ch; font-size: 1rem; color: var(--color-papel-2); }
+  .destino a { color: var(--color-runa-clara); text-underline-offset: 0.2em; }
+  .destino a:hover { color: #fff; }
+
+  /* Terminal sorteado: no desktop fica no canto superior esquerdo, sobre o escurecimento */
+  .terminal-hero {
+    position: absolute;
+    top: clamp(1rem, 3vh, 2rem);
+    left: clamp(1.5rem, 3.5vw, 3.5rem);
+    width: 19.5rem;
+    margin: 0;
+    z-index: 2;
+  }
+  .terminal-hero .rotulo { display: flex; justify-content: space-between; margin: 0 0 0.4rem; font-size: 0.75rem; color: var(--color-papel-2); }
+  .terminal-hero .mem { color: var(--color-runa-clara); text-transform: none; }
+  .terminal-hero pre { margin: 0; font-family: var(--font-codigo); font-size: 0.95rem; line-height: 1.5; color: var(--color-runa-clara); }
+  .terminal-hero :global(.l) { display: block; padding: 0 0.3rem; margin: 0 -0.3rem; white-space: pre; }
+  .terminal-hero :global(.l.roda) { background: color-mix(in srgb, var(--color-runa) 22%, transparent); color: #fff; }
+  .terminal-hero .aviso { margin: 0.5rem 0 0; font-size: 0.875rem; line-height: 1.4; color: var(--color-papel); }
+
+  /* Até 1100px a luta vira uma faixa no topo e o cartão desce: com a tela mais estreita o cartão cobriria os dois lutadores. */
+  @media (max-width: 1100px) {
+    .hero { min-height: 0; align-items: start; grid-template-rows: auto auto; }
+    .hero-midia {
+      position: relative;
+      inset: auto;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      z-index: 0;
+    }
+    .hero-quadro { object-position: 62% 50%; }
+    .hero-escurece {
+      inset: auto 0 auto 0;
+      top: calc(56.25vw - 4rem);
+      height: 4rem;
+      z-index: 1;
+      background: linear-gradient(to bottom, rgb(7 2 13 / 0), var(--color-tinta));
+    }
+    .cartao { width: 100%; padding: 1.75rem clamp(1.25rem, 5vw, 3rem) 3.5rem; }
+    .terminal-hero {
+      position: relative;
+      top: auto;
+      left: auto;
+      margin: -2.25rem clamp(1rem, 4vw, 3rem) 0 auto;
+      width: min(19.5rem, calc(100% - 2rem));
+    }
+  }
+  @media (max-width: 600px) {
+    .hero-midia { aspect-ratio: 4 / 3; }
+    /* O vídeo e o pôster do celular já vêm recortados em 4:3 */
+    .hero-quadro { object-position: 50% 50%; }
+    .hero-escurece { top: calc(75vw - 4rem); }
+    .cartao { padding-top: 0.75rem; }
+  }
+</style>
