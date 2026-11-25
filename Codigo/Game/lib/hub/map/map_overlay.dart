@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../settings/settings_widgets.dart';
+import '../../shared/input/touch_text_button.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/key_labels.dart';
 import '../../sobre/sobre_assets.dart';
@@ -177,15 +178,12 @@ class _MapScreenState extends State<_MapScreen> with SingleTickerProviderStateMi
           ),
         ),
         SizedBox(width: 20 * s),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: widget.game.closeMap,
-            child: Text(
-              touch ? 'FECHAR' : '${first(GameAction.map)} / ESC FECHAR',
-              style: style.copyWith(color: SettingsColors.text),
-            ),
-          ),
+        TouchTextButton(
+          label: '${first(GameAction.map)} / ESC FECHAR',
+          touchLabel: 'FECHAR',
+          style: style,
+          color: SettingsColors.text,
+          onTap: widget.game.closeMap,
         ),
       ],
     );
@@ -433,13 +431,12 @@ class _RouteBox extends StatelessWidget {
               ),
               Text('DIJKSTRA: ${formatThousands(nav.lastVisited)} VÉRTICES VISITADOS', style: small),
               SizedBox(height: 8 * s),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  key: const Key('hub-map-clear'),
-                  onTap: game.clearRoute,
-                  child: Text('× LIMPAR ROTA', style: strong.copyWith(color: SettingsColors.warning)),
-                ),
+              TouchTextButton(
+                key: const Key('hub-map-clear'),
+                label: '× LIMPAR ROTA',
+                style: strong,
+                color: SettingsColors.warning,
+                onTap: game.clearRoute,
               ),
             ] else ...[
               Text('SEM ROTA', style: strong),

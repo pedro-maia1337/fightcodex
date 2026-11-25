@@ -498,16 +498,22 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
                       : MouseRegion(
                           cursor: SystemMouseCursors.click,
                           child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: _openPhaseInventory,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              padding: GameSettings.instance.touchControlsVisible
+                                  ? const EdgeInsets.symmetric(horizontal: 18, vertical: 16)
+                                  : const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                               decoration: BoxDecoration(
                                 color: const Color(0xDD0A1426),
                                 border: Border.all(color: const Color(0xFFFFD54F), width: 2),
                               ),
                               child: Text(
                                 GameSettings.instance.touchControlsVisible ? 'MOCHILA' : 'I  MOCHILA',
-                                style: pixelText(8.5, const Color(0xFFFFD54F)),
+                                style: pixelText(
+                                  GameSettings.instance.touchControlsVisible ? 12 : 8.5,
+                                  const Color(0xFFFFD54F),
+                                ),
                               ),
                             ),
                           ),
@@ -825,12 +831,16 @@ class _HubQuickButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final touch = GameSettings.instance.touchControlsVisible;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          padding: touch
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 13)
+              : const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           decoration: BoxDecoration(
             color: const Color(0xDD0A1426),
             border: Border.all(color: accent, width: 2),
@@ -838,9 +848,9 @@ class _HubQuickButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: accent),
-              const SizedBox(width: 5),
-              Text(label, style: pixelText(7.5, accent)),
+              Icon(icon, size: touch ? 22 : 15, color: accent),
+              SizedBox(width: touch ? 8 : 5),
+              Text(label, style: pixelText(touch ? 11 : 7.5, accent)),
             ],
           ),
         ),

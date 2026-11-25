@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../settings/settings_widgets.dart';
+import '../../shared/input/touch_text_button.dart';
 import '../../shared/settings/game_settings.dart';
 import '../../shared/settings/key_labels.dart';
 import '../../sobre/sobre_assets.dart';
@@ -144,15 +145,12 @@ class SpeechHints extends StatelessWidget {
       children: [
         if (hintText.isNotEmpty) Text(hintText, style: style),
         SizedBox(width: 24 * s),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onClose,
-            child: Text(
-              touch ? touchCloseLabel : 'ESC SAIR',
-              style: style.copyWith(color: SettingsColors.text),
-            ),
-          ),
+        TouchTextButton(
+          label: 'ESC SAIR',
+          touchLabel: touchCloseLabel,
+          style: style,
+          color: SettingsColors.text,
+          onTap: onClose,
         ),
       ],
     );

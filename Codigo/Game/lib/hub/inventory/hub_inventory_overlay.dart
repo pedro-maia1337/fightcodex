@@ -9,7 +9,7 @@ import '../../settings/settings_widgets.dart';
 import '../../shared/audio/ui_sounds.dart';
 import '../../shared/phases/phase_game.dart';
 import '../../shared/player/player_combat_config.dart';
-import '../../shared/settings/game_settings.dart';
+import '../../shared/input/touch_text_button.dart';
 import '../hub_game.dart';
 import '../phone/hub_shop.dart';
 import '../quests/hub_quests.dart';
@@ -691,15 +691,12 @@ class _BackpackFooter extends StatelessWidget {
           style: style.copyWith(color: const Color(0xFFA7F070)),
         ),
         const Spacer(),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onClose,
-            child: Text(
-              GameSettings.instance.touchControlsVisible ? 'FECHAR' : 'I / ESC FECHAR',
-              style: style.copyWith(color: _kBuckle),
-            ),
-          ),
+        TouchTextButton(
+          label: 'I / ESC FECHAR',
+          touchLabel: 'FECHAR',
+          style: style,
+          color: _kBuckle,
+          onTap: onClose,
         ),
       ],
     );
