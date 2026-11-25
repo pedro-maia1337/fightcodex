@@ -348,19 +348,50 @@ class BinaryTreeGame extends PhaseGame
       isFightActive: () =>
           !fury.isVictory && !cinematicOverlay.isActive && !player.controlsLocked,
       isVictory: () => fury.isVictory,
-      spawnProvider: (attempt) {
-        final left = floorPlatform.position.x + 90;
-        final right = floorPlatform.position.x + floorPlatform.size.x - 90;
-        const ratios = [0.22, 0.78, 0.50];
-        final spawnX = left + (right - left) * ratios[attempt % ratios.length];
-        return MobSpawnPoint(
-          position: Vector2(spawnX, floorPlatform.platformTopY),
-          minX: left,
-          maxX: right,
-        );
-      },
+      spawnProvider: _mobSpawnPoint,
     );
     await add(mobSpawner);
+  }
+
+  /// Folga entre a patrulha e as pontas do chão.
+  static const double _mobFloorMargin = 90;
+
+  /// Distância mínima do jogador e de outro mob ao surgir.
+  static const double _mobSpawnClearance = 240;
+  static const double _mobSpacing = 120;
+
+  /// Um ponto do chão longe do jogador (para não nascer em cima dele) e dos
+  /// outros mobs; entre os candidatos, alterna a cada tentativa.
+  MobSpawnPoint? _mobSpawnPoint(int attempt) {
+    final left = floorPlatform.position.x + _mobFloorMargin;
+    final right = floorPlatform.position.x + floorPlatform.size.x - _mobFloorMargin;
+    final taken = [
+      for (final mob in mobSpawner.aliveMobs) mob.position.x,
+      ?mobSpawner.pendingSpawn?.position.x,
+    ];
+    const ratios = [0.12, 0.30, 0.50, 0.70, 0.88];
+    final candidates = [
+      for (final r in ratios) left + (right - left) * r,
+    ];
+    bool clear(double x) => taken.every((t) => (t - x).abs() >= _mobSpacing);
+    final far = candidates
+        .where((x) => (x - player.position.x).abs() >= _mobSpawnClearance && clear(x))
+        .toList();
+    final double spawnX;
+    if (far.isNotEmpty) {
+      spawnX = far[attempt % far.length];
+    } else {
+      // Sem ponto longe o bastante: o mais distante do jogador.
+      candidates.sort(
+        (a, b) => (b - player.position.x).abs().compareTo((a - player.position.x).abs()),
+      );
+      spawnX = candidates.first;
+    }
+    return MobSpawnPoint(
+      position: Vector2(spawnX, floorPlatform.platformTopY),
+      minX: left,
+      maxX: right,
+    );
   }
 
   @override
