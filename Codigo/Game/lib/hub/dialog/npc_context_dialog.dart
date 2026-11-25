@@ -722,21 +722,6 @@ NpcDialogScript resolveNpcDialog({
 
   // 2) Fase do boss já vencida, faltando fazer/aprovar a prova.
   if (alreadyBeat && !quizPassed) {
-    if (!tutoringDone && pendingTutoring != null) {
-      return NpcDialogScript(
-        speaker: base.speaker,
-        role: base.role,
-        portrait: base.portrait,
-        text:
-            'Excelente vitória! Antes de liberar a prova de ${pendingTutoring.subjectLabel}, '
-            'vá até ${pendingTutoring.buildingLabel} (entre no prédio) e ajude '
-            '${pendingTutoring.studentName} na monitoria obrigatória. Marquei o prédio no seu mapa!',
-        options: const [
-          DialogOption('Vou ajudar o colega agora!', DialogAction.close),
-          DialogOption('Revisar a aula', DialogAction.learn),
-        ],
-      );
-    }
     final examText = switch (npcName) {
       'Felipe Belém' =>
         'Mandou muito bem derrotando a Sentinela do Fluxo! Agora a prova de Fundamentos está liberada '

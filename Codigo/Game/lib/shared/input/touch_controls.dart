@@ -101,12 +101,19 @@ class _TouchControlsState extends State<TouchControls> {
                               gap: unit * 0.25,
                             ),
                     ),
-                    Align(
-                      alignment: Alignment.bottomRight,
-                      child: layout == TouchLayout.hub
-                          ? _button(GameAction.interact, unit * 1.1)
-                          : _button(GameAction.attack, unit * 1.25),
-                    ),
+                    if (layout != TouchLayout.hub)
+                      Align(
+                        alignment: Alignment.bottomRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _button(GameAction.attack, unit * 1.18),
+                            SizedBox(width: unit * 0.22),
+                            _button(GameAction.jump, unit * 1.28),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -753,7 +760,6 @@ class _ReaperGestureZoneState extends State<_ReaperGestureZone> {
 }
 
 /// Zona de gestos de combate no mobile:
-/// - 2 toques rápidos (double-tap) na tela: pular.
 /// - Deslizar o dedo para o lado (swipe horizontal): dash na direção do deslize.
 class _PlatformerGestureZone extends StatefulWidget {
   const _PlatformerGestureZone({super.key, required this.onAction});
@@ -761,7 +767,6 @@ class _PlatformerGestureZone extends StatefulWidget {
   final ValueChanged<GameAction> onAction;
 
   static const double swipeThreshold = 30.0;
-  static const Duration doubleTapWindow = Duration(milliseconds: 340);
 
   @override
   State<_PlatformerGestureZone> createState() => _PlatformerGestureZoneState();
@@ -769,7 +774,6 @@ class _PlatformerGestureZone extends StatefulWidget {
 
 class _PlatformerGestureZoneState extends State<_PlatformerGestureZone> {
   final Map<int, _ReaperPointer> _pointers = {};
-  DateTime? _lastTapAt;
 
   void _down(PointerDownEvent event) {
     if (!mounted) return;
@@ -787,7 +791,6 @@ class _PlatformerGestureZoneState extends State<_PlatformerGestureZone> {
       if (delta.dx.abs() >= _PlatformerGestureZone.swipeThreshold &&
           delta.dx.abs() > delta.dy.abs() * 1.1) {
         pointer.swiped = true;
-        _lastTapAt = null;
         final direction = delta.dx < 0 ? -1 : 1;
         TouchInput.instance.triggerDash(direction: direction);
         widget.onAction(GameAction.dash);
@@ -797,20 +800,10 @@ class _PlatformerGestureZoneState extends State<_PlatformerGestureZone> {
   }
 
   void _up(PointerUpEvent event) {
-    final pointer = _pointers.remove(event.pointer);
-    if (!mounted || pointer == null) return;
-    if (!pointer.swiped) {
-      final now = DateTime.now();
-      if (_lastTapAt != null &&
-          now.difference(_lastTapAt!) <= _PlatformerGestureZone.doubleTapWindow) {
-        _lastTapAt = null;
-        TouchInput.instance.triggerJump();
-        widget.onAction(GameAction.jump);
-      } else {
-        _lastTapAt = now;
-      }
+    if (!mounted) return;
+    if (_pointers.remove(event.pointer) != null) {
+      setState(() {});
     }
-    setState(() {});
   }
 
   void _cancel(PointerCancelEvent event) {
@@ -823,7 +816,7 @@ class _PlatformerGestureZoneState extends State<_PlatformerGestureZone> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Toque duas vezes na tela para pular e deslize para o lado para dar dash',
+      label: 'Deslize o dedo para o lado para dar dash',
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: _down,

@@ -164,8 +164,8 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('touch-dpad')), findsOneWidget);
       expect(find.byKey(const Key('touch-attack')), findsOneWidget);
+      expect(find.byKey(const Key('touch-jump')), findsOneWidget);
       expect(find.byKey(const Key('touch-platformer-gestures')), findsOneWidget);
-      expect(find.byKey(const Key('touch-jump')), findsNothing);
       expect(find.byKey(const Key('touch-dash')), findsNothing);
     });
 
@@ -173,10 +173,11 @@ void main() {
       settings.debugTouchRequired = true;
       await pumpControls(tester);
       expect(find.byKey(const Key('touch-attack')), findsOneWidget);
+      expect(find.byKey(const Key('touch-jump')), findsOneWidget);
       expect(find.byKey(const Key('touch-dpad')), findsOneWidget);
     });
 
-    testWidgets('attack button, double-tap jump, and swipe dash reach the game', (
+    testWidgets('attack button, jump button, and swipe dash reach the game', (
       tester,
     ) async {
       settings.setTouchEnabled(true);
@@ -192,12 +193,16 @@ void main() {
       await tester.pump();
       expect(touch.isHeld(GameAction.attack), isFalse);
 
-      // 2 cliques na tela -> pulo
-      await tester.tapAt(const Offset(640, 260));
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.tapAt(const Offset(640, 260));
+      // Botão de pulo (1 toque pula, 2 toques dão double jump no Player)
+      final jump = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('touch-jump'))),
+        pointer: 8,
+      );
       await tester.pump();
-      expect(touch.consumeJump(), isTrue);
+      expect(touch.isHeld(GameAction.jump), isTrue);
+      await jump.up();
+      await tester.pump();
+      expect(touch.isHeld(GameAction.jump), isFalse);
 
       // Puxar o dedo para o lado -> dash
       final swipe = await tester.startGesture(const Offset(640, 260));
@@ -261,7 +266,7 @@ void main() {
 
       expect(find.byKey(const Key('touch-dpad')), findsNothing);
       expect(find.byKey(const Key('touch-jump')), findsNothing);
-      expect(find.byKey(const Key('touch-interact')), findsOneWidget);
+      expect(find.byKey(const Key('touch-interact')), findsNothing);
 
       final center = tester.getCenter(find.byKey(const Key('touch-stick')));
       final finger = await tester.startGesture(center);

@@ -38,7 +38,8 @@ class IntroSlide {
   final String? bannerTitle;
 }
 
-List<IntroSlide> buildIntroSlides(PlayableCharacter character) {
+List<IntroSlide> buildIntroSlides(PlayableCharacter character, {bool? isTouch}) {
+  final touch = isTouch ?? GameSettings.instance.touchControlsVisible;
   final firstName = character.name.split(' ').first;
   return [
     IntroSlide(
@@ -61,13 +62,15 @@ List<IntroSlide> buildIntroSlides(PlayableCharacter character) {
       playerSpeaking: false,
       bannerTitle: 'ORIENTAÇÃO DE BOAS-VINDAS',
     ),
-    const IntroSlide(
+    IntroSlide(
       scene: IntroSceneKind.felipe_belemBriefing,
       speaker: 'FELIPE BELÉM',
       role: 'PROFESSOR DE FUNDAMENTOS',
-      text:
-          'Converse com os colegas pelo campus para cumprir mini-missões e ganhar moedas. '
-          'Use o celular (E) para acessar a loja e o mapa, e a mochila (I) para equipar espadas e poções!',
+      text: touch
+          ? 'Converse com os colegas pelo campus para cumprir mini-missões e ganhar moedas. '
+              'Toque no botão CELULAR para acessar a loja e o mapa, e em MOCHILA para equipar espadas e poções!'
+          : 'Converse com os colegas pelo campus para cumprir mini-missões e ganhar moedas. '
+              'Use o celular (E) para acessar a loja e o mapa, e a mochila (I) para equipar espadas e poções!',
       playerSpeaking: false,
       bannerTitle: 'ORIENTAÇÃO DE BOAS-VINDAS',
     ),

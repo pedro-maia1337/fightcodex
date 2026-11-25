@@ -53,7 +53,7 @@ const List<String> kMobileLoadingTips = [
   'Toque na engrenagem no canto superior para abrir as configurações.',
   'Aproxime-se de um NPC no hub e toque para conversar com ele.',
   'Você pode abrir a mochila durante as lutas para usar poções e equipar espadas.',
-  'Nos bosses: dê 2 toques na tela para pular e deslize o dedo para o lado para dar dash.',
+  'Nos bosses: use o botão PULAR (2 toques para pulo duplo) e deslize o dedo para o lado para dar dash.',
 ];
 
 const List<List<int>> _kDigits = [

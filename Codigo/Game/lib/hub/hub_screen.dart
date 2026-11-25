@@ -10,6 +10,8 @@ import '../settings/settings_widgets.dart';
 import '../shared/audio/menu_music.dart';
 import '../shared/audio/ui_sounds.dart';
 import '../shared/settings/game_settings.dart';
+import '../shared/settings/key_labels.dart';
+import '../sobre/sobre_assets.dart';
 import '../phases/binary_tree/binary_tree_game.dart';
 import '../phases/binary_tree/binary_tree_phase.dart';
 import '../phases/grafos/grafos_game.dart';
@@ -336,6 +338,14 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             ),
           if (_game case final HubGame hub)
             Positioned(
+              bottom: 24,
+              right: 24,
+              child: SafeArea(
+                child: _hideDuringOverlay(hub, _HubTalkButton(game: hub)),
+              ),
+            ),
+          if (_game case final HubGame hub)
+            Positioned(
               top: 12,
               right: 68,
               child: SafeArea(
@@ -576,6 +586,70 @@ class _HubScreenState extends State<HubScreen> with WidgetsBindingObserver {
             : const SizedBox.shrink(),
         child: child,
       );
+}
+
+class _HubTalkButton extends StatelessWidget {
+  const _HubTalkButton({required this.game});
+
+  final HubGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([game.nearNpc, GameSettings.instance]),
+      builder: (context, _) {
+        final npc = game.nearNpc.value;
+        if (npc == null) return const SizedBox.shrink();
+        final touch = GameSettings.instance.touchControlsVisible;
+        if (touch) {
+          final screen = MediaQuery.sizeOf(context);
+          final unit = (screen.shortestSide * 0.13).clamp(48.0, 78.0);
+          final size = unit * 1.25;
+          return MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: const Key('hub-talk-btn'),
+              onTap: game.talkToNearNpc,
+              child: SizedBox.square(
+                dimension: size,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PixelNineSlice(
+                      image: SobreAssets.avatarFrameSelected,
+                      centerSlice: const Rect.fromLTWH(16, 16, 64, 64),
+                      spriteScale: size / 96,
+                      minSourceSize: 34,
+                      fill: SettingsColors.capFill,
+                    ),
+                    Padding(
+                      padding: EdgeInsets.all(size * 0.14),
+                      child: Center(
+                        child: FittedBox(
+                          child: Text(
+                            'FALAR',
+                            style: pixelText(12, SettingsColors.accent),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final key = keyLabel(GameSettings.instance.keysFor(GameAction.interact).firstOrNull);
+        return _DoorActionCard(
+          icon: Icons.chat_bubble_outline,
+          actionLabel: '$key  CONVERSAR',
+          buildingLabel: npc.npc.nome.toUpperCase(),
+          accent: const Color(0xFF73EFF7),
+          onTap: game.talkToNearNpc,
+        );
+      },
+    );
+  }
 }
 
 class _HubDoorButton extends StatelessWidget {

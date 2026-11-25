@@ -170,6 +170,9 @@ class HubGame extends FlameGame
   /// Prédio do Hub em que o jogador está encostando no momento (habilita o botão de porta para entrar).
   final ValueNotifier<HubBuilding?> nearBuilding = ValueNotifier(null);
 
+  /// NPC próximo do jogador (habilita o botão/tecla de conversar).
+  final ValueNotifier<NpcComponent?> nearNpc = ValueNotifier(null);
+
   /// Prédio cuja interna (.tmx) está aberta atualmente, ou `null` quando no campus externo.
   final ValueNotifier<HubBuilding?> currentIndoorBuilding = ValueNotifier(null);
 
@@ -195,7 +198,6 @@ class HubGame extends FlameGame
   double _bumpCooldown = 0;
   GameAudio? _audio;
 
-  NpcComponent? _touching;
   final Map<String, int> _dialogTurns = {};
   final Map<String, int> _pairChatTurns = {};
   final Set<String> _celebratedPhases = {};
@@ -1272,18 +1274,37 @@ class HubGame extends FlameGame
 
   void _checkNpcContact() {
     if (!isLoaded) return;
+    if (inputLocked) {
+      if (nearNpc.value != null) nearNpc.value = null;
+      return;
+    }
     final feet = player.footRectAt(player.position);
-    NpcComponent? touching;
+    final feetCenter = feet.center;
+    NpcComponent? closest;
+    var bestDist = double.infinity;
     for (final npc in npcs) {
-      if (npc.isActiveInScene && npc.touchRect.overlaps(feet)) {
-        touching = npc;
-        break;
+      if (!npc.isActiveInScene) continue;
+      if (isNpcSealed(npc.npc)) continue;
+      final near = npc.touchRect.inflate(14).overlaps(feet);
+      if (!near) continue;
+      final d = (Offset(npc.position.x, npc.position.y) - feetCenter).distance;
+      if (d < bestDist) {
+        bestDist = d;
+        closest = npc;
       }
     }
-    if (touching != null && touching != _touching && !inputLocked) {
-      _openDialog(touching);
+    if (nearNpc.value != closest) {
+      nearNpc.value = closest;
     }
-    _touching = touching;
+  }
+
+  /// Abre conversa com o NPC próximo quando o jogador aciona o botão/tecla de conversar.
+  void talkToNearNpc() {
+    final target = nearNpc.value;
+    if (target == null || inputLocked) return;
+    keysPressed.clear();
+    TouchInput.instance.releaseAll();
+    _openDialog(target);
   }
 
   void _tickPairChats(double dt) {
@@ -1569,10 +1590,6 @@ class HubGame extends FlameGame
   Future<void> openQuiz(Npc npc) async {
     final script = kNpcDialogs[npc.nome];
     if (script == null || _quizLoading || quiz.value != null) return;
-    if (!isTutoringDoneForProfessor(npc.nome)) {
-      UiSounds.instance.play(UiSound.error);
-      return;
-    }
     keysPressed.clear();
     _quizLoading = true;
     try {
@@ -1888,6 +1905,12 @@ class HubGame extends FlameGame
     // O Esc sobe para a tela, que abre as configurações.
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent &&
+        nearNpc.value != null &&
+        _isConfirm(event.logicalKey)) {
+      talkToNearNpc();
+      return KeyEventResult.handled;
     }
     if (event is KeyDownEvent && GameSettings.instance.matches(GameAction.map, event.logicalKey)) {
       openMap();

@@ -25,13 +25,13 @@ void main() {
       }
     });
 
-    test('professor bloqueia a prova enquanto a monitoria obrigatória não for concluída', () {
+    test('monitoria é opcional e professor libera a prova após vencer o boss', () {
       final prog = ProgressionService(lembrarNoAparelho: false);
       final base = kNpcDialogs['Felipe Belém']!;
       final mission = tutoringMissionForProfessor('Felipe Belém')!;
       prog.registrarConclusao(logicaPhase.faseId);
 
-      final blocked = resolveNpcDialog(
+      final script = resolveNpcDialog(
         npcName: 'Felipe Belém',
         base: base,
         time: const HubTime(day: 0, hour: 9, minute: 0),
@@ -41,21 +41,7 @@ void main() {
         tutoringDone: false,
         pendingTutoring: mission,
       );
-      expect(blocked.options.any((o) => o.action == DialogAction.quiz), isFalse);
-      expect(blocked.text, contains(mission.buildingLabel));
-      expect(blocked.text, contains(mission.studentName));
-
-      final unlocked = resolveNpcDialog(
-        npcName: 'Felipe Belém',
-        base: base,
-        time: const HubTime(day: 0, hour: 9, minute: 0),
-        stop: null,
-        progression: prog,
-        quizPassed: false,
-        tutoringDone: true,
-        pendingTutoring: mission,
-      );
-      expect(unlocked.options.any((o) => o.action == DialogAction.quiz), isTrue);
+      expect(script.options.any((o) => o.action == DialogAction.quiz), isTrue);
     });
   });
 
