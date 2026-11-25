@@ -11,6 +11,7 @@ import '../../shared/fx/camera_director.dart';
 import '../../shared/fx/image_vignette.dart';
 import '../../shared/fx/scene_parallax_layer.dart';
 import '../../shared/fx/sprite_burst.dart';
+import '../../shared/hud/code_panels.dart';
 import '../../shared/mobs/phase_mob.dart';
 import '../../shared/phases/phase_definition.dart';
 import '../../shared/phases/phase_game.dart';
@@ -32,6 +33,7 @@ import 'config/tree_layout_config.dart';
 import 'fx/arena_dim.dart';
 import 'fx/cinematic_overlay.dart';
 import 'fx/cinematic_time.dart';
+import 'fury/fury_config.dart';
 import 'fury/fury_director.dart';
 import 'fury/fury_hud.dart';
 
@@ -337,6 +339,15 @@ class BinaryTreeGame extends PhaseGame
       onAwaitRetry: oferecerRecomeco,
     );
     await camera.viewport.add(hud);
+    // O código do Golpe da Raiz, acima da faixa de cinema do golpe.
+    await camera.viewport.add(
+      CodePanels(
+        board: strikeDirector.board,
+        hidden: () => fury.stage != FuryStage.playing,
+        style: binaryTreeCodeStyle,
+        priority: binaryTreePriorityCinematicOverlay + 1,
+      ),
+    );
     await add(fury);
     mobSpawner = PhaseMobSpawner(
       world: world,

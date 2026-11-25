@@ -1,10 +1,12 @@
-// Os painéis Terminal e Memória da luta: o Terminal mostra o código que a
-// Sentinela está rodando (a linha da vez acesa) e a Memória, as variáveis
-// que esse código lê (o valor pisca quando muda: "um = guarda").
+// Os painéis Terminal e Memória das lutas: o Terminal mostra o código que o
+// boss está rodando (a linha da vez acesa) e a Memória, as variáveis que
+// esse código lê (o valor pisca quando muda: "um = guarda").
 //
-// Os dois usam a moldura `ui/terminal_panel.png` (9 partes). O Terminal
-// fica no canto de cima à direita e a Memória embaixo da vida do jogador, à
-// esquerda; o centro de cima é da barra do boss.
+// Nasceram na fase de Lógica e servem a todas as fases: cada uma escolhe as
+// cores num [CodePanelStyle]. Os dois usam a moldura
+// `phases/logica/ui/terminal_panel.png` (9 partes). O Terminal fica no canto
+// de cima à direita e a Memória embaixo da vida do jogador, à esquerda; o
+// centro de cima é da barra do boss (o layout do `BossHud`).
 
 import 'dart:collection';
 import 'dart:math' as math;
@@ -14,8 +16,53 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/text.dart';
 
-import '../logica_assets.dart';
-import '../logica_fx_config.dart';
+/// Cores e palavras do código de uma fase.
+class CodePanelStyle {
+  const CodePanelStyle({
+    this.framePath = 'phases/logica/ui/terminal_panel.png',
+    this.frameBorder = 15,
+    this.accent = const Color(0xFF4DF0F7),
+    this.danger = const Color(0xFFFF3B4E),
+    this.flash = const Color(0xFFFFB347),
+    this.flashHot = const Color(0xFFFFE6A3),
+    this.keyword = const Color(0xFFFFB347),
+    this.number = const Color(0xFF8CF5FF),
+    this.text = const Color(0xFFE9DEFF),
+    this.dim = const Color(0xFF8B7CA8),
+    this.keywords = const {'if', 'else', 'for', 'while'},
+    this.literals = const {'DIREITA', 'ESQUERDA'},
+  });
+
+  /// Moldura em 9 partes e a largura da borda dela, em pixels da arte.
+  final String framePath;
+  final double frameBorder;
+
+  /// Linha acesa e o `>` ao lado dela.
+  final Color accent;
+
+  /// Linha com erro e o tremor do laço infinito.
+  final Color danger;
+
+  /// O piscar de uma variável da Memória quando o valor muda.
+  final Color flash;
+  final Color flashHot;
+
+  final Color keyword;
+  final Color number;
+  final Color text;
+
+  /// Título dos painéis e comentários.
+  final Color dim;
+
+  /// Palavras pintadas como palavra-chave.
+  final Set<String> keywords;
+
+  /// Palavras pintadas como valor (como os números).
+  final Set<String> literals;
+
+  /// As cores da fase de Lógica (o padrão).
+  static const CodePanelStyle logica = CodePanelStyle();
+}
 
 /// O que os painéis mostram. O diretor e os ataques escrevem aqui.
 class CodeBoard {
@@ -92,11 +139,16 @@ class CodeBoard {
 }
 
 class CodePanels extends PositionComponent {
-  CodePanels({required this.board, required this.hidden})
-    : super(priority: logicPriorityPanels);
+  CodePanels({
+    required this.board,
+    required this.hidden,
+    this.style = CodePanelStyle.logica,
+    super.priority,
+  });
 
   final CodeBoard board;
   final bool Function() hidden;
+  final CodePanelStyle style;
 
   late final Image _frame;
   Vector2 _screen = Vector2(1280, 720);
@@ -107,11 +159,10 @@ class CodePanels extends PositionComponent {
     ..isAntiAlias = false;
 
   static const String _font = 'PressStart2P';
-  static const Set<String> _keywords = {'if', 'else', 'for', 'while'};
 
   @override
   Future<void> onLoad() async {
-    _frame = await Flame.images.load(logicaPanelAssetPath);
+    _frame = await Flame.images.load(style.framePath);
   }
 
   @override
@@ -142,7 +193,7 @@ class CodePanels extends PositionComponent {
   void _renderTerminal(Canvas canvas, double unit) {
     final font = 8.5 * unit;
     final lineHeight = font * 1.75;
-    final pad = (logicaPanelBorder + 9) * unit;
+    final pad = (style.frameBorder + 9) * unit;
     final longest = board.lines.fold<int>(
       board.title.length,
       (m, l) => math.max(m, l.length),
@@ -158,7 +209,7 @@ class CodePanels extends PositionComponent {
     );
     _drawFrame(canvas, rect, unit);
     var y = rect.top + pad;
-    _text(canvas, board.title, Offset(rect.left + pad, y), logicCodeDim, font * 0.85);
+    _text(canvas, board.title, Offset(rect.left + pad, y), style.dim, font * 0.85);
     y += font * 1.6;
     for (var i = 0; i < board.lines.length; i++) {
       final line = board.lines[i];
@@ -168,7 +219,7 @@ class CodePanels extends PositionComponent {
         final pulse = 0.5 + 0.5 * math.sin(_clock * 8);
         _paint
           ..shader = null
-          ..color = (error ? logicDanger : logicCyan).withValues(
+          ..color = (error ? style.danger : style.accent).withValues(
             alpha: _alpha * (0.14 + 0.1 * pulse),
           );
         canvas.drawRect(
@@ -180,13 +231,13 @@ class CodePanels extends PositionComponent {
           ),
           _paint,
         );
-        _text(canvas, '>', Offset(rect.left + pad * 0.25, y), error ? logicDanger : logicCyan, font);
+        _text(canvas, '>', Offset(rect.left + pad * 0.25, y), error ? style.danger : style.accent, font);
       }
       _codeLine(canvas, line, Offset(rect.left + pad, y), font, error: error);
       y += lineHeight;
     }
     if (board.glitch && (_clock * 6).floor().isEven) {
-      _paint.color = logicDanger.withValues(alpha: 0.12 * _alpha);
+      _paint.color = style.danger.withValues(alpha: 0.12 * _alpha);
       canvas.drawRect(rect.deflate(6 * unit), _paint);
     }
   }
@@ -194,7 +245,7 @@ class CodePanels extends PositionComponent {
   void _renderMemory(Canvas canvas, double unit) {
     final font = 8.5 * unit;
     final lineHeight = font * 1.9;
-    final pad = (logicaPanelBorder + 9) * unit;
+    final pad = (style.frameBorder + 9) * unit;
     final entries = board.memory.entries.toList();
     final longest = entries.fold<int>(
       7,
@@ -205,14 +256,14 @@ class CodePanels extends PositionComponent {
     final rect = Rect.fromLTWH(18 * unit, 74 * unit, width, height);
     _drawFrame(canvas, rect, unit);
     var y = rect.top + pad;
-    _text(canvas, 'MEMORIA', Offset(rect.left + pad, y), logicCodeDim, font * 0.85);
+    _text(canvas, 'MEMORIA', Offset(rect.left + pad, y), style.dim, font * 0.85);
     y += font * 1.6;
     for (final MapEntry(key: name, value: value) in entries) {
       final flash = board.flashOf(name);
       if (flash > 0) {
         _paint
           ..shader = null
-          ..color = logicAmber.withValues(alpha: _alpha * 0.25 * flash);
+          ..color = style.flash.withValues(alpha: _alpha * 0.25 * flash);
         canvas.drawRect(
           Rect.fromLTWH(
             rect.left + pad * 0.6,
@@ -223,8 +274,8 @@ class CodePanels extends PositionComponent {
           _paint,
         );
       }
-      _text(canvas, name, Offset(rect.left + pad, y), logicCodeText, font);
-      final valueColor = Color.lerp(logicCodeNumber, logicAmberHot, flash)!;
+      _text(canvas, name, Offset(rect.left + pad, y), style.text, font);
+      final valueColor = Color.lerp(style.number, style.flashHot, flash)!;
       _text(
         canvas,
         '= $value',
@@ -246,7 +297,7 @@ class CodePanels extends PositionComponent {
     bool error = false,
   }) {
     if (line.trimLeft().startsWith('//')) {
-      _text(canvas, line, at, logicCodeDim, font);
+      _text(canvas, line, at, style.dim, font);
       return;
     }
     final tokens = RegExp(r'[A-Za-z_]+|\d+|.').allMatches(line);
@@ -254,14 +305,12 @@ class CodePanels extends PositionComponent {
       final token = match.group(0)!;
       if (token.trim().isEmpty) continue;
       final color = error && (token == '=')
-          ? logicDanger
-          : _keywords.contains(token)
-          ? logicCodeKeyword
-          : RegExp(r'^\d+$').hasMatch(token) ||
-                token == 'DIREITA' ||
-                token == 'ESQUERDA'
-          ? logicCodeNumber
-          : logicCodeText;
+          ? style.danger
+          : style.keywords.contains(token)
+          ? style.keyword
+          : RegExp(r'^\d+$').hasMatch(token) || style.literals.contains(token)
+          ? style.number
+          : style.text;
       _text(canvas, token, at + Offset(match.start * font, 0), color, font);
     }
   }
@@ -290,7 +339,7 @@ class CodePanels extends PositionComponent {
   void _drawFrame(Canvas canvas, Rect dst, double unit) {
     final w = _frame.width.toDouble();
     final h = _frame.height.toDouble();
-    const b = logicaPanelBorder;
+    final b = style.frameBorder;
     final d = b * unit;
     final xs = [0.0, b, w - b, w];
     final ys = [0.0, b, h - b, h];

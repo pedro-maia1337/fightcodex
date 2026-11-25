@@ -36,7 +36,7 @@ import 'boss/sentinel_config.dart';
 import 'boss/sentinel_director.dart';
 import 'fx/logica_clips.dart';
 import 'fx/temple_atmosphere.dart';
-import 'hud/code_panels.dart';
+import '../../shared/hud/code_panels.dart';
 import 'logica_assets.dart';
 import 'logica_debug_keys.dart';
 import 'logica_fx_config.dart';
@@ -228,6 +228,7 @@ class LogicaGame extends PhaseGame
     panels = CodePanels(
       board: board,
       hidden: () => director.hudHidden || !director.started,
+      priority: logicPriorityPanels,
     );
     await camera.viewport.addAll([
       await ImageVignette.load(
