@@ -456,6 +456,20 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     text: 'Oi! Eu sou a Larissa Varella. Tô revisando árvores binárias na Biblioteca — se precisar de ajuda ou de umas moedas extras, é só falar!',
     options: [DialogOption('Obrigada, Larissa!', DialogAction.close)],
   ),
+  'Matheus Magalhães': NpcDialogScript(
+    speaker: 'MATHEUS MAGALHÃES',
+    role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/matheus_magalhaes/matheus_magalhaes_portrait.png',
+    text: 'Salve! Eu sou o Matheus Magalhães. Tô sempre entre o Prédio 34 e o DCE resolvendo código com a turma!',
+    options: [DialogOption('Valeu, Matheus!', DialogAction.close)],
+  ),
+  'Yasmin Torres': NpcDialogScript(
+    speaker: 'YASMIN TORRES',
+    role: 'ALUNA DE CIÊNCIA DA COMPUTAÇÃO',
+    portrait: 'assets/hub/npcs/yasmin_torres/yasmin_torres_portrait.png',
+    text: 'Oi! Eu sou a Yasmin Torres. Tô revisando os algoritmos na Biblioteca antes das provas — boa sorte nos desafios!',
+    options: [DialogOption('Valeu, Yasmin!', DialogAction.close)],
+  ),
 };
 
 /// Falas da Ane de acordo com o período do dia no campus.

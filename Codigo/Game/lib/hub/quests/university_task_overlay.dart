@@ -28,7 +28,11 @@ enum UniversityTaskKind {
   deskNotebook,
 }
 
-/// Missão obrigatória de monitoria dentro de um prédio da PUC para liberar a prova do período.
+/// Recompensa em moedas ao resolver uma missão de ajuda (1 por período).
+const int kTutoringRewardCoins = 15;
+
+/// Missão de ajuda (monitoria) dentro de um prédio da PUC — 1 por período,
+/// liberada após assistir à aula ou derrotar o boss do respectivo professor.
 class TutoringMission {
   const TutoringMission({
     required this.id,
@@ -714,7 +718,7 @@ class _ChalkboardTutorSceneState extends State<_ChalkboardTutorScene> with Ticke
                               child: ChoiceTile(
                                 key: Key(_stage == 0 ? 'chalk-start-btn' : 'chalk-finish-btn'),
                                 index: 0,
-                                label: _stage == 0 ? 'IR AO QUADRO' : 'CONCLUIR MISSÃO',
+                                label: _stage == 0 ? 'IR AO QUADRO' : 'CONCLUIR (+$kTutoringRewardCoins MOEDAS)',
                                 selected: true,
                                 height: 42,
                                 s: s,
@@ -1073,8 +1077,8 @@ class _DeskNotebookSceneState extends State<_DeskNotebookScene> with SingleTicke
                               ],
                             ),
                             child: Text(
-                              'ENTREGAR CADERNO',
-                              style: _ink(10.5 * s, color: ExamColors.cardInk),
+                              'ENTREGAR (+$kTutoringRewardCoins MOEDAS)',
+                              style: _ink(9.5 * s, color: ExamColors.cardInk),
                             ),
                           ),
                         ),

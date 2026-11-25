@@ -352,7 +352,7 @@ class HubMapPainter extends CustomPainter {
     canvas.drawCircle(p, r * 0.35, Paint()..color = color);
 
     if (_full) {
-      _label(canvas, p + Offset(0, r + 8), label, color, 9);
+      _label(canvas, p + Offset(0, r + 6), label, color, 6.5, bounds: frame);
     }
   }
 
@@ -370,15 +370,8 @@ class HubMapPainter extends CustomPainter {
     final r = (_full ? 15.0 : 11.0) * (highlight ? 1.15 : 1);
     final raw = t.toCanvas(feet);
     final (p, clamped) = _clampToFrame(raw, frame, r + 3);
-    final center = clamped ? p : p - Offset(0, r + 6);
-    if (!clamped) {
-      final tip = Path()
-        ..moveTo(p.dx, p.dy)
-        ..lineTo(center.dx - r * 0.45, center.dy + r * 0.7)
-        ..lineTo(center.dx + r * 0.45, center.dy + r * 0.7)
-        ..close();
-      canvas.drawPath(tip, Paint()..color = face.color);
-    } else {
+    final center = p;
+    if (clamped) {
       final dir = (raw - p).direction;
       canvas.save();
       canvas.translate(center.dx, center.dy);
@@ -447,17 +440,23 @@ class HubMapPainter extends CustomPainter {
 
   static final Map<(String, int, int), TextPainter> _labels = {};
 
-  void _label(Canvas canvas, Offset topCenter, String text, Color color, double size) {
-    final painter = _labels.putIfAbsent((text, color.toARGB32(), size.round()), () {
+  void _label(Canvas canvas, Offset topCenter, String text, Color color, double size, {Rect? bounds}) {
+    final painter = _labels.putIfAbsent((text, color.toARGB32(), (size * 10).round()), () {
       return TextPainter(
         text: TextSpan(text: text, style: pixelText(size, color)),
         textDirection: TextDirection.ltr,
       )..layout();
     });
+    final width = painter.width + 8;
+    final height = painter.height + 6;
+    var cx = topCenter.dx;
+    if (bounds != null && width < bounds.width - 8) {
+      cx = cx.clamp(bounds.left + 4 + width / 2, bounds.right - 4 - width / 2);
+    }
     final box = Rect.fromCenter(
-      center: topCenter + Offset(0, painter.height / 2),
-      width: painter.width + 8,
-      height: painter.height + 6,
+      center: Offset(cx, topCenter.dy + painter.height / 2),
+      width: width,
+      height: height,
     );
     canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()..color = const Color(0xCC050B18));
     painter.paint(canvas, box.topLeft + const Offset(4, 3));

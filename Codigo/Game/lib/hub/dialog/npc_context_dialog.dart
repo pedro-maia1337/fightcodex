@@ -492,6 +492,22 @@ const Map<String, NpcContextLines> kStudentContextLines = {
     ],
     barks: ['Revisando tudo!', 'Partiu biblioteca!', 'Oi pessoal!'],
   ),
+  'Matheus Magalhães': NpcContextLines(
+    lines: [
+      'Salve! Matheus Magalhães na área — hoje tô focado em fechar todas as listas de exercícios!',
+      'Se tiver dúvida em algum algoritmo, passa no Prédio 34 que a galera sempre se ajuda por lá.',
+      'Depois da aula a resenha no DCE é lei pra recarregar as energias!',
+    ],
+    barks: ['Bora codar!', 'Foco no código!', 'Partiu DCE!'],
+  ),
+  'Yasmin Torres': NpcContextLines(
+    lines: [
+      'Oi! Yasmin Torres por aqui — adoro revisar a matéria com calma na Biblioteca antes das provas.',
+      'Cada período na PUC tem um desafio diferente, mas com foco dá pra passar de boa!',
+      'Na hora do almoço a gente sempre se encontra na Cantina pra colocar o papo em dia!',
+    ],
+    barks: ['Bora estudar!', 'Foco na prova!', 'Partiu cantina!'],
+  ),
 };
 
 const Map<String, Map<String, String>> _kProfessorPlaceIntros = {
@@ -580,6 +596,14 @@ String? progressReactionFor(
   return null;
 }
 
+int _npcBarkSeed(String npcName) {
+  var hash = 0;
+  for (final code in npcName.codeUnits) {
+    hash = (hash * 31 + code) & 0x7fffffff;
+  }
+  return hash;
+}
+
 /// Balão flutuante curto reagindo às aprovações nas provas dos professores ou entregas concluídas.
 String? progressBarkFor({
   required String npcName,
@@ -589,36 +613,93 @@ String? progressBarkFor({
   Set<String> passedQuizProfessors = const {},
 }) {
   if (!kStudentContextLines.containsKey(npcName)) return null;
+  final pickIndex = turn + _npcBarkSeed(npcName);
   if (progression.concluida(grafosPhase.faseId) && passedQuizProfessors.contains('Silvio')) {
-    if (npcName == 'Kaiky França') return 'Sobreviveu ao Silvio?!';
-    if (npcName == 'Vitor Hugo') return 'Zerou o FightCodex!!';
-    if (npcName == 'Ane Madjarian') return 'Lenda da PUC!';
-    const lines = ['Lenda dos Grafos!', 'Zerou o campus!', 'Mestre da PUC!'];
-    return lines[turn % lines.length];
+    if (npcName == 'Kaiky França' && turn == 0) return 'Sobreviveu ao Silvio?!';
+    if (npcName == 'Vitor Hugo' && turn == 0) return 'Zerou o FightCodex!!';
+    if (npcName == 'Ane Madjarian' && turn == 0) return 'Lenda da PUC!';
+    const lines = [
+      'Lenda dos Grafos!',
+      'Zerou o campus!',
+      'Mestre da PUC Minas!',
+      'Cartógrafo derrotado!',
+      'Partiu formatura!',
+      'Silvio aprovou você!',
+      'Orgulho da Computação!',
+      '4 períodos impecáveis!',
+      'Menor caminho pro diploma!',
+      'Formando de respeito!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   if (progression.concluida(binaryTreePhase.faseId) && passedQuizProfessors.contains('Max')) {
-    if (npcName == 'Kaiky França') return 'Passou no Max?! Chocado!';
-    if (npcName == 'Ane Madjarian') return 'Mandou bem no Max!';
-    const lines = ['Passou no Max!', 'Só falta Grafos!', 'Fera em AEDS II!'];
-    return lines[turn % lines.length];
+    if (npcName == 'Kaiky França' && turn == 0) return 'Passou no Max?! Chocado!';
+    if (npcName == 'Ane Madjarian' && turn == 0) return 'Mandou bem no Max!';
+    const lines = [
+      'Árvore balanceada!',
+      '3º período na conta!',
+      'Só falta o Silvio!',
+      'Fera em AEDS II!',
+      'Guardião derrotado!',
+      'Reta final na PUC!',
+      'Dominou o percurso!',
+      'Max aprovado com louvor!',
+      'Quase pegando o diploma!',
+      'Partiu Grafos agora!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   if (progression.concluida(linkedListPhase.faseId) && passedQuizProfessors.contains('Ilo')) {
-    if (npcName == 'Kaiky França') return 'Passou no Ilo?!';
-    const lines = ['Mandou bem no Ilo!', 'Ponteiros dominados!', 'Bora pro Max!'];
-    return lines[turn % lines.length];
+    if (npcName == 'Kaiky França' && turn == 0) return 'Passou no Ilo?!';
+    const lines = [
+      'Ponteiros dominados!',
+      'Venceu o Vagoneiro!',
+      '2º período concluído!',
+      'Bora encarar o Max!',
+      'Lista encadeada é sua!',
+      'Sem vazamento de memória!',
+      'Mandou muito no Ilo!',
+      'Metade do curso já foi!',
+      'Brabo demais em AEDS I!',
+      'Próxima parada: Árvores!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   if (progression.concluida(logicaPhase.faseId) && passedQuizProfessors.contains('Felipe Belém')) {
-    if (npcName == 'Kaiky França') return 'Passou do Felipe Belém?!';
-    const lines = ['Boa no Felipe Belém!', 'Ilo liberado!', 'Mandou bem!'];
-    return lines[turn % lines.length];
+    if (npcName == 'Kaiky França' && turn == 0) return 'Passou do Felipe Belém?!';
+    const lines = [
+      'Aprovado em Fundamentos!',
+      'Destruiu a Sentinela!',
+      '1º período já era!',
+      'Agora partiu Prof. Ilo!',
+      'Nota azul na prova!',
+      'Arrasou na lógica!',
+      'Calouro raiz na PUC!',
+      'Que vitória no 1º!',
+      'Passou fácil na prova!',
+      'Rumo às Listas agora!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   if (completedQuests >= 5) {
-    const lines = ['Salva-vidas do campus!', 'Entregador oficial!', 'Herói das entregas!'];
-    return lines[turn % lines.length];
+    if (npcName == 'Ane Madjarian' && turn == 0) return 'Salva-vidas do campus!';
+    const lines = [
+      'Salva-vidas do campus!',
+      'Entregador oficial!',
+      'Herói das entregas!',
+      'Sempre ajudando a turma!',
+      'Correio turbo da PUC!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   if (completedQuests >= 2) {
-    const lines = ['Valeu pelas entregas!', 'Sempre ajudando!'];
-    return lines[turn % lines.length];
+    const lines = [
+      'Valeu pelas entregas!',
+      'Sempre ajudando!',
+      'Salvou a galera!',
+      'Tamo junto nas missões!',
+    ];
+    return lines[pickIndex % lines.length];
   }
   return null;
 }
@@ -779,12 +860,12 @@ String? resolveNpcBark({
 }) {
   if (locked) return 'Vença a fase anterior!';
 
-  if (progression != null && turn % 2 == 0) {
+  if (progression != null && turn % 3 == 0) {
     final reaction = progressBarkFor(
       npcName: npcName,
       progression: progression,
       completedQuests: completedQuests,
-      turn: turn ~/ 2,
+      turn: turn ~/ 3,
       passedQuizProfessors: passedQuizProfessors,
     );
     if (reaction != null) return reaction;

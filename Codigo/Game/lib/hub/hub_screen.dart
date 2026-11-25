@@ -707,23 +707,43 @@ class _HubDoorButton extends StatelessWidget {
         final hasTutoringInside = pending != null &&
             pending.buildingLabel.toUpperCase() == near.label.toUpperCase();
         final activeQuest = game.quests.active;
+        final nearLabel = near.label.toUpperCase();
+        final hasQuestDeliveryInside = activeQuest != null &&
+            game.quests.hasItem &&
+            game.currentIndoorBuildingLabelForNpc(activeQuest.target) == nearLabel;
+        final hasQuestPickupNpcInside = activeQuest != null &&
+            !game.quests.hasItem &&
+            activeQuest.pickupNpc != null &&
+            game.currentIndoorBuildingLabelForNpc(activeQuest.pickupNpc!) == nearLabel;
         final hasQuestPickupInside = activeQuest != null &&
             !game.quests.hasItem &&
-            activeQuest.pickupPlace?.toUpperCase() == near.label.toUpperCase();
+            activeQuest.pickupPlace?.toUpperCase() == nearLabel;
         final String actionLabel;
         final Color accent;
+        final IconData icon;
         if (hasTutoringInside) {
           actionLabel = 'ENTRAR · AJUDAR ${pending.studentName.toUpperCase()}';
           accent = const Color(0xFF4ADE80);
+          icon = Icons.school_outlined;
+        } else if (hasQuestDeliveryInside) {
+          actionLabel = 'ENTRAR · ENTREGAR PARA ${activeQuest.target.toUpperCase()}';
+          accent = const Color(0xFF38BDF8);
+          icon = Icons.inventory_2_outlined;
+        } else if (hasQuestPickupNpcInside) {
+          actionLabel = 'ENTRAR · FALAR COM ${activeQuest.pickupNpc!.toUpperCase()}';
+          accent = const Color(0xFFFFD54F);
+          icon = Icons.chat_bubble_outline;
         } else if (hasQuestPickupInside) {
           actionLabel = 'ENTRAR · BUSCAR ${activeQuest.itemName.toUpperCase()}';
           accent = const Color(0xFFFFD54F);
+          icon = Icons.door_front_door_outlined;
         } else {
           actionLabel = 'ENTRAR';
           accent = const Color(0xFFFFD54F);
+          icon = Icons.door_front_door_outlined;
         }
         return _DoorActionCard(
-          icon: Icons.door_front_door_outlined,
+          icon: icon,
           actionLabel: actionLabel,
           buildingLabel: near.label,
           accent: accent,
