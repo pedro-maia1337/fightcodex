@@ -204,6 +204,19 @@ void main() {
       // Professores nunca entram em internas pela rotina (ficam acessíveis no campus)
       expect(scheduledIndoorBuildingFor('Felipe Belém', 12 * 60), isNull);
       expect(scheduledIndoorBuildingFor('Silvio', 19 * 60), isNull);
+
+      // Dentro de uma sala/prédio, o aluno fala que está lá dentro estudando
+      final progression = ProgressionService(lembrarNoAparelho: false);
+      final indoorDialog = resolveNpcDialog(
+        npcName: 'Ane Madjarian',
+        base: kNpcDialogs['Ane Madjarian']!,
+        time: const HubTime(day: 0, hour: 14, minute: 0),
+        stop: kNpcSchedules['Ane Madjarian']!.at(14 * 60),
+        progression: progression,
+        indoorBuildingLabel: 'PRÉDIO 43',
+      );
+      expect(indoorDialog.text.toLowerCase(), contains('estud'));
+      expect(indoorDialog.text, contains('PRÉDIO 43'));
     });
   });
 }

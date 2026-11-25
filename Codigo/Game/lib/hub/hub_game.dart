@@ -1771,6 +1771,9 @@ class HubGame extends FlameGame
       _indoorTransitioning = false;
     }
     _checkBuildingContact();
+    if (quests.active != null) {
+      _trackActiveQuestRoute();
+    }
   }
 
   void _checkNpcContact() {
@@ -1995,7 +1998,7 @@ class HubGame extends FlameGame
     final locked = lockedZoneForNpc(npc.npc);
     final pickup = quests.pickupFor(npc.npc.nome);
     final delivery = locked == null && pickup == null ? quests.deliveryFor(npc.npc.nome) : null;
-    final offer = locked == null && pickup == null && delivery == null
+    final offer = !isIndoor && locked == null && pickup == null && delivery == null
         ? quests.offerFor(
             npc.npc.nome,
             unlockedTier: completedPeriodCount,
@@ -2042,6 +2045,7 @@ class HubGame extends FlameGame
         passedQuizProfessors: _passedQuizProfessors,
         tutoringDone: isTutoringDoneForProfessor(npc.npc.nome),
         pendingTutoring: tutoringMissionForProfessor(npc.npc.nome),
+        indoorBuildingLabel: isIndoor ? currentIndoorBuilding.value?.label : null,
       );
     }
     UiSounds.instance.play(UiSound.open);

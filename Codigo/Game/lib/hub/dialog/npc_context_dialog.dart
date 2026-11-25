@@ -706,6 +706,35 @@ String? progressBarkFor({
 
 bool _isStudent(NpcDialogScript base) => !base.options.any((o) => o.action == DialogAction.learn);
 
+String _indoorStudyLineFor(String buildingLabel, int turn) {
+  final upper = buildingLabel.toUpperCase();
+  final pool = switch (upper) {
+    'BIBLIOTECA' => const [
+        'Psiu! Vim aqui pra dentro da Biblioteca estudar com calma pra prova — o silêncio ajuda demais!',
+        'Tô aqui na Biblioteca revisando algoritmos e anotações antes da próxima aula.',
+        'Nada melhor que uma mesa tranquila na Biblioteca pra focar nos exercícios!',
+      ],
+    'DCE' => const [
+        'Entrei aqui no DCE pra dar uma revisada na matéria e trocar ideia com a turma!',
+        'Tô aqui dentro do DCE estudando um pouco entre uma aula e outra.',
+      ],
+    'SANTANDER' => const [
+        'Vim aqui dentro do Santander resolver uma pendência rápida antes de voltar a estudar!',
+        'Passadinha rápida no Santander — daqui a pouco já volto pra sala de aula.',
+      ],
+    'COMPLEXO ESPORTIVO' => const [
+        'Vim aqui no Complexo Esportivo dar uma pausa dos códigos e recarregar as energias pros estudos!',
+        'Depois de tantas listas de exercícios, uma pausa aqui no Complexo Esportivo faz bem demais!',
+      ],
+    _ => [
+        'Entrei aqui na sala do $buildingLabel pra estudar e adiantar as listas de exercícios!',
+        'Tô aqui dentro do $buildingLabel revisando a matéria da aula pra mandar bem na prova.',
+        'Vim pro $buildingLabel estudar com calma — cada exercício resolvido conta!',
+      ],
+  };
+  return pool[turn % pool.length];
+}
+
 /// Monta o diálogo contextual de qualquer NPC, variando a cada conversa ([turn]).
 NpcDialogScript resolveNpcDialog({
   required String npcName,
@@ -720,8 +749,25 @@ NpcDialogScript resolveNpcDialog({
   Set<String> passedQuizProfessors = const {},
   bool tutoringDone = true,
   TutoringMission? pendingTutoring,
+  String? indoorBuildingLabel,
 }) {
   final student = kStudentContextLines[npcName];
+  if (indoorBuildingLabel != null && (student != null || _isStudent(base))) {
+    final indoorLine = _indoorStudyLineFor(indoorBuildingLabel, turn);
+    final reaction = progressReactionFor(
+      progression,
+      npcName: npcName,
+      completedQuests: completedQuests,
+      passedQuizProfessors: passedQuizProfessors,
+    );
+    return NpcDialogScript(
+      speaker: base.speaker,
+      role: base.role,
+      portrait: base.portrait,
+      text: reaction == null ? indoorLine : '$indoorLine $reaction',
+      options: base.options,
+    );
+  }
   if (student != null) {
     final place = stop?.place;
     final placeLine = place == null ? null : student.byPlace[place];
