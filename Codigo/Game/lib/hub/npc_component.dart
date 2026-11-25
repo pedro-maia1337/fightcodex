@@ -575,7 +575,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     _waveCooldown -= dt;
     final near = _playerDistance();
     final talking = game.dialog.value != null;
-    if (talking || near < (_attending ? kNpcForgetRadius : kNpcNoticeRadius)) {
+    final noticeR = _indoorMode ? 11.0 : kNpcNoticeRadius;
+    final forgetR = _indoorMode ? 15.0 : kNpcForgetRadius;
+    if (talking || near < (_attending ? forgetR : noticeR)) {
       _isWalking = false;
       _walkBobPhase = 0;
       if (!_attending) {
@@ -640,6 +642,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     position.setFrom(indoorPos);
     _home = indoorPos.clone();
     _rest();
+    _restTimer = _between(0.15, 0.75);
   }
 
   /// Restaura o NPC para o campus externo ao sair do prédio.
@@ -1018,6 +1021,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
               npc.nome,
               unlockedTier: game.beatenPhaseCount,
               isNpcAvailable: game.isNpcAvailableForQuest,
+              isPlaceAvailable: game.isPlaceAvailableForQuest,
             ) !=
             null;
     if (!hasPickup && !hasDelivery && !hasOffer) return;
@@ -1087,7 +1091,9 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   void _rest() {
     _target = null;
     final activity = _activity;
-    _restTimer = _between(_def.restMin, _def.restMax) * activity.restScale;
+    _restTimer = _indoorMode
+        ? _between(0.7, 1.8)
+        : _between(_def.restMin, _def.restMax) * activity.restScale;
     if (_poses.isNotEmpty && _rng.nextDouble() < activity.poseChance) {
       _pose(_poses[_rng.nextInt(_poses.length)], _restTimer * _between(0.5, 0.9));
     } else if (_front != null && _stand != null) {
@@ -1118,7 +1124,8 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final step = _def.walkSpeed * dt;
     final arrived = dist <= step;
     final next = arrived ? target : position + delta * (step / dist);
-    if (!_canStand(next)) {
+    final allowed = _indoorMode ? _pathFree(position, next) : _canStand(next);
+    if (!allowed) {
       _rest();
       return;
     }
@@ -1164,28 +1171,31 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   }
 
   Vector2? _pickTarget() {
-    if (_indoorMode && _indoorWaypoints.length > 1) {
-      for (var i = 0; i < 8; i++) {
-        final wp = _indoorWaypoints[_rng.nextInt(_indoorWaypoints.length)];
-        if (wp.distanceTo(position) < 16) continue;
+    if (_indoorMode && _indoorWaypoints.isNotEmpty) {
+      final startIdx = _rng.nextInt(_indoorWaypoints.length);
+      for (var i = 0; i < _indoorWaypoints.length && i < 16; i++) {
+        final wp = _indoorWaypoints[(startIdx + i * 3) % _indoorWaypoints.length];
+        final dHome = wp.distanceTo(_home);
+        final dCur = wp.distanceTo(position);
+        if (dCur < 7 || dCur > 36 || dHome > 40) continue;
         if (_pathFree(position, wp)) return wp.clone();
       }
     }
-    final baseRadius = _indoorMode ? 32.0 : kNpcWanderRadius;
-    final radius = baseRadius * _activity.wanderScale;
+    final radius = _indoorMode ? 22.0 : kNpcWanderRadius * _activity.wanderScale;
     if (radius <= 1) return null;
     for (var i = 0; i < 16; i++) {
       final angle = _rng.nextDouble() * 2 * pi;
-      final dist = _between(radius * 0.25, radius);
-      final candidate = _home + Vector2(cos(angle) * dist, sin(angle) * dist * 0.75);
-      if (candidate.distanceTo(position) < 12) continue;
+      final dist = _between(radius * 0.3, radius);
+      final candidate = _home + Vector2(cos(angle) * dist, sin(angle) * dist * 0.85);
+      if (candidate.distanceTo(position) < (_indoorMode ? 6 : 12)) continue;
       if (_pathFree(position, candidate)) return candidate;
     }
     return null;
   }
 
   bool _pathFree(Vector2 from, Vector2 to) {
-    final steps = (from.distanceTo(to) / 3).ceil();
+    final stepSize = _indoorMode ? 0.8 : 3.0;
+    final steps = max(1, (from.distanceTo(to) / stepSize).ceil());
     for (var i = 1; i <= steps; i++) {
       final p = from + (to - from) * (i / steps);
       if (!_canStand(p)) return false;
@@ -1195,9 +1205,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   bool _canStand(Vector2 p) {
     final feet = _footAt(p);
-    if (!game.groundFree(feet)) return false;
+    final checkFeet = _indoorMode ? feet.inflate(1.2) : feet;
+    if (!game.groundFree(checkFeet)) return false;
+    final spacing = _indoorMode ? 3.0 : kNpcSpacing;
     final crowded = game.npcs.any(
-      (n) => n != this && n.isActiveInScene && n.footRect.inflate(kNpcSpacing).overlaps(feet),
+      (n) => n != this && n.isActiveInScene && n.footRect.inflate(spacing).overlaps(feet),
     );
     if (crowded) return false;
     final player = game.player.footRectAt(game.player.position);

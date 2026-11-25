@@ -6,6 +6,7 @@ import 'package:linked_list_first_phase/hub/collision_map.dart';
 import 'package:linked_list_first_phase/hub/hub_game.dart';
 import 'package:linked_list_first_phase/hub/indoor/hub_buildings.dart';
 import 'package:linked_list_first_phase/hub/map_data.dart';
+import 'package:linked_list_first_phase/hub/quests/hub_quests.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +44,44 @@ void main() {
       );
       expect(hit, equals(building), reason: 'Colisão do prédio ${building.label} deve ser detectada');
     }
+
+    // Verifica entrada 360° na fachada frontal do DCE (tileX=35, tileY=-8) e na entrada do Complexo Esportivo (tileX=163.8, tileY=76 e cerca oeste tileX=157.5, tileY=50)
+    final dceBuilding = kHubBuildings.firstWhere((b) => b.id == 'dce');
+    final dceFrontFeet = const Rect.fromLTWH(35 * 32, -8.1 * 32, 23, 13).inflate(26);
+    expect(
+      hubCollision.buildingTouchingRect(
+        dceFrontFeet.left,
+        dceFrontFeet.top,
+        dceFrontFeet.right,
+        dceFrontFeet.bottom,
+      ),
+      equals(dceBuilding),
+      reason: 'Aproximar pela parte frontal do DCE deve detectar o DCE',
+    );
+
+    final espoBuilding = kHubBuildings.firstWhere((b) => b.id == 'espo');
+    final espoGateFeet = const Rect.fromLTWH(163.8 * 32, 76 * 32, 23, 13).inflate(26);
+    expect(
+      hubCollision.buildingTouchingRect(
+        espoGateFeet.left,
+        espoGateFeet.top,
+        espoGateFeet.right,
+        espoGateFeet.bottom,
+      ),
+      equals(espoBuilding),
+      reason: 'Aproximar pela entrada principal do Complexo Esportivo deve detectar o Complexo',
+    );
+    final espoWestFenceFeet = const Rect.fromLTWH(156.8 * 32, 50 * 32, 23, 13).inflate(26);
+    expect(
+      hubCollision.buildingTouchingRect(
+        espoWestFenceFeet.left,
+        espoWestFenceFeet.top,
+        espoWestFenceFeet.right,
+        espoWestFenceFeet.bottom,
+      ),
+      equals(espoBuilding),
+      reason: 'Aproximar pela cerca frontal/oeste do Complexo Esportivo deve detectar o Complexo',
+    );
 
     // Verifica que todos os 12 arquivos .tmx carregam com entrada, camadas e objetos building
     for (final building in kHubBuildings) {
@@ -84,6 +123,33 @@ void main() {
         isTrue,
         reason: 'Objetos building em ${building.tmxAssetPath} devem bloquear passagem',
       );
+
+      // Objetos type="task" não devem ser adicionados aos colliders físicos
+      for (final taskZone in indoorData.taskZones) {
+        expect(
+          indoorData.colliders.contains(taskZone),
+          isFalse,
+          reason: 'Objeto task em ${building.tmxAssetPath} não deve ser físico',
+        );
+      }
+
+      // Toda interna com objeto type="task" deve ter missão vinculada para coleta via botão
+      if (indoorData.taskZones.isNotEmpty) {
+        final quests = HubQuestService(persist: false);
+        final single = indoorData.taskZones.length == 1;
+        for (var i = 0; i < indoorData.taskZones.length; i++) {
+          final task = quests.indoorTaskForBuilding(
+            building.label,
+            taskZoneIndex: single ? null : i,
+            unlockedTier: 0,
+          );
+          expect(
+            task,
+            isNotNull,
+            reason: 'Prédio ${building.label} (zona $i) deve ter task disponível',
+          );
+        }
+      }
     }
   });
 }

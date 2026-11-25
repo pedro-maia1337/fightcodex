@@ -53,7 +53,7 @@ final List<HubZone> kHubZones = [
     npc: 'Ilo',
     professor: 'PROF. ILO',
     color: const Color(0xFFF59AB4),
-    points: const [Offset(-130, -112), Offset(252, -112), Offset(252, -27), Offset(-130, -27)],
+    points: const [Offset(-130, -112), Offset(80, -112), Offset(80, -27), Offset(-130, -27)],
     gate: const Offset(23, -27),
     focus: const Offset(24, -44),
   ),

@@ -21,6 +21,7 @@ class HubQuest {
     this.pickupPlace,
     this.pickupText,
     this.pickupLabel,
+    this.taskZoneIndex = 0,
     required this.target,
     required this.reward,
     required this.offerText,
@@ -46,6 +47,9 @@ class HubQuest {
 
   /// Rótulo do botão de coleta ao falar com [pickupNpc].
   final String? pickupLabel;
+
+  /// Índice do objeto `type="task"` dentro da interna `.tmx` (para prédios com mais de um ponto de task, como Sala34).
+  final int taskZoneIndex;
 
   final String target;
   final int reward;
@@ -366,6 +370,170 @@ const List<HubQuest> kHubQuests = [
         'Toma essas 5 moedas!',
     deliverLabel: 'Entregar café (+5 moedas)',
   ),
+  HubQuest(
+    id: 'quest_cracha_dce_camila',
+    title: 'CRACHÁ NO DCE',
+    itemName: 'Crachá do Diretório',
+    itemIcon: 'assets/hub/items/cracha.png',
+    giver: 'Camila Menezes',
+    pickupPlace: 'DCE',
+    target: 'Ane Madjarian',
+    reward: 5,
+    offerText:
+        'A Ane deixou o crachá do diretório acadêmico lá dentro do DCE! '
+        'Consegue entrar no DCE, pegar o crachá e levar pra ela? Vale 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Ai, que alívio! Achei que tinha perdido meu crachá lá no DCE. '
+        'Muito obrigada — pega essas 5 moedas!',
+    deliverLabel: 'Entregar crachá (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_garrafa_espo_arthur',
+    title: 'GARRAFA NO COMPLEXO',
+    itemName: 'Garrafa Térmica',
+    itemIcon: 'assets/hub/items/garrafa.png',
+    giver: 'Arthur Victor',
+    pickupPlace: 'COMPLEXO ESPORTIVO',
+    target: 'Clarisse Assis',
+    reward: 5,
+    offerText:
+        'A Clarisse esqueceu a garrafa térmica dela lá dentro do Complexo Esportivo depois do treino! '
+        'Consegue entrar lá, pegar a garrafa e entregar pra ela? Te dou 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Opa, você buscou minha garrafa térmica lá dentro do Complexo Esportivo?! '
+        'Muito obrigada — pega essas 5 moedas!',
+    deliverLabel: 'Entregar garrafa (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_chave_galpa_clarisse',
+    title: 'CHAVE NO GALPÃO A',
+    itemName: 'Chave da Bancada',
+    itemIcon: 'assets/hub/items/chave.png',
+    giver: 'Clarisse Assis',
+    pickupPlace: 'GALPÃO A',
+    target: 'Daniel Gomes',
+    reward: 5,
+    offerText:
+        'O Daniel Gomes precisa da chave da bancada que ficou lá dentro do Galpão A! '
+        'Entra no Galpão A, pega a chave e leva pra ele? Vale 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Boa! Com essa chave do Galpão A já consigo ligar o protótipo da bancada. '
+        'Valeu demais — toma essas 5 moedas!',
+    deliverLabel: 'Entregar chave (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_carregador_galpb_daniel_g',
+    title: 'CARREGADOR NO GALPÃO B',
+    itemName: 'Carregador de Bancada',
+    itemIcon: 'assets/hub/items/carregador.png',
+    giver: 'Daniel Gomes',
+    pickupPlace: 'GALPÃO B',
+    target: 'Davi Martins',
+    reward: 5,
+    offerText:
+        'Deixei o carregador do Davi Martins lá na mesa do Galpão B! '
+        'Consegue entrar no Galpão B, pegar o carregador e levar pra ele? Te pago 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Salvou meu notebook! Achei que tinha perdido esse carregador lá no Galpão B. '
+        'Toma essas 5 moedas!',
+    deliverLabel: 'Entregar carregador (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_apostila_p10_davi',
+    title: 'APOSTILA NO PRÉDIO 10',
+    itemName: 'Apostila de Algoritmos',
+    itemIcon: 'assets/hub/items/apostila.png',
+    giver: 'Davi Martins',
+    pickupPlace: 'PRÉDIO 10',
+    target: 'Julia Batista',
+    reward: 5,
+    offerText:
+        'A Julia Batista esqueceu a apostila de algoritmos lá dentro do Prédio 10! '
+        'Entra lá, pega na mesa e entrega pra ela? Te dou 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Ufa! Minha apostila tava lá no Prédio 10 mesmo! Muito obrigada pela ajuda — '
+        'toma essas 5 moedas!',
+    deliverLabel: 'Entregar apostila (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_calculadora_p47_julia',
+    title: 'CALCULADORA NO PRÉDIO 47',
+    itemName: 'Calculadora Científica',
+    itemIcon: 'assets/hub/items/calculadora.png',
+    giver: 'Julia Batista',
+    pickupPlace: 'PRÉDIO 47',
+    target: 'Arthur Victor',
+    reward: 5,
+    offerText:
+        'O Arthur Victor deixou a calculadora científica lá na sala do Prédio 47! '
+        'Consegue entrar no Prédio 47, pegar lá e devolver pra ele? Vale 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Aí sim! Minha calculadora do Prédio 47 voltou bem a tempo da atividade. '
+        'Pega essas 5 moedas!',
+    deliverLabel: 'Entregar calculadora (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_livro_p84_ane',
+    title: 'LIVRO NO PRÉDIO 84',
+    itemName: 'Livro de Estruturas',
+    itemIcon: 'assets/hub/items/livro.png',
+    giver: 'Julia Batista',
+    pickupPlace: 'PRÉDIO 84',
+    target: 'Bruno Mesquita',
+    reward: 5,
+    offerText:
+        'Ficou um livro de estruturas de dados reservado pro Bruno lá dentro do Prédio 84! '
+        'Entra no Prédio 84, pega o livro e entrega pra ele? Te pago 5 moedas!',
+    acceptLabel: 'Aceitar missão (+5 moedas)',
+    deliveryText:
+        'Show! Esse livro que tava lá no Prédio 84 vai destravar meu código. '
+        'Valeu demais — toma essas 5 moedas!',
+    deliverLabel: 'Entregar livro (+5 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_pendrive_p34_sala1',
+    title: 'PENDRIVE NO PRÉDIO 34',
+    itemName: 'Pendrive do Laboratório',
+    itemIcon: 'assets/hub/items/pendrive.png',
+    giver: 'Arthur Victor',
+    pickupPlace: 'PRÉDIO 34',
+    taskZoneIndex: 0,
+    target: 'Felipe Guerzoni',
+    reward: 6,
+    offerText:
+        'O Felipe Guerzoni esqueceu o pendrive do laboratório numa bancada lá dentro do Prédio 34! '
+        'Entra no Prédio 34, pega o pendrive e leva pra ele? Te dou 6 moedas!',
+    acceptLabel: 'Aceitar missão (+6 moedas)',
+    deliveryText:
+        'Caramba, achei que tinha perdido esse pendrive lá no Prédio 34! '
+        'Salvou meu projeto — toma essas 6 moedas!',
+    deliverLabel: 'Entregar pendrive (+6 moedas)',
+  ),
+  HubQuest(
+    id: 'quest_caderno_p34_sala2',
+    title: 'CADERNO NO PRÉDIO 34',
+    itemName: 'Caderno de Laboratório',
+    itemIcon: 'assets/hub/items/caderno.png',
+    giver: 'Daniel Gomes',
+    pickupPlace: 'PRÉDIO 34',
+    taskZoneIndex: 1,
+    target: 'Gabriel Nogueira',
+    reward: 6,
+    offerText:
+        'O Gabriel Nogueira deixou o caderno de laboratório na sala de baixo do Prédio 34! '
+        'Busca lá dentro do Prédio 34 e entrega pra ele? Vale 6 moedas!',
+    acceptLabel: 'Aceitar missão (+6 moedas)',
+    deliveryText:
+        'Boa!! Meu caderno de laboratório do Prédio 34 tá cheio de anotações importantes. '
+        'Valeu demais — pega essas 6 moedas!',
+    deliverLabel: 'Entregar caderno (+6 moedas)',
+  ),
 ];
 
 /// Gerencia a missão ativa, missões já concluídas e o prêmio em moedas.
@@ -445,11 +613,12 @@ class HubQuestService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Cancela uma missão ativa de save antigo caso o destinatário ou NPC de
+  /// Cancela uma missão ativa de save antigo caso o destinatário ou NPC/local de
   /// coleta ainda não esteja desbloqueado/disponível no campus.
   void dropUnavailableActive({
     int? unlockedTier,
     bool Function(String npcName)? isNpcAvailable,
+    bool Function(String placeName)? isPlaceAvailable,
   }) {
     final current = _active;
     if (current == null) return;
@@ -459,7 +628,11 @@ class HubQuestService extends ChangeNotifier {
     final pickupLocked = current.pickupNpc != null &&
         ((unlockedTier != null && npcUnlockTier(current.pickupNpc!) > unlockedTier) ||
             (isNpcAvailable != null && !isNpcAvailable(current.pickupNpc!)));
-    if (targetLocked || pickupLocked) {
+    final placeLocked = !_hasItem &&
+        current.pickupPlace != null &&
+        isPlaceAvailable != null &&
+        !isPlaceAvailable(current.pickupPlace!);
+    if (targetLocked || pickupLocked || placeLocked) {
       _active = null;
       _hasItem = false;
       notifyListeners();
@@ -474,6 +647,7 @@ class HubQuestService extends ChangeNotifier {
     String npcName, {
     int? unlockedTier,
     bool Function(String npcName)? isNpcAvailable,
+    bool Function(String placeName)? isPlaceAvailable,
   }) {
     if (_active != null) return null;
     if (unlockedTier != null && _giverLastTier[npcName] == unlockedTier) {
@@ -490,6 +664,11 @@ class HubQuestService extends ChangeNotifier {
         if (!isNpcAvailable(q.target)) continue;
         if (q.pickupNpc != null && !isNpcAvailable(q.pickupNpc!)) continue;
       }
+      if (isPlaceAvailable != null &&
+          q.pickupPlace != null &&
+          !isPlaceAvailable(q.pickupPlace!)) {
+        continue;
+      }
       if (q.giver == npcName && !_completed.contains(q.id)) return q;
     }
     return null;
@@ -505,6 +684,55 @@ class HubQuestService extends ChangeNotifier {
   HubQuest? deliveryFor(String npcName) {
     final q = _active;
     return q != null && _hasItem && q.target == npcName ? q : null;
+  }
+
+  /// Retorna a missão de coleta interna disponível para [buildingLabel]
+  /// (opcionalmente filtrando pelo índice [taskZoneIndex] do objeto `type="task"`).
+  HubQuest? indoorTaskForBuilding(
+    String buildingLabel, {
+    int? taskZoneIndex,
+    int? unlockedTier,
+    bool Function(String npcName)? isNpcAvailable,
+  }) {
+    if (_hasItem) return null;
+    final norm = buildingLabel.trim().toUpperCase();
+    final current = _active;
+    if (current != null &&
+        current.pickupPlace?.toUpperCase() == norm &&
+        (taskZoneIndex == null || current.taskZoneIndex == taskZoneIndex)) {
+      return current;
+    }
+    final chosenNpc = SelectedCharacterService.instance.current.npcName;
+    for (final q in kHubQuests) {
+      if (q.pickupPlace?.toUpperCase() != norm) continue;
+      if (taskZoneIndex != null && q.taskZoneIndex != taskZoneIndex) continue;
+      if (_completed.contains(q.id)) continue;
+      if (chosenNpc != null && (q.giver == chosenNpc || q.target == chosenNpc)) {
+        continue;
+      }
+      if (unlockedTier != null && npcUnlockTier(q.target) > unlockedTier) {
+        continue;
+      }
+      if (isNpcAvailable != null && !isNpcAvailable(q.target)) continue;
+      return q;
+    }
+    return null;
+  }
+
+  /// Coleta o item de uma `task` interna (ativando a missão automaticamente
+  /// caso ela ainda não seja a missão ativa).
+  void acceptAndCollect(HubQuest quest) {
+    if (_completed.contains(quest.id)) return;
+    _active = quest;
+    _hasItem = true;
+    _notice = HubQuestNotice(
+      icon: quest.itemIcon,
+      text:
+          'ITEM COLETADO: ${quest.itemName.toUpperCase()} • ENTREGUE A ${quest.target.toUpperCase()}',
+      isReward: false,
+    );
+    notifyListeners();
+    unawaited(_save());
   }
 
   void accept(HubQuest quest) {
