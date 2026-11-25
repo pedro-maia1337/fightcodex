@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linked_list_first_phase/phases/logica/logica_phase.dart';
+import 'package:linked_list_first_phase/shared/database/conquista_repository.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
 import 'package:linked_list_first_phase/shared/database/npc_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -58,5 +59,26 @@ void main() {
       whereArgs: [logicaPhase.achievementId],
     );
     expect(rows.single['nome'], 'Fluxo Encerrado');
+
+    final repo = ConquistaRepository(LocalDatabase.withDatabase(db));
+    final beforeUnlock = await repo.findAll();
+    expect(
+      beforeUnlock.any((c) => c.id == kClaudeEasterEggAchievementId),
+      isFalse,
+      reason: 'Conquista Claude não deve aparecer listada antes de ser desbloqueada',
+    );
+
+    final unlocked = await repo.unlock(kClaudeEasterEggAchievementId);
+    expect(unlocked, isNotNull);
+    expect(unlocked!.nome, 'Conquista Claude');
+    expect(unlocked.logo, 'assets/achievements/conquista_easter.png');
+    expect(unlocked.desbloqueada, isTrue);
+
+    final afterUnlock = await repo.findAll();
+    expect(
+      afterUnlock.any((c) => c.id == kClaudeEasterEggAchievementId && c.desbloqueada),
+      isTrue,
+      reason: 'Conquista Claude deve aparecer listada normalmente após desbloqueada',
+    );
   });
 }

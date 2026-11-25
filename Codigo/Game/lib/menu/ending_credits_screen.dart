@@ -381,6 +381,8 @@ class _CreditsColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = scale;
     final students = kCreditsStudents;
+    final sortedDevs = [...integrantes]
+      ..sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -400,7 +402,7 @@ class _CreditsColumn extends StatelessWidget {
 
         _SectionHeader(title: 'AUTORES & DESENVOLVIMENTO', scale: s),
         SizedBox(height: 22 * s),
-        for (final member in integrantes) ...[
+        for (final member in sortedDevs) ...[
           _CreditLine(
             name: member.nome.toUpperCase(),
             role: member.papel,

@@ -133,33 +133,20 @@ void main() {
         );
       }
 
-      // Toda interna com objeto type="task" só exibe o item/exclamação QUANDO o jogador pegar a missão
+      // Toda interna com objeto type="task" deve ter task visível com exclamação
       if (indoorData.taskZones.isNotEmpty) {
         final single = indoorData.taskZones.length == 1;
         for (var i = 0; i < indoorData.taskZones.length; i++) {
           final quests = HubQuestService(persist: false);
-          expect(
-            quests.indoorTaskForBuilding(
-              building.label,
-              taskZoneIndex: single ? null : i,
-            ),
-            isNull,
-            reason: 'Sem missão aceita, não deve aparecer item em ${building.label}',
-          );
-          final matchingQuest = kHubQuests.firstWhere(
-            (q) =>
-                q.pickupPlace?.toUpperCase() == building.label.toUpperCase() &&
-                (single || q.taskZoneIndex == i),
-          );
-          quests.accept(matchingQuest);
           final task = quests.indoorTaskForBuilding(
             building.label,
             taskZoneIndex: single ? null : i,
+            unlockedTier: 0,
           );
           expect(
             task,
-            equals(matchingQuest),
-            reason: 'Após pegar a missão de ${building.label} (zona $i), a task deve ficar ativa no ponto',
+            isNotNull,
+            reason: 'Prédio ${building.label} (zona $i) deve ter task disponível',
           );
         }
       }

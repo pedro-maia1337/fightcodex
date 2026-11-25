@@ -1,6 +1,8 @@
 import 'local_database.dart';
 import 'sync_pendente_repository.dart';
 
+const String kClaudeEasterEggAchievementId = 'c3000001-7d3b-4e91-8a52-6c0f9e2b4d01';
+
 class Conquista {
   const Conquista({
     required this.id,
@@ -29,6 +31,11 @@ class Conquista {
   final DateTime? data;
 
   bool get desbloqueada => data != null;
+
+  /// Conquista secreta (easter egg): não aparece listada antes de ser desbloqueada.
+  bool get isSecretEasterEgg =>
+      id == kClaudeEasterEggAchievementId ||
+      logo == 'assets/achievements/conquista_easter.png';
 }
 
 class ConquistaRepository {
@@ -41,11 +48,13 @@ class ConquistaRepository {
     FROM conquista c
     LEFT JOIN player_conquista pc ON pc.id_conquista = c.id''';
 
-  Future<List<Conquista>> findAll() async {
+  Future<List<Conquista>> findAll({bool includeLockedSecrets = false}) async {
     final db = await (_db ?? LocalDatabase.instance).database;
     if (db == null) return const [];
     final rows = await db.rawQuery('$_select ORDER BY c.nome');
-    return rows.map(Conquista.fromRow).toList();
+    final all = rows.map(Conquista.fromRow);
+    if (includeLockedSecrets) return all.toList();
+    return all.where((c) => !c.isSecretEasterEgg || c.desbloqueada).toList();
   }
 
   /// Registra que o jogador ganhou a conquista [id]. Devolve a conquista só

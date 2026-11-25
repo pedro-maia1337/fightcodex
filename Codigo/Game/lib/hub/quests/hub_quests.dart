@@ -686,8 +686,8 @@ class HubQuestService extends ChangeNotifier {
     return q != null && _hasItem && q.target == npcName ? q : null;
   }
 
-  /// Retorna a missão ativa de coleta interna para [buildingLabel] somente
-  /// quando o jogador já pegou/aceitou a missão e ainda não coletou o item.
+  /// Retorna a missão de coleta interna para [buildingLabel]
+  /// (priorizando a missão ativa, ou a missão disponível do prédio quando não há outra ativa).
   HubQuest? indoorTaskForBuilding(
     String buildingLabel, {
     int? taskZoneIndex,
@@ -695,14 +695,30 @@ class HubQuestService extends ChangeNotifier {
     bool Function(String npcName)? isNpcAvailable,
   }) {
     if (_hasItem) return null;
-    final current = _active;
-    if (current == null) return null;
     final norm = buildingLabel.trim().toUpperCase();
-    if (current.pickupPlace?.toUpperCase() != norm) return null;
-    if (taskZoneIndex != null && current.taskZoneIndex != taskZoneIndex) {
+    final current = _active;
+    if (current != null) {
+      if (current.pickupPlace?.toUpperCase() == norm &&
+          (taskZoneIndex == null || current.taskZoneIndex == taskZoneIndex)) {
+        return current;
+      }
       return null;
     }
-    return current;
+    final chosenNpc = SelectedCharacterService.instance.current.npcName;
+    for (final q in kHubQuests) {
+      if (q.pickupPlace?.toUpperCase() != norm) continue;
+      if (taskZoneIndex != null && q.taskZoneIndex != taskZoneIndex) continue;
+      if (_completed.contains(q.id)) continue;
+      if (chosenNpc != null && (q.giver == chosenNpc || q.target == chosenNpc)) {
+        continue;
+      }
+      if (unlockedTier != null && npcUnlockTier(q.target) > unlockedTier) {
+        continue;
+      }
+      if (isNpcAvailable != null && !isNpcAvailable(q.target)) continue;
+      return q;
+    }
+    return null;
   }
 
   /// Coleta o item de uma `task` interna (ativando a missão automaticamente

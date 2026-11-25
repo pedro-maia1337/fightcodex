@@ -57,6 +57,8 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
     for (final spot in _indoorTasks) {
       _preloadIndoorAsset(spot.quest.itemIcon, spot.quest.itemName);
     }
+    position.setZero();
+    priority = kPlayerPriority + 10;
     _visible = _indoorTasks.isNotEmpty && !game.quests.hasItem;
   }
 
@@ -96,8 +98,8 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
     _phase += dt * 4.0;
 
     if (game.isIndoor) {
-      if (priority != kPlayerPriority + 2) {
-        priority = kPlayerPriority + 2;
+      if (priority != kPlayerPriority + 10) {
+        priority = kPlayerPriority + 10;
       }
       position.setZero();
       _visible = !game.quests.hasItem && _indoorTasks.isNotEmpty;
@@ -214,26 +216,26 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
     required TextPainter? label,
   }) {
     final pulse = (sin(_phase) + 1) / 2;
-    final bob = sin(_phase) * 2.2;
+    final bob = sin(_phase) * 2.0;
 
-    // Halo dourado pulsante para destacar o local do item.
+    // Halo dourado pulsante na base do ponto da task.
     canvas.drawOval(
       Rect.fromCenter(
-        center: const Offset(0, 2),
-        width: 16 + pulse * 5,
-        height: 7 + pulse * 2,
+        center: const Offset(0, 3),
+        width: 18 + pulse * 5,
+        height: 8 + pulse * 2.5,
       ),
       Paint()
-        ..color = const Color(0xFFFFD54F).withValues(alpha: 0.28 + pulse * 0.25)
+        ..color = const Color(0xFFFFD54F).withValues(alpha: 0.38 + pulse * 0.28)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+        ..strokeWidth = 1.5,
     );
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, 2), width: 11, height: 4.5),
-      Paint()..color = const Color(0x66000000),
+      Rect.fromCenter(center: const Offset(0, 3), width: 12, height: 5),
+      Paint()..color = const Color(0x77000000),
     );
 
-    if (image != null) {
+    if (!game.isIndoor && image != null) {
       final dst = Rect.fromCenter(
         center: Offset(0, -_kSpriteSize / 2 - 1 + bob * 0.5),
         width: _kSpriteSize,
@@ -247,24 +249,24 @@ class QuestPickupComponent extends PositionComponent with HasGameReference<HubGa
       );
     }
 
-    // Marcador de exclamação ('!') flutuando acima do local do item quando a missão está ativa.
-    final exBottom = (image != null ? -_kSpriteSize - 4.0 : -4.0) + bob;
-    const exW = 10.4;
-    const exH = 10.0;
+    // Marcador de exclamação ('!') centralizado no ponto do item para ficar sempre visível sobre mesas/bancadas.
+    final exBottom = (!game.isIndoor && image != null ? -_kSpriteSize - 3.0 : -1.5) + bob;
+    const exW = 11.0;
+    const exH = 10.6;
     final exRect = Rect.fromLTWH(-exW / 2, exBottom - exH, exW, exH);
-    final bgPaint = Paint()..color = const Color(0xF00A1736);
+    final bgPaint = Paint()..color = const Color(0xF20A1736);
     final borderPaint = Paint()
       ..color = const Color(0xFFFFD54F)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 1.2;
 
     canvas.drawRect(exRect, bgPaint);
     canvas.drawRect(exRect, borderPaint);
 
     final tail = Path()
-      ..moveTo(-2.2, exBottom)
-      ..lineTo(2.2, exBottom)
-      ..lineTo(0, exBottom + 2.6)
+      ..moveTo(-2.4, exBottom)
+      ..lineTo(2.4, exBottom)
+      ..lineTo(0, exBottom + 2.8)
       ..close();
     canvas.drawPath(tail, bgPaint);
 

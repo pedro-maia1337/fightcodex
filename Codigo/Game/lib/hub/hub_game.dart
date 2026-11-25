@@ -186,6 +186,11 @@ class HubGame extends FlameGame
   /// Task interna (`type="task"`) próxima ao jogador dentro de um prédio (habilita o botão de coleta).
   final ValueNotifier<HubQuest?> nearIndoorTask = ValueNotifier(null);
 
+  /// Verdadeiro quando o jogador está próximo ao objeto `type="egg"` na Biblioteca (habilita o botão do easter egg).
+  final ValueNotifier<bool> nearIndoorEgg = ValueNotifier(false);
+
+  bool _claudeEasterEggUnlocked = false;
+
   final List<IndoorTaskSpot> _indoorTaskSpots = [];
 
   bool get isIndoor => currentIndoorBuilding.value != null;
@@ -633,6 +638,10 @@ class HubGame extends FlameGame
     if (completedQuests >= 1) await repo.unlock('c2000001-7d3b-4e91-8a52-6c0f9e2b4d01');
     if (completedQuests >= 5) await repo.unlock('c2000002-7d3b-4e91-8a52-6c0f9e2b4d02');
     if (completedQuests >= 10) await repo.unlock('c2000003-7d3b-4e91-8a52-6c0f9e2b4d03');
+    final all = await repo.findAll(includeLockedSecrets: true);
+    _claudeEasterEggUnlocked = all.any(
+      (c) => c.id == kClaudeEasterEggAchievementId && c.desbloqueada,
+    );
   }
 
   static String? _phaseIdForProfessor(String npcName) => switch (npcName) {
@@ -1327,6 +1336,7 @@ class HubGame extends FlameGame
       if (nearBuilding.value != null) nearBuilding.value = null;
       if (atIndoorExit.value) atIndoorExit.value = false;
       if (nearIndoorTask.value != null) nearIndoorTask.value = null;
+      if (nearIndoorEgg.value) nearIndoorEgg.value = false;
       return;
     }
     final feet = player.footRectAt(player.position);
@@ -1360,10 +1370,20 @@ class HubGame extends FlameGame
       if (nearIndoorTask.value != closestTask) {
         nearIndoorTask.value = closestTask;
       }
+
+      final inBiblioteca = currentIndoorBuilding.value?.id == 'biblioteca';
+      final eggZones = mapData?.eggZones ?? const <Rect>[];
+      final nearEgg = inBiblioteca &&
+          !_claudeEasterEggUnlocked &&
+          eggZones.any((z) => z.inflate(24).overlaps(mapFeet));
+      if (nearIndoorEgg.value != nearEgg) {
+        nearIndoorEgg.value = nearEgg;
+      }
       return;
     }
     if (atIndoorExit.value) atIndoorExit.value = false;
     if (nearIndoorTask.value != null) nearIndoorTask.value = null;
+    if (nearIndoorEgg.value) nearIndoorEgg.value = false;
     // Infla a área dos pés em 26px do mapa (360 graus ao redor do personagem)
     // para detectar a aproximação em qualquer face de qualquer prédio.
     final probe = mapFeet.inflate(26);
@@ -1406,7 +1426,6 @@ class HubGame extends FlameGame
       if (_fogComponent?.isMounted ?? false) world.remove(_fogComponent!);
       if (_lightingComponent?.isMounted ?? false) world.remove(_lightingComponent!);
       if (_routeTrailComponent?.isMounted ?? false) world.remove(_routeTrailComponent!);
-      if (questPickup.isMounted) world.remove(questPickup);
 
       mapData = indoorData;
       collision = indoorCollision;
@@ -1493,6 +1512,25 @@ class HubGame extends FlameGame
     _indoorTaskSpots.clear();
     questPickup.setIndoorTasks(const []);
     _trackActiveQuestRoute();
+  }
+
+  /// Desbloqueia a conquista secreta "Conquista Claude" ao clicar no easter egg da Biblioteca.
+  Future<void> triggerIndoorEasterEgg() async {
+    if (!isIndoor ||
+        currentIndoorBuilding.value?.id != 'biblioteca' ||
+        _claudeEasterEggUnlocked) {
+      return;
+    }
+    _claudeEasterEggUnlocked = true;
+    nearIndoorEgg.value = false;
+    UiSounds.instance.play(UiSound.confirm);
+    final unlocked = await const ConquistaRepository().unlock(
+      kClaudeEasterEggAchievementId,
+    );
+    if (unlocked != null) {
+      unlockedAchievement.value = unlocked;
+      await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
+    }
   }
 
   /// Seleciona os NPCs que estão atualmente **dentro** de [building] (pela rotina
@@ -1740,6 +1778,7 @@ class HubGame extends FlameGame
       currentIndoorBuilding.value = null;
       atIndoorExit.value = false;
       nearIndoorTask.value = null;
+      nearIndoorEgg.value = false;
       _indoorTaskSpots.clear();
 
       for (final npc in npcs) {
