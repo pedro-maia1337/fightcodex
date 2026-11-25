@@ -282,6 +282,7 @@ class HubGame extends FlameGame
   double? _lastSavedY;
   bool _skipSaveOnRemove = false;
   bool _graduateAfterPeriodBanner = false;
+  bool _completingPeriod = false;
 
   static const String _kIntroSeenKey = 'hub.intro.seen';
   static const String _kPresentedNpcTiersKey = 'hub.npc_intro.presented_tiers';
@@ -305,44 +306,52 @@ class HubGame extends FlameGame
     return _completedTutoringIds.contains(mission.id);
   }
 
-  /// Monitoria obrigatória pendente do período atual (marcada no mapa).
+  /// Missão de ajuda (monitoria) pendente do período atual, liberada assim que
+  /// o jogador completa a aula OU derrota o boss do respectivo professor.
   TutoringMission? get currentPendingTutoringMission {
     for (final m in kTutoringMissions) {
       if (_completedTutoringIds.contains(m.id)) continue;
       final profNpc = _allDbNpcs.where((n) => n.nome == m.professorName).firstOrNull;
       if (profNpc != null && lockedZoneForNpc(profNpc) != null) continue;
+      final unlockedByLessonOrBoss =
+          _seenLessonProfessors.contains(m.professorName) ||
+          _isBossBeatenForProfessor(m.professorName);
+      if (!unlockedByLessonOrBoss) continue;
       return m;
     }
     return null;
   }
 
-  /// Alunos fixos e exclusivos de cada interna (disjuntos entre si e separados
-  /// dos alunos que dão/recebem missões no campus externo, evitando repetição).
-  static const Map<String, List<String>> _kBuildingDedicatedNpcs = {
-    'biblioteca': ['Diogo Cesario', 'Mariana Temporini'],
-    'dce': ['Mateus Procopio', 'Vitor Hugo'],
-    'espo': ['Lucas Coelho', 'Pedro Felix'],
-    'predioGalpaoA': ['Daniel Santos', 'Eduardo Murta'],
-    'predioGalpaoB': ['Eduardo Viana', 'Flavio Magnani'],
-    'predio10': ['Eduardo Borges', 'Marcella Belchior'],
-    'predio24': ['Isabel Cristina', 'Maria Fernanda'],
-    'predio47': ['Michele Almeida', 'Pedro Niess'],
-    'predio84': ['Larissa Varella', 'Pedro Mattar'],
-    'predio34': ['Matheus Assis', 'Raphael Dantas'],
-    'predio43': ['Daniel Rocha', 'Heitor Lima'],
-    'san': ['Raphael Jamil'],
-  };
-
-  static final Set<String> _kAllDedicatedIndoorNpcs = {
-    for (final list in _kBuildingDedicatedNpcs.values) ...list,
-  };
-
-  /// Verdadeiro quando o NPC pertence exclusivamente a uma interna (ou está
-  /// aguardando monitoria dentro de um prédio) e não deve aparecer duplicado na rua.
+  /// Verdadeiro quando o NPC está aguardando a missão de ajuda (monitoria) dentro de um prédio.
   bool isNpcWaitingForTutoringIndoors(String npcName) {
-    if (_kAllDedicatedIndoorNpcs.contains(npcName)) return true;
     final m = currentPendingTutoringMission;
     return m != null && m.studentName == npcName;
+  }
+
+  /// Retorna o rótulo (em maiúsculas, ex.: `'BIBLIOTECA'`) do prédio em que [npcName]
+  /// está **dentro** neste momento (seja por missão de ajuda ou pela rotina do horário),
+  /// ou `null` se estiver circulando do lado de fora.
+  String? currentIndoorBuildingLabelForNpc(String npcName) {
+    final m = currentPendingTutoringMission;
+    if (m != null && m.studentName == npcName) {
+      return m.buildingLabel.toUpperCase();
+    }
+    final comp = _npcNamed(npcName);
+    if (comp != null && !comp.isInsideScheduledBuilding) return null;
+    return scheduledIndoorBuildingFor(npcName, time.value.minutes);
+  }
+
+  /// Verdadeiro quando o NPC está dentro de um prédio agora e não deve aparecer duplicado na rua.
+  bool isNpcHiddenOutdoors(NpcComponent comp) =>
+      isNpcWaitingForTutoringIndoors(comp.npc.nome) || comp.isInsideScheduledBuilding;
+
+  /// Atualiza rota/sinalização de missão caso um NPC entre ou saia de um prédio pela rotina.
+  void onNpcIndoorStateChanged(String npcName) {
+    final active = quests.active;
+    if (active == null) return;
+    if (active.target == npcName || active.pickupNpc == npcName) {
+      _trackActiveQuestRoute();
+    }
   }
 
   /// Retorna a monitoria pendente se o jogador estiver dentro do prédio certo com [npcName].
@@ -364,9 +373,10 @@ class HubGame extends FlameGame
     if (mission == null) return null;
     final spot = _placeWorldOffset(mission.buildingLabel);
     if (spot == null) return null;
+    final firstName = mission.studentName.trim().split(' ').first.toUpperCase();
     return (
       position: spot,
-      label: 'AJUDAR ${mission.studentName.toUpperCase()} (DENTRO: ${mission.buildingLabel})',
+      label: 'AJUDA: $firstName (${mission.buildingLabel})',
       mission: mission,
     );
   }
@@ -621,6 +631,7 @@ class HubGame extends FlameGame
 
   Future<void> _markLessonSeen(String npcName) async {
     if (!_seenLessonProfessors.add(npcName)) return;
+    _syncUnlockedNpcs();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_scopedLessonsSeenKey, _seenLessonProfessors.toList()..sort());
@@ -629,29 +640,42 @@ class HubGame extends FlameGame
   }
 
   Future<void> _completeProfessorPeriod(String npcName) async {
-    _passedQuizProfessors.add(npcName);
-    _syncUnlockedNpcs();
-    final period = _periodForProfessor(npcName);
-    if (period == null) return;
-    final info = kPeriodCompletionByNumber[period];
-    if (info == null) return;
-    _pendingPeriodAchievement = await const ConquistaRepository().unlock(info.achievementId);
-    _graduateAfterPeriodBanner = period == 4;
-    await SaveSlotService.instance.syncActiveSummaryFromState(
-      clock: time,
-      completed: period == 4 ? true : null,
-    );
-    unawaited(
-      _audio
-          ?.load(
-            sfx: const {},
-            streams: [_kPeriodFanfare, if (period == 4) _kGraduationMusic],
-          )
-          .then((_) {
-            _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
-          }),
-    );
-    periodBanner.value = info;
+    _completingPeriod = true;
+    try {
+      _passedQuizProfessors.add(npcName);
+      final period = _periodForProfessor(npcName);
+      if (period == null) {
+        _syncUnlockedNpcs();
+        return;
+      }
+      final info = kPeriodCompletionByNumber[period];
+      if (info == null) {
+        _syncUnlockedNpcs();
+        return;
+      }
+      _pendingPeriodAchievement = await const ConquistaRepository().unlock(info.achievementId);
+      _graduateAfterPeriodBanner = period == 4;
+      await SaveSlotService.instance.syncActiveSummaryFromState(
+        clock: time,
+        completed: period == 4 ? true : null,
+      );
+      unawaited(
+        _audio
+            ?.load(
+              sfx: const {},
+              streams: [_kPeriodFanfare, if (period == 4) _kGraduationMusic],
+            )
+            .then((_) {
+              _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
+            }),
+      );
+      // Abre o banner de período ANTES de enfileirar a apresentação dos novos NPCs,
+      // garantindo ordem estrita: Período -> Conquista -> Apresentação dos NPCs.
+      periodBanner.value = info;
+      _syncUnlockedNpcs();
+    } finally {
+      _completingPeriod = false;
+    }
   }
 
   void setPeriodBannerZoom(double factor) {
@@ -832,16 +856,17 @@ class HubGame extends FlameGame
       final normalized = npc.nome.trim().toLowerCase();
       if (chosenNpc != null && normalized == chosenNpc) continue;
       if (_spawnedNpcNames.contains(normalized)) continue;
-      final isDedicatedIndoor = _kAllDedicatedIndoorNpcs.contains(npc.nome);
       final isStudent = kNpcUnlockTier.containsKey(npc.nome);
       final reqTier = npcUnlockTier(npc.nome);
-      if (!isDedicatedIndoor) {
-        if (isStudent && reqTier == 0 && !allowTier0Students) continue;
-        if (reqTier > tier) continue;
-      }
+      if (isStudent && reqTier == 0 && !allowTier0Students) continue;
+      if (reqTier > tier) continue;
       _spawnedNpcNames.add(normalized);
       final component = NpcComponent(npc);
-      component.setHidden(isIndoor || isNpcWaitingForTutoringIndoors(npc.nome));
+      component.setHidden(
+        isIndoor ||
+            isNpcWaitingForTutoringIndoors(npc.nome) ||
+            scheduledIndoorBuildingFor(npc.nome, time.value.minutes) != null,
+      );
       npcs.add(component);
       world.add(component);
       if (!isIndoor && !component.isHidden && hubMap.value != null) {
@@ -856,7 +881,7 @@ class HubGame extends FlameGame
     }
     if (!isIndoor) {
       for (final comp in npcs) {
-        comp.setHidden(isNpcWaitingForTutoringIndoors(comp.npc.nome));
+        comp.setHidden(isNpcHiddenOutdoors(comp));
       }
     }
     quests.dropUnavailableActive(
@@ -1120,9 +1145,11 @@ class HubGame extends FlameGame
         _sinceLoad >= kRevealDelay &&
         !isIndoor &&
         !inputLocked &&
+        !_completingPeriod &&
         cinematic.value == null &&
         _revealQueue.isEmpty &&
         periodBanner.value == null &&
+        _pendingPeriodAchievement == null &&
         unlockedAchievement.value == null) {
       _startNextNpcArrival();
     }
@@ -1441,36 +1468,30 @@ class HubGame extends FlameGame
     _trackActiveQuestRoute();
   }
 
-  /// Seleciona os NPCs exclusivos de [building] (sem repetir NPCs entre prédios
-  /// diferentes nem duplicar colegas que estão circulando no campus externo).
+  /// Seleciona os NPCs que estão atualmente **dentro** de [building] (pela rotina
+  /// do horário ou aguardando monitoria), garantindo que nenhum NPC apareça
+  /// duplicado fora e dentro do prédio ao mesmo tempo.
   void _populateIndoorNpcs(HubBuilding building, MapData indoorData) {
     final targetLabel = building.label.toUpperCase();
-    final dedicatedNames = _kBuildingDedicatedNpcs[building.id] ?? const <String>[];
     final visitors = <NpcComponent>[];
 
-    for (final name in dedicatedNames) {
-      for (final npc in npcs) {
-        if (!npc.hasLeftCampus && npc.npc.nome == name) {
-          visitors.add(npc);
-          break;
-        }
-      }
-    }
-
-    // Garante que o colega da monitoria obrigatória deste prédio esteja lá dentro enquanto pendente.
+    // 1) Colega da missão de ajuda (monitoria) pendente deste prédio vem primeiro.
     final pendingTutoring = currentPendingTutoringMission;
     if (pendingTutoring != null &&
         pendingTutoring.buildingLabel.toUpperCase() == targetLabel) {
-      NpcComponent? helperNpc;
-      for (final n in npcs) {
-        if (n.npc.nome == pendingTutoring.studentName) {
-          helperNpc = n;
-          break;
-        }
-      }
+      final helperNpc = _npcNamed(pendingTutoring.studentName);
       if (helperNpc != null) {
-        visitors.remove(helperNpc);
-        visitors.insert(0, helperNpc);
+        visitors.add(helperNpc);
+      }
+    }
+
+    // 2) Alunos que entraram neste prédio conforme sua rotina diária.
+    for (final npc in npcs) {
+      if (npc.hasLeftCampus) continue;
+      if (visitors.contains(npc)) continue;
+      if (npc.isInsideScheduledBuilding &&
+          scheduledIndoorBuildingFor(npc.npc.nome, time.value.minutes) == targetLabel) {
+        visitors.add(npc);
       }
     }
 
@@ -1696,7 +1717,7 @@ class HubGame extends FlameGame
 
       for (final npc in npcs) {
         npc.exitIndoor();
-        npc.setHidden(isNpcWaitingForTutoringIndoors(npc.npc.nome));
+        npc.setHidden(isNpcHiddenOutdoors(npc));
       }
       if (_fogComponent != null && !_fogComponent!.isMounted) {
         world.add(_fogComponent!);
@@ -1858,6 +1879,20 @@ class HubGame extends FlameGame
         : playerFeet;
     if (!quests.hasItem) {
       if (active.pickupNpc != null) {
+        final indoorLabel = currentIndoorBuildingLabelForNpc(active.pickupNpc!);
+        if (indoorLabel != null) {
+          final buildingSpot = _placeWorldOffset(indoorLabel);
+          if (buildingSpot != null) {
+            nav.navigateTo(
+              NavDestination.quest(
+                'BUSCAR: ${active.pickupNpc!.toUpperCase()} (DENTRO: $indoorLabel)',
+                position: buildingSpot,
+              ),
+              startFeet,
+            );
+            return;
+          }
+        }
         final npc = _npcNamed(active.pickupNpc!);
         if (npc != null) {
           nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupNpc!.toUpperCase()}', npc: npc), startFeet);
@@ -1870,6 +1905,20 @@ class HubGame extends FlameGame
         nav.navigateTo(NavDestination.quest('BUSCAR: ${active.pickupPlace!}', position: spot), startFeet);
       }
       return;
+    }
+    final targetIndoorLabel = currentIndoorBuildingLabelForNpc(active.target);
+    if (targetIndoorLabel != null) {
+      final buildingSpot = _placeWorldOffset(targetIndoorLabel);
+      if (buildingSpot != null) {
+        nav.navigateTo(
+          NavDestination.quest(
+            'ENTREGAR: ${active.target.toUpperCase()} (DENTRO: $targetIndoorLabel)',
+            position: buildingSpot,
+          ),
+          startFeet,
+        );
+        return;
+      }
     }
     final target = _npcNamed(active.target);
     if (target != null) {
@@ -1895,7 +1944,14 @@ class HubGame extends FlameGame
     final mission = activeTutoring.value;
     if (mission == null) return;
     activeTutoring.value = null;
-    unawaited(_markTutoringDone(mission.id));
+    final firstTime = !_completedTutoringIds.contains(mission.id);
+    unawaited(() async {
+      await _markTutoringDone(mission.id);
+      if (firstTime) {
+        await perfilRepository.adicionarSaldo(kTutoringRewardCoins);
+        await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
+      }
+    }());
     UiSounds.instance.play(UiSound.confirm);
   }
 
@@ -2445,7 +2501,6 @@ const Map<Facing, String> _kFacingFiles = {
 
 class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   final Map<Facing, SpriteAnimationTicker> _animations = {};
-  final Map<String, Sprite> _swordSprites = {};
   final Set<Facing> _mirroredFacings = {};
   Facing _facing = Facing.down;
   bool _moving = false;
@@ -2456,26 +2511,12 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
   HubDirectionalSheetLayout? _directionalLayout;
   final Paint _paint = Paint()..filterQuality = FilterQuality.none;
 
-  static const Map<String, String> _kHubSwordAssets = {
-    'shop_espada_ferro': 'items/espada_ferro.png',
-    'shop_espada_grafos': 'items/espada_grafos.png',
-    'shop_espada_lendaria': 'items/espada_lendaria.png',
-    'shop_espada_quantica': 'items/espada_quantica.png',
-  };
-
   PlayerComponent() : super(size: Vector2(kPlayerW, kPlayerH), anchor: Anchor.topLeft);
 
   Facing get facing => _facing;
 
   @override
   Future<void> onLoad() async {
-    for (final entry in _kHubSwordAssets.entries) {
-      try {
-        final image = await game.images.load(entry.value);
-        _swordSprites[entry.key] = Sprite(image);
-      } catch (_) {}
-    }
-
     final selected = SelectedCharacterService.instance.current;
     final studentPath = selected.hubStudentSheetPath;
     final directionalLayout = selected.hubStudentDirectionalLayout;
@@ -2706,44 +2747,10 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
     }
   }
 
-  void _renderEquippedSword(Canvas canvas, {required bool behind}) {
-    final swordId = game.inventory.equippedSwordId;
-    if (swordId == null) return;
-    final sword = _swordSprites[swordId];
-    if (sword == null) return;
-
-    final facingBack = _facing == Facing.up || _facing == Facing.upLeft || _facing == Facing.upRight;
-    if (behind == facingBack) return;
-
-    final flipX = _facing == Facing.left || _facing == Facing.downLeft || _facing == Facing.upLeft;
-    const drawSize = 15.0;
-
-    canvas.save();
-    canvas.translate(kPlayerW / 2, kPlayerH - 12);
-    if (flipX) canvas.scale(-1, 1);
-    if (facingBack) {
-      // Nas costas do manto quando andando para cima.
-      canvas.translate(2.5, -1.5);
-      canvas.rotate(-0.15);
-    } else {
-      // Aparecendo diagonalmente atrás do ombro/capa quando de frente ou lado.
-      canvas.translate(5.5, -3.5);
-      canvas.rotate(0.12);
-    }
-    sword.render(
-      canvas,
-      position: Vector2(-drawSize / 2, -drawSize / 2),
-      size: Vector2.all(drawSize),
-      overridePaint: _paint,
-    );
-    canvas.restore();
-  }
-
   @override
   void render(Canvas canvas) {
     final sprite = _animations[_facing]?.getSprite();
     if (sprite != null) {
-      _renderEquippedSword(canvas, behind: true);
       final layout = _directionalLayout;
       if (layout != null) {
         const bodyOnScreen = 19.0;
@@ -2752,7 +2759,6 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         final top = kPlayerH + 1 - layout.footY * drawSize / layout.frameSize;
         final frame = _moving ? sprite : (_idleSprites[_facing] ?? sprite);
         frame.render(canvas, position: Vector2(left, top), size: Vector2.all(drawSize), overridePaint: _paint);
-        _renderEquippedSword(canvas, behind: false);
         return;
       }
       if (_usesNpcSheet) {
@@ -2770,7 +2776,6 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         } else {
           sprite.render(canvas, position: Vector2(left, top), size: Vector2(drawW, drawH), overridePaint: _paint);
         }
-        _renderEquippedSword(canvas, behind: false);
         return;
       }
       sprite.render(
@@ -2779,7 +2784,6 @@ class PlayerComponent extends PositionComponent with HasGameReference<HubGame> {
         size: Vector2.all(kPlayerDrawSize),
         overridePaint: _paint,
       );
-      _renderEquippedSword(canvas, behind: false);
     } else {
       canvas.drawRect(const Rect.fromLTWH(0, 0, kPlayerW, kPlayerH), Paint()..color = Colors.amber);
     }

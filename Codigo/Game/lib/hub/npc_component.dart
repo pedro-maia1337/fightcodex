@@ -215,6 +215,8 @@ final Map<String, NpcSpriteDef> kNpcSprites = {
   'Pedro Niess': _studentSprite('pedro_niess'),
   'Raphael Dantas': _studentSprite('raphael_dantas'),
   'Larissa Varella': _studentSprite('larissa_varella'),
+  'Matheus Magalhães': _studentSprite('matheus_magalhaes'),
+  'Yasmin Torres': _studentSprite('yasmin_torres'),
 };
 
 /// Quantas fases de boss o jogador precisa concluir para cada aluno aparecer no campus.
@@ -232,6 +234,8 @@ const Map<String, int> kNpcUnlockTier = {
   'Daniel Gomes': 0,
   'Davi Martins': 0,
   'Julia Batista': 0,
+  'Matheus Magalhães': 0,
+  'Yasmin Torres': 0,
   // Após vencer Lógica (Felipe Belém — 1 boss)
   'Daniel Alves': 1,
   'Daniel Lacerda': 1,
@@ -313,7 +317,11 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   bool _positioned = false;
   bool _leftCampus = false;
   bool _indoorMode = false;
+  bool _insideScheduledBuilding = false;
   bool _hidden = false;
+
+  /// Verdadeiro quando o NPC caminhou até um prédio da sua rotina e entrou nele.
+  bool get isInsideScheduledBuilding => _insideScheduledBuilding;
   Vector2? _presentationPos;
   String? _presentationBark;
   Vector2? _savedOutdoorPosition;
@@ -449,6 +457,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
         _snapToFree();
         position.setFrom(game.snapToReachable(position));
         _home = position.clone();
+        _insideScheduledBuilding = first != null && isIndoorScheduleStop(npc.nome, first);
+        if (_insideScheduledBuilding && !game.isIndoor) {
+          _hidden = true;
+        }
       }
     } else {
       _savedOutdoorPosition ??= _dbHome.clone();
@@ -501,6 +513,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   void stageForPresentation(Vector2 pos, {String? bark}) {
     _presentationPos = pos.clone();
     _presentationBark = bark;
+    _insideScheduledBuilding = false;
     _leftCampus = false;
     _hidden = false;
     opacity = 1;
@@ -560,7 +573,14 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
 
   @override
   void update(double dt) {
-    if (_hidden) return;
+    if (_hidden) {
+      // Se o NPC está oculto fora porque entrou num prédio pela rotina, continua
+      // acompanhando o relógio do Hub para sair do prédio quando o próximo horário começar.
+      if (_insideScheduledBuilding && !_indoorMode && !game.isIndoor) {
+        _followSchedule();
+      }
+      return;
+    }
     super.update(dt);
     if (_leftCampus) return;
     _updatePriority();
@@ -688,6 +708,10 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     _stop = first;
     position.setFrom(first != null ? _stopPosition(first) : game.snapToReachable(_dbHome.clone()));
     _home = position.clone();
+    _insideScheduledBuilding = first != null && isIndoorScheduleStop(npc.nome, first);
+    if (!game.isIndoor) {
+      setHidden(_insideScheduledBuilding || game.isNpcWaitingForTutoringIndoors(npc.nome));
+    }
     _rest();
   }
 
@@ -712,18 +736,41 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
     final dest = _stopPosition(stop);
     if (game.seals?.sealedAtWorld(dest.toOffset()) != null) return;
 
-    if (position.distanceTo(dest) < 12) {
+    final willGoIndoor = isIndoorScheduleStop(npc.nome, stop);
+    if (_insideScheduledBuilding && !willGoIndoor) {
+      _insideScheduledBuilding = false;
+      if (!game.isIndoor && !game.isNpcWaitingForTutoringIndoors(npc.nome)) {
+        setHidden(false);
+      }
+      game.onNpcIndoorStateChanged(npc.nome);
+    }
+
+    if (position.distanceTo(dest) < 14) {
       _stop = stop;
       _clearRoute();
       _home = dest;
       _target = null;
+      if (willGoIndoor) {
+        _insideScheduledBuilding = true;
+        if (!game.isIndoor) setHidden(true);
+        game.onNpcIndoorStateChanged(npc.nome);
+      }
       _rest();
       return;
     }
 
     if (!_canWalk) return;
     final route = _computeRoute(position, dest);
-    if (route.isEmpty) return;
+    if (route.isEmpty) {
+      if (willGoIndoor) {
+        _stop = stop;
+        _home = dest;
+        _insideScheduledBuilding = true;
+        if (!game.isIndoor) setHidden(true);
+        game.onNpcIndoorStateChanged(npc.nome);
+      }
+      return;
+    }
     _stop = stop;
     _home = route.last;
     _route = route;
@@ -786,6 +833,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
   void _finishRoute({required bool snap}) {
     _clearRoute();
     if (identical(_stop, kLeaveCampusStop)) {
+      _insideScheduledBuilding = false;
       _leftCampus = true;
       opacity = 0;
       _barkText = null;
@@ -794,6 +842,12 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       return;
     }
     _home = position.clone();
+    if (_stop != null && isIndoorScheduleStop(npc.nome, _stop)) {
+      _insideScheduledBuilding = true;
+      if (!game.isIndoor) setHidden(true);
+      game.onNpcIndoorStateChanged(npc.nome);
+      return;
+    }
     _rest();
   }
 
@@ -871,12 +925,12 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
       return;
     }
     final completedQuests = game.quests.completed.length;
-    final progressBark = turn % 2 == 0
+    final progressBark = turn % 3 == 0
         ? progressBarkFor(
             npcName: npc.nome,
             progression: game.progression,
             completedQuests: completedQuests,
-            turn: turn ~/ 2,
+            turn: turn ~/ 3,
             passedQuizProfessors: game.passedQuizProfessors,
           )
         : null;

@@ -179,6 +179,31 @@ void main() {
         turn: 0,
       );
       expect(kaikyShock, 'Passou do Felipe Belém?!');
+
+      // NPCs diferentes exibem frases de comemoração variadas (não repetem todos a mesma)
+      final barks = {
+        for (final name in const ['Ane Madjarian', 'Bruno Mesquita', 'Camila Menezes', 'Felipe Guerzoni', 'Gabriel Nogueira'])
+          resolveNpcBark(
+            npcName: name,
+            time: const HubTime(day: 0, hour: 14, minute: 0),
+            stop: null,
+            locked: false,
+            progression: progression,
+            passedQuizProfessors: const {'Felipe Belém'},
+            turn: 0,
+          ),
+      };
+      expect(barks.length, greaterThanOrEqualTo(4));
+    });
+
+    test('rotina indoor envia alunos para dentro de prédios com interna e mantém professores fora', () {
+      // Ane estuda na Biblioteca às 14h -> entra na interna da BIBLIOTECA
+      expect(scheduledIndoorBuildingFor('Ane Madjarian', 14 * 60), 'BIBLIOTECA');
+      // Ane almoça na Cantina às 12h -> fora de prédio com interna
+      expect(scheduledIndoorBuildingFor('Ane Madjarian', 12 * 60), isNull);
+      // Professores nunca entram em internas pela rotina (ficam acessíveis no campus)
+      expect(scheduledIndoorBuildingFor('Felipe Belém', 12 * 60), isNull);
+      expect(scheduledIndoorBuildingFor('Silvio', 19 * 60), isNull);
     });
   });
 }

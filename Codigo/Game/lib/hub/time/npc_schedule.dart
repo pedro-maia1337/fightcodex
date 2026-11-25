@@ -40,6 +40,7 @@ class NpcStop {
     this.dy = 0,
     this.activity = '',
     this.state = NpcActivity.wander,
+    this.indoor = false,
   });
 
   final int from;
@@ -54,6 +55,50 @@ class NpcStop {
 
   /// Comportamento de movimento/pose enquanto está neste ponto.
   final NpcActivity state;
+
+  /// Quando verdadeiro, o NPC entra na interna do prédio neste horário.
+  final bool indoor;
+}
+
+/// Rótulos dos prédios do Hub que possuem mapa interno (`.tmx`) acessível.
+const Set<String> kEnterableBuildingLabels = {
+  'BIBLIOTECA',
+  'DCE',
+  'COMPLEXO ESPORTIVO',
+  'GALPÃO A',
+  'GALPÃO B',
+  'PRÉDIO 10',
+  'PRÉDIO 24',
+  'PRÉDIO 47',
+  'PRÉDIO 84',
+  'PRÉDIO 34',
+  'PRÉDIO 43',
+  'SANTANDER',
+};
+
+const Set<String> kScheduleProfessorNames = {
+  'Max',
+  'Felipe Belém',
+  'Silvio',
+  'Ilo',
+};
+
+/// Verdadeiro quando [stop] leva o NPC aluno para **dentro** de um prédio com interna.
+/// Professores permanecem sempre do lado de fora para fácil acesso às aulas, bosses e provas.
+bool isIndoorScheduleStop(String npcName, NpcStop? stop) {
+  if (stop == null || stop.place == null) return false;
+  if (kScheduleProfessorNames.contains(npcName)) return false;
+  final label = stop.place!.toUpperCase();
+  if (!kEnterableBuildingLabels.contains(label)) return false;
+  return stop.indoor || stop.state == NpcActivity.study;
+}
+
+/// Retorna o rótulo em maiúsculas do prédio em que [npcName] deve estar **dentro**
+/// no horário [minutes] segundo sua rotina, ou `null` se estiver ao ar livre.
+String? scheduledIndoorBuildingFor(String npcName, int minutes) {
+  final stop = kNpcSchedules[npcName]?.at(minutes);
+  if (!isIndoorScheduleStop(npcName, stop)) return null;
+  return stop!.place!.toUpperCase();
 }
 
 /// Horário em que todos os NPCs descem para a saída sul do campus.
@@ -165,7 +210,7 @@ const Map<String, NpcSchedule> kNpcSchedules = {
   'Daniel Lacerda': NpcSchedule([
     NpcStop(7 * _h, activity: 'conversando no DCE', state: NpcActivity.chat),
     NpcStop(9 * _h + 30, place: 'PRÉDIO 41', dx: -2, dy: 2, activity: 'estudando lógica', state: NpcActivity.study),
-    NpcStop(12 * _h, place: 'DCE', dx: 3, dy: 0, activity: 'almoçando no DCE', state: NpcActivity.eat),
+    NpcStop(12 * _h, place: 'DCE', dx: 3, dy: 0, activity: 'almoçando no DCE', state: NpcActivity.eat, indoor: true),
     NpcStop(14 * _h, place: 'BIBLIOTECA', dx: 2, dy: 2, activity: 'pesquisando pro TI', state: NpcActivity.study),
     NpcStop(18 * _h + 30, place: 'DCE', dx: 3, dy: 2, activity: 'relaxando depois da aula', state: NpcActivity.chat),
   ]),
@@ -230,7 +275,7 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(9 * _h, place: 'PRÉDIO 41', dx: 3, dy: 0, activity: 'em aula prática', state: NpcActivity.study),
     NpcStop(12 * _h, place: 'POSTO', dx: 3, dy: 0, activity: 'almoçando no posto', state: NpcActivity.eat),
     NpcStop(14 * _h, place: 'PRÉDIO 34', dx: 4, dy: 0, activity: 'montando apresentação', state: NpcActivity.study),
-    NpcStop(18 * _h + 30, place: 'SANTANDER', dx: 2, dy: 0, activity: 'resolvendo pendências', state: NpcActivity.wander),
+    NpcStop(18 * _h + 30, place: 'SANTANDER', dx: 2, dy: 0, activity: 'resolvendo pendências', state: NpcActivity.wander, indoor: true),
   ]),
   'Mateus Procopio': NpcSchedule([
     NpcStop(7 * _h, activity: 'tomando café no posto', state: NpcActivity.eat),
@@ -441,5 +486,19 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(12 * _h, place: 'CANTINA', dx: 2, dy: 1, activity: 'almoçando na cantina', state: NpcActivity.eat),
     NpcStop(14 * _h, place: 'PRÉDIO 41', dx: 4, dy: -1, activity: 'em aula de AEDS II', state: NpcActivity.study),
     NpcStop(17 * _h + 30, place: 'DCE', dx: -1, dy: 3, activity: 'conversando no DCE', state: NpcActivity.chat),
+  ]),
+  'Matheus Magalhães': NpcSchedule([
+    NpcStop(7 * _h, activity: 'chegando no campus', state: NpcActivity.wander),
+    NpcStop(9 * _h, place: 'PRÉDIO 34', dx: -2, dy: 1, activity: 'programando no laboratório', state: NpcActivity.study),
+    NpcStop(12 * _h, place: 'CANTINA', dx: 1, dy: 2, activity: 'almoçando na cantina', state: NpcActivity.eat),
+    NpcStop(14 * _h, place: 'PRÉDIO 43', dx: 2, dy: -1, activity: 'revisando lógica', state: NpcActivity.study),
+    NpcStop(17 * _h + 30, place: 'DCE', dx: 2, dy: 1, activity: 'trocando ideia no DCE', state: NpcActivity.chat, indoor: true),
+  ]),
+  'Yasmin Torres': NpcSchedule([
+    NpcStop(7 * _h, activity: 'chegando perto do DCE', state: NpcActivity.wander),
+    NpcStop(9 * _h, place: 'BIBLIOTECA', dx: 1, dy: 2, activity: 'estudando na biblioteca', state: NpcActivity.study),
+    NpcStop(12 * _h, place: 'CANTINA', dx: -2, dy: 1, activity: 'almoçando na cantina', state: NpcActivity.eat),
+    NpcStop(14 * _h, place: 'PRÉDIO 43', dx: -1, dy: 2, activity: 'assistindo aula', state: NpcActivity.study),
+    NpcStop(17 * _h + 30, place: 'DCE', dx: -2, dy: 2, activity: 'conversando no DCE', state: NpcActivity.chat),
   ]),
 };
