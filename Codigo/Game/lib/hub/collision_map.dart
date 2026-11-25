@@ -86,6 +86,7 @@ class CollisionMap {
             double maxBx = double.negativeInfinity;
             double maxBy = double.negativeInfinity;
 
+            final isEspo = building?.id == 'espo';
             final step = dstW * dstH > 4096 ? kCollisionCell : 1;
             for (var dv = 0; dv < dstH; dv += step) {
               final sy = srcY + dv * srcH ~/ dstH;
@@ -100,7 +101,7 @@ class CollisionMap {
                 if (alpha >= kCollisionAlpha) {
                   _mark(chunks, cx, cy);
                 }
-                if (buildingId > 0) {
+                if (buildingId > 0 && !isEspo) {
                   _mark(buildingChunks, cx, cy, buildingId);
                   if (wx < minBx) minBx = wx;
                   if (wy < minBy) minBy = wy;
@@ -110,14 +111,18 @@ class CollisionMap {
               }
             }
 
-            if (buildingId > 0 && minBx <= maxBx && minBy <= maxBy) {
-              // No Complexo Esportivo (espo), a cerca e o portão frontal ficam a oeste (x ~= 5024..5266).
-              if (building?.id == 'espo') {
-                minBx = math.min(minBx, 5024.0);
+            if (buildingId > 0) {
+              if (isEspo) {
+                // O Complexo Esportivo é uma imagem isométrica não-quadrangular;
+                // restringe o acesso apenas à entrada conectada à rua (junto ao muro building).
+                const espoStreetRect = ui.Rect.fromLTRB(5248, 2338, 5312, 2592);
+                _markRect(buildingChunks, espoStreetRect, buildingId);
+                buildingBounds[buildingId] = espoStreetRect;
+              } else if (minBx <= maxBx && minBy <= maxBy) {
+                final rect = ui.Rect.fromLTRB(minBx, minBy, maxBx, maxBy);
+                final prev = buildingBounds[buildingId];
+                buildingBounds[buildingId] = prev == null ? rect : prev.expandToInclude(rect);
               }
-              final rect = ui.Rect.fromLTRB(minBx, minBy, maxBx, maxBy);
-              final prev = buildingBounds[buildingId];
-              buildingBounds[buildingId] = prev == null ? rect : prev.expandToInclude(rect);
             }
           }
         }
@@ -133,6 +138,7 @@ class CollisionMap {
         var bestId = 0;
         var bestDist = double.infinity;
         for (final entry in buildingBounds.entries) {
+          if (kHubBuildings[entry.key - 1].id == 'espo') continue;
           final bRect = entry.value;
           if (!bRect.inflate(28).overlaps(rect)) continue;
           if (rect.width > bRect.width + 240 || rect.height > bRect.height + 240) {

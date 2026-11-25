@@ -69,7 +69,7 @@ void main() {
         espoGateFeet.bottom,
       ),
       equals(espoBuilding),
-      reason: 'Aproximar pela entrada principal do Complexo Esportivo deve detectar o Complexo',
+      reason: 'Aproximar pela entrada conectada à rua do Complexo Esportivo deve detectar o Complexo',
     );
     final espoWestFenceFeet = const Rect.fromLTWH(156.8 * 32, 50 * 32, 23, 13).inflate(26);
     expect(
@@ -79,8 +79,8 @@ void main() {
         espoWestFenceFeet.right,
         espoWestFenceFeet.bottom,
       ),
-      equals(espoBuilding),
-      reason: 'Aproximar pela cerca frontal/oeste do Complexo Esportivo deve detectar o Complexo',
+      isNull,
+      reason: 'A cerca superior distante da rua não deve acionar a entrada do Complexo Esportivo',
     );
 
     // Verifica que todos os 12 arquivos .tmx carregam com entrada, camadas e objetos building
@@ -133,20 +133,33 @@ void main() {
         );
       }
 
-      // Toda interna com objeto type="task" deve ter missão vinculada para coleta via botão
+      // Toda interna com objeto type="task" só exibe o item/exclamação QUANDO o jogador pegar a missão
       if (indoorData.taskZones.isNotEmpty) {
-        final quests = HubQuestService(persist: false);
         final single = indoorData.taskZones.length == 1;
         for (var i = 0; i < indoorData.taskZones.length; i++) {
+          final quests = HubQuestService(persist: false);
+          expect(
+            quests.indoorTaskForBuilding(
+              building.label,
+              taskZoneIndex: single ? null : i,
+            ),
+            isNull,
+            reason: 'Sem missão aceita, não deve aparecer item em ${building.label}',
+          );
+          final matchingQuest = kHubQuests.firstWhere(
+            (q) =>
+                q.pickupPlace?.toUpperCase() == building.label.toUpperCase() &&
+                (single || q.taskZoneIndex == i),
+          );
+          quests.accept(matchingQuest);
           final task = quests.indoorTaskForBuilding(
             building.label,
             taskZoneIndex: single ? null : i,
-            unlockedTier: 0,
           );
           expect(
             task,
-            isNotNull,
-            reason: 'Prédio ${building.label} (zona $i) deve ter task disponível',
+            equals(matchingQuest),
+            reason: 'Após pegar a missão de ${building.label} (zona $i), a task deve ficar ativa no ponto',
           );
         }
       }
