@@ -12,7 +12,7 @@ import '../../shared/hud/coin_icon.dart';
 import '../hub_game.dart';
 import 'hub_shop.dart';
 
-enum _PhoneScreen { home, shop, elaspp, comp }
+enum _PhoneScreen { home, shop, elaspp, comp, verde }
 
 class HubPhoneOverlay extends StatefulWidget {
   const HubPhoneOverlay({super.key, required this.game});
@@ -178,6 +178,7 @@ class _HubPhoneOverlayState extends State<HubPhoneOverlay> with SingleTickerProv
                     onTapMap: _openCampusMap,
                     onTapComp: () => _openApp(_PhoneScreen.comp),
                     onTapElaspp: () => _openApp(_PhoneScreen.elaspp),
+                    onTapVerde: () => _openApp(_PhoneScreen.verde),
                     onTapHome: _pressHome,
                     onBuy: _buy,
                   ),
@@ -204,6 +205,7 @@ class _PhoneBody extends StatelessWidget {
     required this.onTapMap,
     required this.onTapComp,
     required this.onTapElaspp,
+    required this.onTapVerde,
     required this.onTapHome,
     required this.onBuy,
   });
@@ -219,6 +221,7 @@ class _PhoneBody extends StatelessWidget {
   final VoidCallback onTapMap;
   final VoidCallback onTapComp;
   final VoidCallback onTapElaspp;
+  final VoidCallback onTapVerde;
   final VoidCallback onTapHome;
   final Future<void> Function(ShopItem) onBuy;
 
@@ -283,7 +286,7 @@ class _PhoneBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(width: width * 0.04),
+                    SizedBox(width: width * 0.03),
                     Expanded(
                       child: SizedBox(
                         height: height * 0.21,
@@ -293,6 +296,21 @@ class _PhoneBody extends StatelessWidget {
                           borderColor: const Color(0xFFE91E63),
                           bgColor: const Color(0xFFFDF2F8),
                           onTap: onTapElaspp,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: width * 0.03),
+                    Expanded(
+                      child: SizedBox(
+                        height: height * 0.21,
+                        child: _PixelLogoAppTile(
+                          key: const Key('hub-phone-verde'),
+                          assetPath: 'assets/hub/items/logo_verde.png',
+                          label: 'VERDE',
+                          borderColor: const Color(0xFF22C55E),
+                          bgColor: const Color(0xFF166534),
+                          smooth: true,
+                          onTap: onTapVerde,
                         ),
                       ),
                     ),
@@ -355,6 +373,29 @@ class _PhoneBody extends StatelessWidget {
               headerColor: const Color(0xFF1D4ED8),
               cardColor: const Color(0xFF0B1F4D),
               accentColor: const Color(0xFF60A5FA),
+              onBack: onTapHome,
+            ),
+          ),
+        if (screen == _PhoneScreen.verde)
+          Positioned(
+            left: screenLeft,
+            top: screenTop,
+            width: screenW,
+            height: screenH,
+            child: _PartnerAdView(
+              logoPath: 'assets/hub/items/logo_verde_wordmark.png',
+              logoSize: const Size(120, 34),
+              smoothLogo: true,
+              headerLabel: 'APP',
+              title: 'VERDE',
+              subtitle: 'DESAFIOS DE PROGRAMAÇÃO • PUC MINAS',
+              body: 'O LEETCODE INSTITUCIONAL DO ICEI!\n\n'
+                  'RESOLVA PROBLEMAS DE ALGORITMOS, ENVIE SEU CÓDIGO E TREINE PARA AS PROVAS.\n\n'
+                  'VERDE.ICEI.PUCMINAS.BR',
+              bgColor: const Color(0xFF052E16),
+              headerColor: const Color(0xFF15803D),
+              cardColor: const Color(0xFF0B3D20),
+              accentColor: const Color(0xFF86EFAC),
               onBack: onTapHome,
             ),
           ),
@@ -598,11 +639,13 @@ class _ShopAppView extends StatelessWidget {
 
 class _PixelLogoAppTile extends StatelessWidget {
   const _PixelLogoAppTile({
+    super.key,
     required this.assetPath,
     required this.label,
     required this.borderColor,
     required this.bgColor,
     required this.onTap,
+    this.smooth = false,
   });
 
   final String assetPath;
@@ -610,6 +653,7 @@ class _PixelLogoAppTile extends StatelessWidget {
   final Color borderColor;
   final Color bgColor;
   final VoidCallback onTap;
+  final bool smooth;
 
   @override
   Widget build(BuildContext context) {
@@ -636,7 +680,7 @@ class _PixelLogoAppTile extends StatelessWidget {
                   child: Image.asset(
                     assetPath,
                     fit: BoxFit.contain,
-                    filterQuality: FilterQuality.none,
+                    filterQuality: smooth ? FilterQuality.medium : FilterQuality.none,
                   ),
                 ),
               ),
@@ -664,6 +708,9 @@ class _PartnerAdView extends StatelessWidget {
     required this.cardColor,
     required this.accentColor,
     required this.onBack,
+    this.logoSize = const Size(54, 54),
+    this.smoothLogo = false,
+    this.headerLabel = 'PROPAGANDA',
   });
 
   final String logoPath;
@@ -675,6 +722,9 @@ class _PartnerAdView extends StatelessWidget {
   final Color cardColor;
   final Color accentColor;
   final VoidCallback onBack;
+  final Size logoSize;
+  final bool smoothLogo;
+  final String headerLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -703,7 +753,7 @@ class _PartnerAdView extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: Text('PROPAGANDA', style: pixelText(math.max(7.5 * s, 6), Colors.white)),
+                              child: Text(headerLabel, style: pixelText(math.max(7.5 * s, 6), Colors.white)),
                             ),
                           ),
                         ],
@@ -720,10 +770,10 @@ class _PartnerAdView extends StatelessWidget {
                       children: [
                         Image.asset(
                           logoPath,
-                          width: 54 * s,
-                          height: 54 * s,
+                          width: logoSize.width * s,
+                          height: logoSize.height * s,
                           fit: BoxFit.contain,
-                          filterQuality: FilterQuality.none,
+                          filterQuality: smoothLogo ? FilterQuality.medium : FilterQuality.none,
                         ),
                         SizedBox(height: 6 * s),
                         FittedBox(
