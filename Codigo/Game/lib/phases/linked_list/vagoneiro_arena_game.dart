@@ -498,7 +498,7 @@ class VagoneiroArenaGame extends PhaseGame
     // The opening is the boss's moment: the player stands still under it.
     // After the victory the fight is over: the player stays put until they
     // confirm the "fase concluída" screen and go back to the hub.
-    player.controlsLocked = cinematics.introPlaying || boss.isDefeated;
+    player.controlsLocked = cinematics.introPlaying || boss.isDefeated || _defeatPending;
     super.update(cinematicTime.scale(math.min(dt, 1 / 30)));
   }
 
@@ -825,21 +825,39 @@ class VagoneiroArenaGame extends PhaseGame
     unawaited(onPhaseCompleted());
   }
 
-  /// Ends the fight if the player has run out of hit points, and resets
-  /// both sides for another attempt. Deliberately a *restart* rather than a
-  /// game-over screen: this module's scope is making the fight playable,
-  /// and UI flow is still out of scope (design doc section 6).
+  /// Set from the defeat until the player picks an option in the defeat
+  /// window, so further damage while waiting does not count a second death.
+  bool _defeatPending = false;
+
+  /// Ends the fight if the player has run out of hit points. After the
+  /// defeat card the phase opens the defeat window (`PhaseDefeatOverlay`):
+  /// the player chooses between restarting the fight and going back to the
+  /// hub.
   void _checkPlayerDefeat() {
     // Once the boss is down the phase is complete: never restart it under
     // the "fase concluída" screen — only the player's exit leaves it.
-    if (!player.isDefeated || boss.isDefeated) {
+    if (!player.isDefeated || boss.isDefeated || _defeatPending) {
       return;
     }
+    _defeatPending = true;
     registrarMorte();
     audio.defeat();
-    cinematics.playerDefeated();
-    // The attack in flight is cancelled first, so it cannot land on the
-    // restored track; then every hole the last fight left is refilled.
+    // The attack in flight is cancelled at once; no new one starts while
+    // the player is down.
+    attackDirector.restart();
+    unawaited(_offerRetryAfterCard());
+  }
+
+  Future<void> _offerRetryAfterCard() async {
+    await cinematics.playerDefeated();
+    oferecerRecomeco(_restartFight);
+  }
+
+  /// Resets both sides for another attempt: the attack in flight is
+  /// cancelled first, so it cannot land on the restored track; then every
+  /// hole the last fight left is refilled.
+  void _restartFight() {
+    _defeatPending = false;
     attackDirector.restart();
     boss.resetCombat();
     boss.restoreFullTrack();

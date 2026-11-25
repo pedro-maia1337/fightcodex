@@ -92,6 +92,7 @@ class CartographerDirector extends Component {
     required this.chaseTag,
     required this.onVictory,
     required this.onRestart,
+    this.onAwaitRetry,
     this.onIslandCollapsed,
     math.Random? random,
   }) : _random = random ?? math.Random();
@@ -120,6 +121,10 @@ class CartographerDirector extends Component {
 
   /// Põe o player de volta na ilha principal depois de uma derrota.
   final void Function() onRestart;
+
+  /// Chamado quando o cartão de derrota termina, com a função que recomeça a
+  /// luta. Sem ele, a luta recomeça sozinha.
+  final void Function(void Function() restart)? onAwaitRetry;
 
   /// Uma ilha isolada cedeu sob o player (o jogo troca o checkpoint).
   final void Function(int island)? onIslandCollapsed;
@@ -707,6 +712,17 @@ class CartographerDirector extends Component {
       ..shake(amplitude: 8, duration: 0.5);
   }
 
+  /// O cartão de derrota acabou: pergunta ao jogo (janela de derrota) ou
+  /// recomeça direto.
+  void _awaitRetry() {
+    final ask = onAwaitRetry;
+    if (ask == null) {
+      _restart();
+    } else {
+      ask(_restart);
+    }
+  }
+
   void _restart() {
     hp = cartographerMaxHp;
     _round = 0;
@@ -844,8 +860,10 @@ class CartographerDirector extends Component {
         _timer -= dt;
         if (_timer <= 0) _endEscape();
       case CartographerStage.defeated:
-        _timer -= dt;
-        if (_timer <= 0) _restart();
+        if (_timer > 0) {
+          _timer -= dt;
+          if (_timer <= 0) _awaitRetry();
+        }
       case CartographerStage.victory:
         _pinBossToTarget();
         _tickVictory(dt);

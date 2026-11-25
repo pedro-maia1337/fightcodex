@@ -434,6 +434,7 @@ class GrafosGame extends PhaseGame
       chaseTag: chaseTag,
       onVictory: onPhaseCompleted,
       onIslandCollapsed: (_) => _checkpointIsland = 0,
+      onAwaitRetry: oferecerRecomeco,
       onRestart: () {
         registrarMorte();
         mobSpawner.reset();

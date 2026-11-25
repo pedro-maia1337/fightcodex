@@ -406,6 +406,8 @@ void main() {
     final director = game.director;
     final hunt = director.hunt;
     await goToAct(game, 2);
+    // Só o tempo da caçada importa aqui: o player não pode cair no meio.
+    game.player.hp = 1 << 20;
     await pumpUntil(game, () => director.stage == CartographerStage.hunt);
     expect(director.kind, SearchKind.dijkstra);
     final presentation = game.presentation;
@@ -443,13 +445,19 @@ void main() {
     expect(island.isSolid, isTrue);
   });
 
-  test('losing all life restarts the map from act I', () async {
+  test('losing all life opens the defeat window; retrying restarts from act I', () async {
     final game = await boot();
     final director = game.director;
     await goToAct(game, 1);
     // Parado, a tinta da deriva acerta o player.
     game.player.hp = 1;
     await pumpUntil(game, () => director.stage == CartographerStage.defeated);
+    // Depois do cartão, a luta espera a escolha do jogador.
+    await pumpUntil(game, () => game.derrotaPendente.value);
+    await pump(game, 120);
+    expect(director.stage, CartographerStage.defeated);
+    game.recomecarFase();
+    expect(game.derrotaPendente.value, isFalse);
     await pumpUntil(game, () => director.stage == CartographerStage.cinematic);
     expect(director.actIndex, 0);
     expect(director.hp, cartographerMaxHp);

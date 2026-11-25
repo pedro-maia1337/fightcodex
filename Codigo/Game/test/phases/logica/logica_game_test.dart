@@ -388,7 +388,7 @@ void main() {
     expect(game.player.controlsLocked, isFalse);
   });
 
-  test('perder toda a vida recomeça do Ato I na própria fase', () async {
+  test('perder toda a vida abre a janela de derrota; recomeçar volta ao Ato I', () async {
     final game = await boot();
     await enterFight(game);
     await goToAct(game, 1);
@@ -396,6 +396,10 @@ void main() {
     game.player.hp = 1;
     director.hurtPlayer(1, 'teste', 1);
     expect(director.stage, SentinelStage.defeated);
+    await pumpUntil(game, () => game.derrotaPendente.value);
+    await pump(game, 120);
+    expect(director.stage, SentinelStage.defeated, reason: 'espera a escolha do jogador');
+    game.recomecarFase();
     await pumpUntil(game, () => director.stage == SentinelStage.cinematic);
     expect(director.actIndex, 0);
     expect(director.hp, sentinelMaxHp);
@@ -431,6 +435,8 @@ void main() {
       game.player.takeCombatDamage(1, reason: kBugSintaxeSpec.displayName);
       await pump(game, 2);
       expect(director.stage, SentinelStage.defeated);
+      await pumpUntil(game, () => game.derrotaPendente.value);
+      game.recomecarFase();
       await pumpUntil(game, () => director.stage == SentinelStage.cinematic);
       expect(director.actIndex, 0);
       expect(game.player.hp, game.player.maxHp);

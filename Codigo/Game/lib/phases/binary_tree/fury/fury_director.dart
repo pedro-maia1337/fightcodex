@@ -47,6 +47,7 @@ class FuryDirector extends Component {
     required this.audio,
     this.onVictory,
     this.onDefeat,
+    this.onAwaitRetry,
   });
 
   final World world;
@@ -65,6 +66,10 @@ class FuryDirector extends Component {
   final void Function()? onVictory;
 
   final void Function()? onDefeat;
+
+  /// Chamado quando o cartão de derrota termina, com a função que recomeça a
+  /// luta. Sem ele, a luta recomeça sozinha.
+  final void Function(void Function() restart)? onAwaitRetry;
 
   final BossHealth health = BossHealth();
 
@@ -170,9 +175,9 @@ class FuryDirector extends Component {
           _endCinematic();
         }
       case FuryStage.defeated:
-        _stageTimer -= dt;
-        if (_stageTimer <= 0) {
-          _restart();
+        if (_stageTimer > 0) {
+          _stageTimer -= dt;
+          if (_stageTimer <= 0) _awaitRetry();
         }
       case FuryStage.victory:
         break;
@@ -462,6 +467,17 @@ class FuryDirector extends Component {
     cameraDirector
       ..frame(focus: player.position - Vector2(0, 30), zoom: 1.3)
       ..shake(amplitude: 10, duration: 0.6);
+  }
+
+  /// O cartão de derrota acabou: pergunta ao jogo (janela de derrota) ou
+  /// recomeça direto.
+  void _awaitRetry() {
+    final ask = onAwaitRetry;
+    if (ask == null) {
+      _restart();
+    } else {
+      ask(_restart);
+    }
   }
 
   void _restart() {
