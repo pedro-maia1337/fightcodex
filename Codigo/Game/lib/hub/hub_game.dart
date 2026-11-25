@@ -514,16 +514,17 @@ class HubGame extends FlameGame
     world.add(_lightingComponent!);
 
     progression.addListener(_onProgression);
+    unlockedAchievement.addListener(_onUnlockedAchievementChanged);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
     final periodInfo = completedPeriod == null ? null : kPeriodCompletionByNumber[completedPeriod];
     final bgm = playGraduationCutscene ? _kGraduationMusic : _kHubMusic;
     unawaited(
       _audio!.load(
         sfx: const {kSealRumble: 1, kSealBurst: 1, kAreaFanfare: 1, kAreaFound: 1},
-        streams: [bgm, if (periodInfo != null) _kPeriodFanfare],
+        streams: [bgm, _kAchievementFanfare, if (periodInfo != null) _kPeriodFanfare],
       ).then((_) {
         if (periodInfo != null) {
-          _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
+          _playCelebrationMusic(_kPeriodFanfare, volume: 0.72);
         } else {
           _audio?.crossfadeMusic(bgm, volume: playGraduationCutscene ? 0.56 : 0.50, fadeIn: 1.6);
         }
@@ -575,6 +576,44 @@ class HubGame extends FlameGame
   static const String _kGraduationMusic = 'graduation_theme.mp3';
   static const String _kPeriodFanfare = 'period_victory_fanfare.mp3';
   static const String _kNpcArrivalFanfare = 'npc_arrival_fanfare.wav';
+  static const String _kAchievementFanfare = 'area_fanfare.mp3';
+  static const String _kCelebrationChannel = '_celebration';
+
+  bool get _hasActiveCelebration =>
+      periodBanner.value != null ||
+      unlockedAchievement.value != null ||
+      npcArrival.value != null;
+
+  void _playCelebrationMusic(String file, {double volume = 0.72}) {
+    final audio = _audio;
+    if (audio == null) return;
+    audio.stopMusic(fadeOut: 0.12);
+    audio.stopChannel(_kCelebrationChannel, fadeOut: 0);
+    unawaited(
+      audio.load(sfx: const {}, streams: [file]).then((_) {
+        if (_hasActiveCelebration || _completingPeriod) {
+          audio.playChannel(_kCelebrationChannel, file, volume: volume, music: true);
+        }
+      }),
+    );
+  }
+
+  void _restoreBackgroundMusicIfIdle() {
+    _audio?.stopChannel(_kCelebrationChannel, fadeOut: 0.15);
+    if (_hasActiveCelebration || _completingPeriod || _pendingPeriodAchievement != null) return;
+    if (_npcIntroQueue.isNotEmpty && !isIndoor) return;
+    final bgm = graduationCutscene.value != null ? _kGraduationMusic : _kHubMusic;
+    final vol = graduationCutscene.value != null ? 0.56 : 0.50;
+    unawaited(_audio?.crossfadeMusic(bgm, volume: vol, fadeIn: 1.2));
+  }
+
+  void _onUnlockedAchievementChanged() {
+    if (unlockedAchievement.value != null) {
+      _playCelebrationMusic(_kAchievementFanfare, volume: 0.72);
+    } else {
+      _restoreBackgroundMusicIfIdle();
+    }
+  }
 
   Future<void> _reconcileEarnedAchievements({int? skipPeriod}) async {
     const repo = ConquistaRepository();
@@ -659,19 +698,13 @@ class HubGame extends FlameGame
         clock: time,
         completed: period == 4 ? true : null,
       );
-      unawaited(
-        _audio
-            ?.load(
-              sfx: const {},
-              streams: [_kPeriodFanfare, if (period == 4) _kGraduationMusic],
-            )
-            .then((_) {
-              _audio?.playChannel('_period_fanfare', _kPeriodFanfare, volume: 0.72, music: true);
-            }),
-      );
       // Abre o banner de período ANTES de enfileirar a apresentação dos novos NPCs,
       // garantindo ordem estrita: Período -> Conquista -> Apresentação dos NPCs.
       periodBanner.value = info;
+      _playCelebrationMusic(_kPeriodFanfare, volume: 0.72);
+      if (period == 4) {
+        unawaited(_audio?.load(sfx: const {}, streams: const [_kGraduationMusic]));
+      }
       _syncUnlockedNpcs();
     } finally {
       _completingPeriod = false;
@@ -686,6 +719,7 @@ class HubGame extends FlameGame
     final finished = periodBanner.value;
     camera.viewfinder.zoom = kZoom;
     periodBanner.value = null;
+    _audio?.stopChannel(_kCelebrationChannel, fadeOut: 0.12);
     if (_pendingPeriodAchievement != null) {
       unlockedAchievement.value = _pendingPeriodAchievement;
       _pendingPeriodAchievement = null;
@@ -702,10 +736,12 @@ class HubGame extends FlameGame
     _graduateAfterPeriodBanner = false;
     if (shouldGraduate) {
       _startGraduationCutscene();
-      unawaited(_audio?.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.4));
+      if (unlockedAchievement.value == null) {
+        unawaited(_audio?.crossfadeMusic(_kGraduationMusic, volume: 0.56, fadeIn: 1.4));
+      }
     } else {
       _celebrateNearbyNpcs();
-      unawaited(_audio?.crossfadeMusic(_kHubMusic, volume: 0.50, fadeIn: 1.6));
+      _restoreBackgroundMusicIfIdle();
     }
   }
 
@@ -764,6 +800,7 @@ class HubGame extends FlameGame
   @override
   void onRemove() {
     progression.removeListener(_onProgression);
+    unlockedAchievement.removeListener(_onUnlockedAchievementChanged);
     if (!_skipSaveOnRemove) {
       unawaited(savePlayerPosition());
       unawaited(time.save());
@@ -1047,18 +1084,8 @@ class HubGame extends FlameGame
     _npcArrivalStartCam = camera.viewfinder.position.clone();
     camera.stop();
 
-    unawaited(
-      _audio
-          ?.load(
-            sfx: const {},
-            streams: const [_kNpcArrivalFanfare],
-          )
-          .then((_) {
-            _audio?.playChannel('_npc_arrival_fanfare', _kNpcArrivalFanfare, volume: 0.72, music: true);
-          }),
-    );
-
     npcArrival.value = info;
+    _playCelebrationMusic(_kNpcArrivalFanfare, volume: 0.72);
   }
 
   void updateNpcArrivalCamera(double t, Vector2 targetWorldPos) {
@@ -1097,7 +1124,7 @@ class HubGame extends FlameGame
     camera.viewfinder.position = player.position.clone();
     camera.follow(player);
     npcArrival.value = null;
-    unawaited(_audio?.crossfadeMusic(_kHubMusic, volume: 0.50, fadeIn: 1.2));
+    _restoreBackgroundMusicIfIdle();
   }
 
   void _refreshNav() {
