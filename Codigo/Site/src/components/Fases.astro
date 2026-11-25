@@ -74,10 +74,12 @@ const fases = [
     medalha: { img: 'periodo-4', nome: '4º Período Concluído' },
   },
 ];
+// Seta em pixel (aponta para a direita; a anterior é espelhada no CSS)
+const seta = 'M0 0h2v1H0zM1 1h2v1H1zM2 2h2v1H2zM3 3h2v1H3zM4 4h2v2H4zM3 6h2v1H3zM2 7h2v1H2zM1 8h2v1H1zM0 9h2v1H0z';
 ---
 <section class="biomas" id="mundo" aria-labelledby="fases-titulo">
   <h2 id="fases-titulo" class="sr-only">As fases: uma estrutura de dados, um professor e um chefe por fase</h2>
-  <div class="trilho" data-trilho>
+  <div class="trilho" data-trilho tabindex="0" aria-label="Fases: role para os lados ou use as setas">
     {fases.map((f) => (
       <article class={`bioma tom-${f.tom}`} aria-labelledby={`fase-${f.id}`} data-bioma style={`--foco: ${f.foco}`}>
         {f.camadas.map((src, j) => (
@@ -137,8 +139,17 @@ const fases = [
       </article>
     ))}
   </div>
-  <div class="progresso" aria-hidden="true">
-    {fases.map(() => <span class="segmento" data-segmento></span>)}
+  {/* Navegação do carrossel (só no desktop, ligada pelo JS): setas em volta da barra de vida do chefe */}
+  <div class="navegacao" data-navegacao hidden>
+    <button class="seta anterior" type="button" data-seta="-1" aria-label="Fase anterior">
+      <svg viewBox="0 0 6 10" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d={seta} /></svg>
+    </button>
+    <div class="progresso" aria-hidden="true">
+      {fases.map(() => <span class="segmento" data-segmento></span>)}
+    </div>
+    <button class="seta" type="button" data-seta="1" aria-label="Próxima fase">
+      <svg viewBox="0 0 6 10" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d={seta} /></svg>
+    </button>
   </div>
 </section>
 
@@ -156,6 +167,12 @@ const fases = [
     padding: 6rem clamp(1.25rem, 5vw, 5rem) clamp(2.5rem, 7vh, 4.5rem);
     isolation: isolate;
   }
+  /* As camadas de fundo não ocupam célula do grid: sem isto, cada <picture> vira uma célula vazia
+     e, como cada fase tem um número diferente de camadas, a placa e a ficha caíam em linhas e
+     colunas diferentes de fase para fase. */
+  .bioma > picture { position: absolute; inset: 0; }
+  .placa { grid-column: 1; grid-row: 1; }
+  .ficha { grid-column: 2; grid-row: 1; }
   .fundo {
     position: absolute;
     inset: 0;
@@ -284,25 +301,60 @@ const fases = [
     :global(.feixe.aceso) .raio::before, :global(.feixe.aceso) .raio::after { animation: none; }
   }
 
-  /* Desktop: a travessia horizontal fixada (o JS liga a classe) */
-  :global(.horizontal) .trilho { flex-direction: row; width: max-content; height: 100svh; }
-  :global(.horizontal) .bioma { width: 100vw; height: 100svh; flex: none; }
-  :global(.horizontal) .fundo { width: 114%; max-width: none; left: -7%; }
+  /* Desktop: carrossel horizontal nativo (overflow-x + scroll-snap). Ele só anda com gesto
+     horizontal, arraste, setas ou teclado; a rolagem vertical passa direto para a página. */
+  @media (min-width: 900px) {
+    .trilho {
+      flex-direction: row;
+      height: 100svh;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .trilho::-webkit-scrollbar { display: none; }
+    .trilho:focus-visible { outline-offset: -6px; }
+    .bioma { flex: 0 0 100%; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+    .fundo { width: 114%; max-width: none; left: -7%; }
+    :global(.arrastando) .trilho { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+  }
 
-  /* Progresso da travessia: a barra segmentada da vida do chefe, só no desktop fixado */
-  .progresso { display: none; }
-  :global(.horizontal) .progresso {
-    position: absolute;
-    top: 2rem;
-    left: 50%;
-    translate: -50% 0;
+  /* Navegação: as setas em volta da barra segmentada da vida do chefe, só no desktop */
+  .navegacao { display: none; }
+  @media (min-width: 900px) {
+    .navegacao:not([hidden]) {
+      position: absolute;
+      top: 2rem;
+      left: 50%;
+      translate: -50% 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      z-index: 2;
+    }
+  }
+  .seta {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--color-papel);
+    background: rgb(7 2 13 / 0.82);
+    border: 2px solid var(--color-noite-2);
+    transition: border-color 160ms var(--ease-saida), color 160ms var(--ease-saida);
+  }
+  .seta svg { width: 12px; height: 20px; fill: currentColor; }
+  .anterior svg { scale: -1 1; }
+  .seta:hover:not(:disabled) { color: var(--color-runa); border-color: var(--color-runa); }
+  .seta:disabled { opacity: 0.4; cursor: default; }
+  .progresso {
     display: grid;
     grid-template-columns: repeat(4, clamp(3rem, 6vw, 5.5rem));
     gap: 4px;
     padding: 4px;
     background: var(--color-tinta);
     border: 2px solid var(--color-noite-2);
-    z-index: 2;
   }
   /* Cada segmento enche da esquerda para a direita conforme a rolagem (--cheio, 0 a 1, posto pelo JS) */
   .segmento { position: relative; height: 10px; background: var(--color-noite-2); overflow: hidden; }
@@ -331,6 +383,7 @@ const fases = [
   }
   @media (max-width: 899px) {
     .bioma { grid-template-columns: 1fr; align-content: end; padding-top: 40svh; }
+    .ficha { grid-column: 1; grid-row: 2; }
     .bioma::after { background: linear-gradient(to top, rgb(7 2 13 / 0.96) 0%, rgb(7 2 13 / 0.82) 55%, rgb(7 2 13 / 0) 80%); }
     .ficha { justify-self: stretch; max-width: none; }
     .ficha, .placa { min-width: 0; }
