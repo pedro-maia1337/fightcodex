@@ -87,17 +87,21 @@ class HubGame extends FlameGame
     this.onEndingCredits,
     this.quizRepository = const QuizRepository(),
     this.perfilRepository = const PerfilRepository(),
+    this.conquistaRepository = const ConquistaRepository(),
     ProgressionService? progression,
     this.playIntroCutscene = false,
     this.playGraduationCutscene = false,
     this.completedPeriod,
-  }) : progression = progression ?? ProgressionService.instance;
+  }) : progression = progression ?? ProgressionService.instance {
+    unlockedAchievement.addListener(_onUnlockedAchievementChanged);
+  }
 
   final void Function(DialogAction action)? onDialogAction;
   final VoidCallback? onReturnToMenu;
   final VoidCallback? onEndingCredits;
   final QuizRepository quizRepository;
   final PerfilRepository perfilRepository;
+  final ConquistaRepository conquistaRepository;
   final ProgressionService progression;
   final bool playIntroCutscene;
   final bool playGraduationCutscene;
@@ -186,10 +190,11 @@ class HubGame extends FlameGame
   /// Task interna (`type="task"`) próxima ao jogador dentro de um prédio (habilita o botão de coleta).
   final ValueNotifier<HubQuest?> nearIndoorTask = ValueNotifier(null);
 
-  /// Verdadeiro quando o jogador está próximo ao objeto `type="egg"` na Biblioteca (habilita o botão do easter egg).
+  /// Verdadeiro quando o jogador está próximo a um objeto `type="egg"` ainda não desbloqueado na interna atual.
   final ValueNotifier<bool> nearIndoorEgg = ValueNotifier(false);
 
-  bool _claudeEasterEggUnlocked = false;
+  final Set<String> _unlockedEasterEggIds = {};
+  final List<Conquista> _pendingUnlockedAchievements = [];
 
   final List<IndoorTaskSpot> _indoorTaskSpots = [];
 
@@ -519,7 +524,9 @@ class HubGame extends FlameGame
     world.add(_lightingComponent!);
 
     progression.addListener(_onProgression);
-    unlockedAchievement.addListener(_onUnlockedAchievementChanged);
+    unlockedAchievement
+      ..removeListener(_onUnlockedAchievementChanged)
+      ..addListener(_onUnlockedAchievementChanged);
     _audio = GameAudio(prefix: 'assets/hub/audio/');
     final periodInfo = completedPeriod == null ? null : kPeriodCompletionByNumber[completedPeriod];
     final bgm = playGraduationCutscene ? _kGraduationMusic : _kHubMusic;
@@ -587,7 +594,16 @@ class HubGame extends FlameGame
   bool get _hasActiveCelebration =>
       periodBanner.value != null ||
       unlockedAchievement.value != null ||
+      _pendingUnlockedAchievements.isNotEmpty ||
       npcArrival.value != null;
+
+  void _enqueueUnlockedAchievement(Conquista conquista) {
+    if (unlockedAchievement.value == null) {
+      unlockedAchievement.value = conquista;
+    } else {
+      _pendingUnlockedAchievements.add(conquista);
+    }
+  }
 
   void _playCelebrationMusic(String file, {double volume = 0.72}) {
     final audio = _audio;
@@ -615,6 +631,13 @@ class HubGame extends FlameGame
   void _onUnlockedAchievementChanged() {
     if (unlockedAchievement.value != null) {
       _playCelebrationMusic(_kAchievementFanfare, volume: 0.72);
+    } else if (_pendingUnlockedAchievements.isNotEmpty) {
+      final next = _pendingUnlockedAchievements.removeAt(0);
+      scheduleMicrotask(() {
+        if (unlockedAchievement.value == null) {
+          unlockedAchievement.value = next;
+        }
+      });
     } else {
       _restoreBackgroundMusicIfIdle();
     }
@@ -639,9 +662,16 @@ class HubGame extends FlameGame
     if (completedQuests >= 5) await repo.unlock('c2000002-7d3b-4e91-8a52-6c0f9e2b4d02');
     if (completedQuests >= 10) await repo.unlock('c2000003-7d3b-4e91-8a52-6c0f9e2b4d03');
     final all = await repo.findAll(includeLockedSecrets: true);
-    _claudeEasterEggUnlocked = all.any(
-      (c) => c.id == kClaudeEasterEggAchievementId && c.desbloqueada,
-    );
+    _unlockedEasterEggIds
+      ..clear()
+      ..addAll(
+        all
+            .where((c) => kSecretEasterEggAchievementIds.contains(c.id) && c.desbloqueada)
+            .map((c) => c.id),
+      );
+    if (_unlockedEasterEggIds.containsAll(kSecretEasterEggAchievementIds)) {
+      await repo.unlock(kAllEasterEggsAchievementId);
+    }
   }
 
   static String? _phaseIdForProfessor(String npcName) => switch (npcName) {
@@ -1371,10 +1401,12 @@ class HubGame extends FlameGame
         nearIndoorTask.value = closestTask;
       }
 
-      final inBiblioteca = currentIndoorBuilding.value?.id == 'biblioteca';
+      final buildingId = currentIndoorBuilding.value?.id;
+      final eggAchievementId =
+          buildingId == null ? null : kIndoorEasterEggAchievementByBuildingId[buildingId];
       final eggZones = mapData?.eggZones ?? const <Rect>[];
-      final nearEgg = inBiblioteca &&
-          !_claudeEasterEggUnlocked &&
+      final nearEgg = eggAchievementId != null &&
+          !_unlockedEasterEggIds.contains(eggAchievementId) &&
           eggZones.any((z) => z.inflate(24).overlaps(mapFeet));
       if (nearIndoorEgg.value != nearEgg) {
         nearIndoorEgg.value = nearEgg;
@@ -1514,23 +1546,42 @@ class HubGame extends FlameGame
     _trackActiveQuestRoute();
   }
 
-  /// Desbloqueia a conquista secreta "Conquista Claude" ao clicar no easter egg da Biblioteca.
+  /// Desbloqueia a conquista secreta do easter egg da interna atual (`biblioteca`,
+  /// `espo`, `dce` ou `predio_84`) e, ao encontrar todas as 4, enfileira a
+  /// conquista 5 ([kAllEasterEggsAchievementId]) para iniciar somente após o
+  /// término da animação da conquista recém-encontrada.
   Future<void> triggerIndoorEasterEgg() async {
+    final buildingId = currentIndoorBuilding.value?.id;
+    final eggAchievementId =
+        buildingId == null ? null : kIndoorEasterEggAchievementByBuildingId[buildingId];
     if (!isIndoor ||
-        currentIndoorBuilding.value?.id != 'biblioteca' ||
-        _claudeEasterEggUnlocked) {
+        eggAchievementId == null ||
+        _unlockedEasterEggIds.contains(eggAchievementId)) {
       return;
     }
-    _claudeEasterEggUnlocked = true;
+    _unlockedEasterEggIds.add(eggAchievementId);
     nearIndoorEgg.value = false;
     UiSounds.instance.play(UiSound.confirm);
-    final unlocked = await const ConquistaRepository().unlock(
-      kClaudeEasterEggAchievementId,
-    );
+    final repo = conquistaRepository;
+    final unlocked = await repo.unlock(eggAchievementId);
     if (unlocked != null) {
-      unlockedAchievement.value = unlocked;
-      await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
+      _enqueueUnlockedAchievement(unlocked);
     }
+    final all = await repo.findAll(includeLockedSecrets: true);
+    _unlockedEasterEggIds
+      ..clear()
+      ..addAll(
+        all
+            .where((c) => kSecretEasterEggAchievementIds.contains(c.id) && c.desbloqueada)
+            .map((c) => c.id),
+      );
+    if (_unlockedEasterEggIds.containsAll(kSecretEasterEggAchievementIds)) {
+      final masterUnlocked = await repo.unlock(kAllEasterEggsAchievementId);
+      if (masterUnlocked != null) {
+        _enqueueUnlockedAchievement(masterUnlocked);
+      }
+    }
+    await SaveSlotService.instance.syncActiveSummaryFromState(clock: time);
   }
 
   /// Seleciona os NPCs que estão atualmente **dentro** de [building] (pela rotina
@@ -1718,7 +1769,7 @@ class HubGame extends FlameGame
           break;
         }
       }
-      // Caso a sala seja muito compacta (ex.: Santander), reduz espaçamento mínimo para preencher.
+      // Caso a sala seja muito compacta (ex.: Banco), reduz espaçamento mínimo para preencher.
       if (chosenKeys.length < count) {
         for (final candidateKey in pool) {
           if (chosenKeys.length >= count) break;

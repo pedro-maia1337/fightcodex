@@ -1,5 +1,5 @@
 // Celular interativo do hub (tecla E): desliza de baixo para o canto inferior
-// direito estilo GTA V, com Loja (espadas/poções), Mapa e anúncio do Santander.
+// direito estilo GTA V, com Loja (espadas/poções), Mapa e apps acadêmicos.
 
 import 'dart:math' as math;
 
@@ -261,7 +261,7 @@ class _PhoneBody extends StatelessWidget {
             hoverColor: const Color(0xFF4DB6AC),
             onTap: onTapMap,
           ),
-          // Cobre o espaço inferior (onde ficava o Santander na imagem base) com a grade COMP + ELAS++
+          // Cobre o espaço inferior da imagem base com a grade COMP + ELAS++
           Positioned(
             left: screenLeft,
             top: height * 0.525,

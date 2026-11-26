@@ -17,7 +17,7 @@ const List<HubPlace> kHubPlaces = [
   HubPlace('DCE', 37, -7.5),
   HubPlace('PRÉDIO 41', -15, -6),
   HubPlace('POSTO', -11, 13),
-  HubPlace('SANTANDER', -20.5, 31),
+  HubPlace('BANCO', -20.5, 31),
   HubPlace('PRÉDIO 43', -4, 30),
 ];
 

@@ -264,7 +264,7 @@ const Map<String, NpcDialogScript> kNpcDialogs = {
     speaker: 'PEDRO ITALO',
     role: 'ALUNO DE CIÊNCIA DA COMPUTAÇÃO',
     portrait: 'assets/hub/npcs/pedro_italo/pedro_italo_portrait.png',
-    text: 'E aí! Eu sou o Pedro Italo. Tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
+    text: 'E aí! Eu sou o Pedro Italo. Tô rodando o campus inteiro hoje entre o Banco, o Prédio 43 e o DCE.',
     options: [DialogOption('Até mais, Pedro Italo!', DialogAction.close)],
   ),
   'Rafael Jardim': NpcDialogScript(

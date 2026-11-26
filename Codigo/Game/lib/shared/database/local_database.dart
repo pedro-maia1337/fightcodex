@@ -54,6 +54,7 @@ const List<String> kMigrations = [
   'V42__update_student_full_names.sql',
   'V43__insert_matheus_magalhaes_and_yasmin_torres.sql',
   'V44__insert_conquista_easter_claude.sql',
+  'V45__insert_new_easter_egg_achievements.sql',
 ];
 
 const String _kMigrationsDir = 'assets/database/migrations/';

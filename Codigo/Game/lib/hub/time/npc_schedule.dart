@@ -73,7 +73,7 @@ const Set<String> kEnterableBuildingLabels = {
   'PRÉDIO 84',
   'PRÉDIO 34',
   'PRÉDIO 43',
-  'SANTANDER',
+  'BANCO',
 };
 
 const Set<String> kScheduleProfessorNames = {
@@ -275,7 +275,7 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(9 * _h, place: 'PRÉDIO 41', dx: 3, dy: 0, activity: 'em aula prática', state: NpcActivity.study),
     NpcStop(12 * _h, place: 'POSTO', dx: 3, dy: 0, activity: 'almoçando no posto', state: NpcActivity.eat),
     NpcStop(14 * _h, place: 'PRÉDIO 34', dx: 4, dy: 0, activity: 'montando apresentação', state: NpcActivity.study),
-    NpcStop(18 * _h + 30, place: 'SANTANDER', dx: 2, dy: 0, activity: 'resolvendo pendências', state: NpcActivity.wander, indoor: true),
+    NpcStop(18 * _h + 30, place: 'BANCO', dx: 2, dy: 0, activity: 'resolvendo pendências', state: NpcActivity.wander, indoor: true),
   ]),
   'Mateus Procopio': NpcSchedule([
     NpcStop(7 * _h, activity: 'tomando café no posto', state: NpcActivity.eat),
@@ -285,14 +285,14 @@ const Map<String, NpcSchedule> kNpcSchedules = {
     NpcStop(18 * _h, place: 'DCE', dx: 0, dy: 4, activity: 'resenha de fim de tarde', state: NpcActivity.chat),
   ]),
   'Pedro Augusto': NpcSchedule([
-    NpcStop(7 * _h, activity: 'chegando perto do Santander', state: NpcActivity.wander),
+    NpcStop(7 * _h, activity: 'chegando perto do Banco', state: NpcActivity.wander),
     NpcStop(9 * _h + 30, place: 'PRÉDIO 41', dx: 0, dy: -2, activity: 'em aula de estruturas de dados', state: NpcActivity.study),
     NpcStop(12 * _h + 15, place: 'CANTINA', dx: -3, dy: 2, activity: 'lanchando na cantina', state: NpcActivity.eat),
     NpcStop(14 * _h + 30, place: 'PRÉDIO 34', dx: 2, dy: -2, activity: 'programando no laboratório', state: NpcActivity.study),
     NpcStop(18 * _h, place: 'DCE', dx: 4, dy: 2, activity: 'trocando ideia no DCE', state: NpcActivity.chat),
   ]),
   'Pedro Italo': NpcSchedule([
-    NpcStop(7 * _h, activity: 'passando no Santander', state: NpcActivity.wander),
+    NpcStop(7 * _h, activity: 'passando no Banco', state: NpcActivity.wander),
     NpcStop(9 * _h, place: 'PRÉDIO 43', dx: 2, dy: 3, activity: 'estudando algoritmos', state: NpcActivity.study),
     NpcStop(12 * _h, place: 'POSTO', dx: 1, dy: 3, activity: 'almoçando no posto', state: NpcActivity.eat),
     NpcStop(14 * _h, place: 'BIBLIOTECA', dx: -1, dy: 3, activity: 'lendo apostila', state: NpcActivity.study),
