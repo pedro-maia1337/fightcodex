@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="216">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="1" nextlayerid="9" nextobjectid="218">
  <tileset firstgid="1" name="teste2" tilewidth="32" tileheight="32" tilecount="90" columns="15">
   <image source="assetsPuc/tiles/Free/Tiles/BasicTiles.png" width="480" height="192"/>
  </tileset>
@@ -38,9 +38,6 @@
  </tileset>
  <tileset firstgid="90863" name="espo" tilewidth="2688" tileheight="1596" tilecount="1" columns="1">
   <image source="assetsPuc/espo.png" width="2688" height="1596"/>
- </tileset>
- <tileset firstgid="90864" name="san" tilewidth="600" tileheight="448" tilecount="1" columns="1">
-  <image source="assetsPuc/san.png" width="600" height="448"/>
  </tileset>
  <tileset firstgid="90865" name="te" tilewidth="1376" tileheight="768" tilecount="1" columns="1">
   <image source="assetsPuc/teatro.png" width="1376" height="768"/>
@@ -90,6 +87,7 @@
  <tileset firstgid="90880" name="predioGalpaoB" tilewidth="1200" tileheight="896" tilecount="1" columns="1">
   <image source="assetsPuc/galpB.png" width="1200" height="896"/>
  </tileset>
+ <tileset firstgid="90881" source="assetsPuc/bank.tsx"/>
  <layer id="1" name="Camada de Blocos 1" width="30" height="20">
   <data encoding="csv">
    <chunk x="48" y="-112" width="16" height="16">
@@ -6433,7 +6431,8 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </chunk>
-   <chunk x="-48" y="16" width="16" height="16">
+   <chunk x="-48" y="32" width="16" height="16">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,90881,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -6448,8 +6447,7 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,90864
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </chunk>
    <chunk x="32" y="16" width="16" height="16">
 0,0,0,0,37705,38059,0,0,0,0,0,0,37883,0,0,0,
@@ -7173,7 +7171,7 @@
 </chunk>
   </data>
  </layer>
- <objectgroup id="3" name="Camada de Objetos 1" visible="0" locked="1"/>
+ <objectgroup id="3" name="Camada de Objetos 1" locked="1"/>
  <objectgroup id="8" name="Camada de Objetos 2" tintcolor="#00ff00">
   <object id="1" name="25" type="building" x="-1198" y="1696" width="516" height="1274"/>
   <object id="2" name="25" type="building" x="-2060" y="1698" width="516" height="1274"/>
@@ -7344,6 +7342,7 @@
   <object id="213" type="building" x="2466.67" y="4054.55" width="181.818" height="36.3636"/>
   <object id="214" type="building" x="2845.45" y="4096.97" width="163.636" height="30.303"/>
   <object id="215" type="building" x="5251.52" y="2339.39" width="33.3333" height="251.515"/>
+  <object id="216" type="building" x="-976" y="564" width="562" height="394"/>
  </objectgroup>
  <layer id="5" name="Camada de Blocos 3" width="30" height="20" locked="1" offsetx="11" offsety="45">
   <data encoding="csv">

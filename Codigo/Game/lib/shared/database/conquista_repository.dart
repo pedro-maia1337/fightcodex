@@ -2,6 +2,32 @@ import 'local_database.dart';
 import 'sync_pendente_repository.dart';
 
 const String kClaudeEasterEggAchievementId = 'c3000001-7d3b-4e91-8a52-6c0f9e2b4d01';
+const String kHeroEasterEggAchievementId = 'c3000002-7d3b-4e91-8a52-6c0f9e2b4d02';
+const String kSinucaEasterEggAchievementId = 'c3000003-7d3b-4e91-8a52-6c0f9e2b4d03';
+const String kSistemasEasterEggAchievementId = 'c3000004-7d3b-4e91-8a52-6c0f9e2b4d04';
+const String kAllEasterEggsAchievementId = 'c3000005-7d3b-4e91-8a52-6c0f9e2b4d05';
+
+/// Mapa de `HubBuilding.id` para a conquista secreta (`type="egg"`) daquela interna.
+const Map<String, String> kIndoorEasterEggAchievementByBuildingId = {
+  'biblioteca': kClaudeEasterEggAchievementId,
+  'espo': kHeroEasterEggAchievementId,
+  'dce': kSinucaEasterEggAchievementId,
+  'predio_84': kSistemasEasterEggAchievementId,
+};
+
+const Set<String> kSecretEasterEggAchievementIds = {
+  kClaudeEasterEggAchievementId,
+  kHeroEasterEggAchievementId,
+  kSinucaEasterEggAchievementId,
+  kSistemasEasterEggAchievementId,
+};
+
+const Set<String> kSecretEasterEggLogos = {
+  'assets/achievements/conquista_easter.png',
+  'assets/achievements/conquista_easter_2.png',
+  'assets/achievements/conquista_easter_3.png',
+  'assets/achievements/conquista_easter4.png',
+};
 
 class Conquista {
   const Conquista({
@@ -32,10 +58,11 @@ class Conquista {
 
   bool get desbloqueada => data != null;
 
-  /// Conquista secreta (easter egg): não aparece listada antes de ser desbloqueada.
+  /// Conquista secreta (easter egg individual): não aparece listada antes de ser desbloqueada.
+  /// A conquista 5 ([kAllEasterEggsAchievementId]) aparece listada normalmente como bloqueada.
   bool get isSecretEasterEgg =>
-      id == kClaudeEasterEggAchievementId ||
-      logo == 'assets/achievements/conquista_easter.png';
+      kSecretEasterEggAchievementIds.contains(id) ||
+      (logo != null && kSecretEasterEggLogos.contains(logo));
 }
 
 class ConquistaRepository {

@@ -1179,7 +1179,7 @@ class NpcComponent extends SpriteAnimationComponent with HasGameReference<HubGam
           'Quadra liberada hoje!',
           'Alongando antes de voltar pro lab.',
         ],
-      'SANTANDER' => const [
+      'BANCO' => const [
           'Resolvendo a carteirinha rapidinho.',
           'Fila andando bem hoje!',
           'Já volto para a sala de aula.',

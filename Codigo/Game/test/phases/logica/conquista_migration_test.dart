@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linked_list_first_phase/hub/hub_game.dart';
+import 'package:linked_list_first_phase/hub/indoor/hub_buildings.dart';
 import 'package:linked_list_first_phase/phases/logica/logica_phase.dart';
 import 'package:linked_list_first_phase/shared/database/conquista_repository.dart';
 import 'package:linked_list_first_phase/shared/database/local_database.dart';
@@ -62,23 +64,58 @@ void main() {
 
     final repo = ConquistaRepository(LocalDatabase.withDatabase(db));
     final beforeUnlock = await repo.findAll();
+    for (final secretId in kSecretEasterEggAchievementIds) {
+      expect(
+        beforeUnlock.any((c) => c.id == secretId),
+        isFalse,
+        reason: 'Easter egg secreto $secretId não deve aparecer listado antes de ser desbloqueado',
+      );
+    }
     expect(
-      beforeUnlock.any((c) => c.id == kClaudeEasterEggAchievementId),
-      isFalse,
-      reason: 'Conquista Claude não deve aparecer listada antes de ser desbloqueada',
+      beforeUnlock.any((c) => c.id == kAllEasterEggsAchievementId && !c.desbloqueada),
+      isTrue,
+      reason: 'A conquista 5 deve aparecer listada como bloqueada no mural',
     );
 
-    final unlocked = await repo.unlock(kClaudeEasterEggAchievementId);
-    expect(unlocked, isNotNull);
-    expect(unlocked!.nome, 'Conquista Claude');
-    expect(unlocked.logo, 'assets/achievements/conquista_easter.png');
-    expect(unlocked.desbloqueada, isTrue);
+    final game = HubGame(conquistaRepository: repo);
+    final buildingIds = ['biblioteca', 'espo', 'dce', 'predio_84'];
+    for (var i = 0; i < buildingIds.length; i++) {
+      final bId = buildingIds[i];
+      game.currentIndoorBuilding.value = kHubBuildings.firstWhere((b) => b.id == bId);
+      await game.triggerIndoorEasterEgg();
+
+      final expectedId = kIndoorEasterEggAchievementByBuildingId[bId]!;
+      expect(game.unlockedAchievement.value?.id, expectedId);
+
+      if (i < buildingIds.length - 1) {
+        // Conclui a animação da conquista atual; ainda não deve disparar a conquista 5.
+        game.unlockedAchievement.value = null;
+        await Future<void>.delayed(Duration.zero);
+        expect(game.unlockedAchievement.value, isNull);
+      } else {
+        // No 4º (último) easter egg, a animação atual ainda é a do 4º;
+        // somente quando ela termina (volta a null) a animação da conquista 5 entra.
+        expect(game.unlockedAchievement.value?.id, kSistemasEasterEggAchievementId);
+        expect(game.unlockedAchievement.value?.logo, 'assets/achievements/conquista_easter4.png');
+        game.unlockedAchievement.value = null;
+        await Future<void>.delayed(Duration.zero);
+        expect(game.unlockedAchievement.value?.id, kAllEasterEggsAchievementId);
+        expect(game.unlockedAchievement.value?.logo, 'assets/achievements/conquista_easter_5.png');
+      }
+    }
 
     final afterUnlock = await repo.findAll();
+    for (final secretId in kSecretEasterEggAchievementIds) {
+      expect(
+        afterUnlock.any((c) => c.id == secretId && c.desbloqueada),
+        isTrue,
+        reason: 'Easter egg $secretId deve aparecer listado após desbloqueado',
+      );
+    }
     expect(
-      afterUnlock.any((c) => c.id == kClaudeEasterEggAchievementId && c.desbloqueada),
+      afterUnlock.any((c) => c.id == kAllEasterEggsAchievementId && c.desbloqueada),
       isTrue,
-      reason: 'Conquista Claude deve aparecer listada normalmente após desbloqueada',
+      reason: 'A conquista 5 deve estar desbloqueada após encontrar todos os 4 easter eggs',
     );
   });
 }

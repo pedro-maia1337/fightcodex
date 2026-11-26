@@ -265,7 +265,7 @@ const Map<String, NpcContextLines> kStudentContextLines = {
   ),
   'Pedro Italo': NpcContextLines(
     lines: [
-      'E aí! Eu sou o Pedro Italo — tô rodando o campus inteiro hoje entre o Santander, o Prédio 43 e o DCE.',
+      'E aí! Eu sou o Pedro Italo — tô rodando o campus inteiro hoje entre o Banco, o Prédio 43 e o DCE.',
       'Gosto de ler a apostila com calma na biblioteca antes de ir pro quiz.',
       'Cada professor tem um estilo diferente de aula — vale muito assistir todas!',
       'No fim do dia o pessoal todo acaba se encontrando perto do DCE.',
@@ -538,7 +538,7 @@ const Map<String, String> _kGenericStudentByPlace = {
   'DCE': 'Vim pro DCE dar uma descansada e trocar ideia com o pessoal.',
   'POSTO': 'Pausa rápida aqui no Posto pra almoçar e recarregar as energias.',
   'ESTACIONAMENTO': 'Passando pelo estacionamento agora — dia corrido no campus!',
-  'SANTANDER': 'Resolvi passar aqui perto do Santander entre uma aula e outra.',
+  'BANCO': 'Resolvi passar aqui perto do Banco entre uma aula e outra.',
 };
 
 const Map<String, String> _kGenericStudentBarksByPlace = {
@@ -550,7 +550,7 @@ const Map<String, String> _kGenericStudentBarksByPlace = {
   'DCE': 'Resenha no DCE!',
   'POSTO': 'Almoço merecido!',
   'ESTACIONAMENTO': 'Dia corrido...',
-  'SANTANDER': 'Só resolvendo algo!',
+  'BANCO': 'Só resolvendo algo!',
 };
 
 const Map<HubPeriod, String> _kGenericStudentBarksByPeriod = {
@@ -718,9 +718,9 @@ String _indoorStudyLineFor(String buildingLabel, int turn) {
         'Entrei aqui no DCE pra dar uma revisada na matéria e trocar ideia com a turma!',
         'Tô aqui dentro do DCE estudando um pouco entre uma aula e outra.',
       ],
-    'SANTANDER' => const [
-        'Vim aqui dentro do Santander resolver uma pendência rápida antes de voltar a estudar!',
-        'Passadinha rápida no Santander — daqui a pouco já volto pra sala de aula.',
+    'BANCO' => const [
+        'Vim aqui dentro do Banco resolver uma pendência rápida antes de voltar a estudar!',
+        'Passadinha rápida no Banco — daqui a pouco já volto pra sala de aula.',
       ],
     'COMPLEXO ESPORTIVO' => const [
         'Vim aqui no Complexo Esportivo dar uma pausa dos códigos e recarregar as energias pros estudos!',

@@ -87,9 +87,9 @@ const List<HubBuilding> kHubBuildings = [
     tmxAssetPath: 'assets/hub/Intern/Sala43.tmx',
   ),
   HubBuilding(
-    id: 'santander',
-    tilesetName: 'san',
-    label: 'SANTANDER',
+    id: 'bank',
+    tilesetName: 'bank',
+    label: 'BANCO',
     tmxAssetPath: 'assets/hub/Intern/san.tmx',
   ),
 ];

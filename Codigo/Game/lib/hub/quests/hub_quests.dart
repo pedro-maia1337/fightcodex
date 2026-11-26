@@ -300,15 +300,15 @@ const List<HubQuest> kHubQuests = [
     itemName: 'Crachá da PUC',
     itemIcon: 'assets/hub/items/cracha.png',
     giver: 'Daniel Alves',
-    pickupPlace: 'SANTANDER',
+    pickupPlace: 'BANCO',
     target: 'Daniel Lacerda',
     reward: 5,
     offerText:
-        'O Daniel Lacerda derrubou o crachá dele lá perto do Santander! '
+        'O Daniel Lacerda derrubou o crachá dele lá perto do Banco! '
         'Consegue pegar lá e devolver pro meu xará? Te dou 5 moedas!',
     acceptLabel: 'Aceitar missão (+5 moedas)',
     deliveryText:
-        'Nossa, ainda bem que vocês acharam meu crachá no Santander! Sem ele eu '
+        'Nossa, ainda bem que vocês acharam meu crachá no Banco! Sem ele eu '
         'nem passava na catraca — toma essas 5 moedas!',
     deliverLabel: 'Entregar crachá (+5 moedas)',
   ),
