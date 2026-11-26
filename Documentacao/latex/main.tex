@@ -312,44 +312,7 @@ tudo é gravado primeiro no SQLite local e enviado depois, quando há conta e co
 
 \begin{figure}[H]
 \centering
-\resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[
-  font=\small,
-  box/.style={draw=black,fill=white,align=center,inner sep=5pt,minimum height=0.9cm},
-  grp/.style={draw=black,fill=white,inner sep=8pt},
-  db/.style={cylinder,shape border rotate=90,aspect=0.18,draw=black,fill=white,align=center,minimum width=2.1cm,minimum height=1.2cm},
-  arr/.style={-{Latex[length=2.4mm]},thick,black},
-  fcdash/.style={-{Latex[length=2.4mm]},thick,dashed,black}
-]
-  \node[box] (menu) {Menus\\\scriptsize menu/, settings/, sobre/};
-  \node[box,right=0.35cm of menu] (hub) {Hub (campus)\\\scriptsize hub/};
-  \node[box,right=0.35cm of hub] (fases) {Fases\\\scriptsize phases/<id>/};
-  \node[box,below=0.45cm of hub,minimum width=7.6cm] (shared) {Compartilhado (\texttt{shared/}): Player, HUD, FX, física, áudio,\\ progressão, conquistas, save, banco local, sincronização};
-  \begin{scope}[on background layer]
-    \node[grp,fit=(menu)(hub)(fases)(shared),label={[black,font=\bfseries]above:{Jogo: Flutter + Flame (Dart)}}] (game) {};
-  \end{scope}
-
-  \node[db,below left=1.0cm and -1.2cm of shared] (sqlite) {SQLite\\\scriptsize local};
-  \node[box,below right=1.0cm and -1.6cm of shared] (prefs) {shared\_preferences\\\scriptsize áudio, teclas, relógio};
-
-  \node[box,right=2.2cm of fases,yshift=-0.7cm] (api) {API REST\\Spring Boot\\\scriptsize auth, player, fase, progresso,\\\scriptsize resposta, conquista, inventário,\\\scriptsize item, save-slot};
-  \node[db,below=1.0cm of api] (pg) {PostgreSQL\\\scriptsize Flyway};
-  \begin{scope}[on background layer]
-    \node[grp,fit=(api)(pg),label={[black,font=\bfseries]above:{Docker Compose}}] (dc) {};
-  \end{scope}
-
-  \node[box,below=1.4cm of sqlite,xshift=2.2cm] (ia) {IA (Python)\\\scriptsize simulador \(\to\) dataset \(\to\) CART};
-  \node[box,right=0.6cm of ia] (cart) {\texttt{arvore\_cart.json}\\\scriptsize asset da fase Árvore};
-  \node[box,right=1.4cm of cart] (site) {Site Astro\\\scriptsize página estática};
-
-  \draw[arr] (shared) -- (sqlite);
-  \draw[arr] (shared) -- (prefs);
-  \draw[arr] (game.east) -- node[above,font=\scriptsize,align=center]{HTTPS + JWT\\fila offline} (api.west);
-  \draw[arr] (api) -- (pg);
-  \draw[arr] (ia) -- (cart);
-  \draw[fcdash] (cart.north) |- ($(fases.south)+(0,-0.12)$);
-  \draw[fcdash] (site.north) |- node[pos=0.25,right,font=\scriptsize]{download} (dc.south west);
-\end{tikzpicture}}
+\includegraphics[width=\linewidth]{figuras/visao_componentes.png}
 \caption{Arquitetura geral da solução}
 \label{fig:arq}
 \end{figure}
