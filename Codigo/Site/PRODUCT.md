@@ -13,7 +13,7 @@ Astro + Tailwind CSS, with GSAP (ScrollTrigger) for scroll animation. Static out
 Computer Science students learning data structures and algorithms (confirmed). They know the course material is abstract and hard to visualize, and many also play games. Language: Brazilian Portuguese (pt-BR).
 
 ## Product Purpose
-FightCodex is an educational 2D action-platformer with boss fights, built with Flutter + Flame as an interdisciplinary project (TI4) at PUC Minas. Each phase teaches one data structure and has its own biome and boss; a central hub ("O Repositório", the PUC campus) holds NPC teachers with lessons and quizzes. This site is the game's promotional landing page. Success: visitors download the demo.
+FightCodex is an educational 2D action-platformer with boss fights, built with Flutter + Flame. Each phase teaches one data structure and has its own biome and boss; a central hub ("O Repositório", a university campus) holds NPC teachers with lessons and quizzes. This site is the game's promotional landing page. Success: visitors download the demo.
 
 ## Positioning
 The bosses run code. The Sentinela do Fluxo shows each attack as a program in an on-screen Terminal, with variables in a Memória panel; the Cartógrafo Perdido teleports in BFS/DFS/Dijkstra order shown in the HUD. A player who reads the code knows where to stand before the visual warning. Learning the data structure is the winning strategy, not a quiz bolted onto a game.
@@ -30,13 +30,13 @@ The bosses run code. The Sentinela do Fluxo shows each attack as a program in an
 - Content in pt-BR.
 - Primary CTA: download the demo. No real link exists yet: use a clearly marked default link (`#download`, configurable in one place) until the team provides one.
 - No platform or social icons exist: write platform names in type for now; icons will be produced later.
-- Game source lives at `~/Documentos/plmg-cc-2026-2-ti4-plug-cc-2026-2-ti4-group-14` and must never be modified; assets are copied into this site.
+- Game source lives at `Codigo/Game` and must never be modified; assets are copied into this site.
 
 ## Brand Commitments
 - Name: **FightCodex** (not "DataQuest", which appears in an old internal doc).
 - The visual identity is the game's own pixel art: the campus title screen at sunset, gothic-fantasy biomes, cyan code runes, gold HUD. The in-game hub is not a night scene; do not describe it as one.
 - The game's font is Press Start 2P.
-- The real NPCs (PUC Minas teachers and students, by name and likeness) and the PUC Minas logo in the art may be shown on the site (confirmed by the user).
+- The real NPCs (teachers and students, by name and likeness) may be shown on the site (confirmed by the user).
 
 ## Evidence on Hand
 - Art: menu parallax layers, phase backgrounds, hero portraits and sprite sheets, boss sprites, effects, achievement medals, UI frames (game repo `Codigo/Game/assets/`).

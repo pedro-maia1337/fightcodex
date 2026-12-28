@@ -6,7 +6,10 @@ Fases implementadas:
 
 | id | Estrutura | Boss |
 |---|---|---|
+| `logica` | Lógica de Programação | A Sentinela do Fluxo |
 | `linked_list` | Lista Encadeada | O Vagoneiro |
+| `binary_tree` | Árvore Binária | O Guardião da Raiz |
+| `grafos` | Grafos | O Cartógrafo Perdido |
 
 ## Estrutura
 
