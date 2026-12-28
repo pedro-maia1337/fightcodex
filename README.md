@@ -1,90 +1,65 @@
-# FightCodex - Jogo educativo de estruturas de dados e algoritmos
+<div align="center">
 
-## Alunos integrantes da equipe
+# FightCodex: Codex das Estruturas
 
-* Gabriel Evangelista Massara
-* Gabriel Egídio Santos Beloni
-* Pedro Henrique Cardoso Maia
-* Thiago Aurélio Nunes Martins
-* Gabriel Ferreira Pereira
+**O chefe imprime o ataque antes de bater. Quem lê o código desvia primeiro.**
 
-## Professores responsaveis
+Um jogo de ação e plataforma em pixel art em que entender estruturas de dados e algoritmos é a estratégia para vencer.
 
-* Cristiano Neves Rodrigues
-* Ilo Amy Saldanha Rivero
-* Pedro Henrique Ramos Costa
-* Rosilane Ribeiro da Mota
+![Flutter](https://img.shields.io/badge/Flutter-Flame-02569B?logo=flutter&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Plataformas](https://img.shields.io/badge/Windows_%7C_Android-jogável_offline-F2B632)
+![Licença](https://img.shields.io/badge/licença-CC_BY_4.0-lightgrey)
 
-## Resumo
+[Vídeo](Divulgacao/video/divulgacao-final.mp4) · [Como jogar](#como-jogar) · [Instalação](#instalação) · [Arquitetura](#arquitetura)
 
-O **FightCodex: Codex das Estruturas** é um jogo educativo de ação e plataforma que ensina estruturas de dados e algoritmos. O jogador vive a graduação em Ciência da Computação dentro de uma recriação em pixel art do campus da PUC Minas: conversa com professores e colegas, assiste a aulas ilustradas em quadro-negro, faz provas e enfrenta quatro chefes construídos em torno de estruturas e algoritmos — *A Sentinela do Fluxo* (lógica de programação), *O Vagoneiro* (lista encadeada), *O Guardião da Raiz* (árvore binária com IA) e *O Cartógrafo Perdido* (grafos: BFS, DFS e Dijkstra).
+<img src="Divulgacao/imagens/capa.jpg" alt="FightCodex: a Sentinela do Fluxo mostra o próximo golpe em um terminal" width="100%">
 
-Desenvolvido com Flutter e Flame, o jogo roda em Windows, Android e outras plataformas, armazena tudo localmente em SQLite e funciona sem internet. A solução inclui também uma API REST em Java com Spring Boot, PostgreSQL, Flyway e autenticação JWT com sincronização *offline-first*, um modelo de árvore de decisão (CART) embarcado em um dos chefes e um site estático de divulgação com trailer gerado por código.
+</div>
 
-## Problema
+## Por que FightCodex
 
-O aprendizado de estruturas de dados e algoritmos envolve conceitos abstratos — como ponteiros entre nós, balanceamento de árvores e ordem de visita em grafos — difíceis de visualizar quando apresentados apenas por textos, diagramas estáticos e exercícios de implementação.
+Ponteiros, árvores e grafos são difíceis de enxergar em um diagrama parado. No FightCodex eles se movem, atacam e podem ser derrotados.
 
-Quando a estrutura é vista apenas parada, o estudante tende a decorar definições sem desenvolver intuição sobre seu comportamento ao longo do tempo. O projeto busca oferecer um recurso complementar de estudo que mostre essas estruturas em movimento e forneça retorno imediato a quem tenta prever sua execução.
+- **Aprender é a vantagem.** Os golpes dos chefes são algoritmos em execução. Quem entende a estrutura antecipa o próximo movimento.
+- **Resposta imediata.** Errou a leitura, perdeu vida. Cada nova tentativa é prática do conceito.
+- **Joga sem internet.** O progresso fica no aparelho e sincroniza com a conta quando houver conexão.
+- **Uma campanha completa.** Aulas em quadro-negro, provas, missões, loja, conquistas e um campus para explorar entre as lutas.
 
-## Solucao proposta
+## Quatro chefes, quatro estruturas
 
-A solução é um jogo educativo que combina exploração vista de cima no campus da PUC Minas (hub) com combate de plataforma em visão lateral nas arenas dos chefes. A campanha acompanha quatro períodos da graduação:
+| | |
+|:---:|:---:|
+| <img src="Divulgacao/imagens/sentinela.jpg" alt="Luta contra a Sentinela do Fluxo" width="420"><br>**A Sentinela do Fluxo**<br>Lógica: `if/else`, `for` e `while` viram golpes | <img src="Divulgacao/imagens/vagoneiro.png" alt="Luta contra o Vagoneiro" width="420"><br>**O Vagoneiro**<br>Lista encadeada: cada vagão é um nó, inserido ou removido durante a luta |
+| <img src="Divulgacao/imagens/guardiao.jpg" alt="Luta contra o Guardião da Raiz" width="420"><br>**O Guardião da Raiz**<br>Árvore binária: um modelo de IA treinado escolhe o caminho do golpe | <img src="Divulgacao/imagens/cartografo.jpg" alt="Luta contra o Cartógrafo Perdido" width="420"><br>**O Cartógrafo Perdido**<br>Grafos: ele se teleporta na ordem de BFS, DFS e Dijkstra |
 
-* **1º Período — Fundamentos (`logica`):** aula com o Prof. Felipe Belém e combate contra *A Sentinela do Fluxo* (`if/else`, `for` e `while` executados como golpes no Terminal).
-* **2º Período — Lista Encadeada (`linked_list`):** aula com o Prof. Ilo e combate contra *O Vagoneiro* (vagões como nós reais, inserção na cabeça, remoção, lista dupla, nó órfão e ciclo de Floyd).
-* **3º Período — Árvore Binária (`binary_tree`):** aula com o Prof. Max e combate contra *O Guardião da Raiz* (caminhos do golpe escolhidos por uma árvore de decisão CART treinada).
-* **4º Período — Grafos (`grafos`):** aula com o Prof. Silvio e combate contra *O Cartógrafo Perdido* (ilhas flutuantes dinâmicas com teleporte na ordem de BFS, DFS e Dijkstra).
+## Para quem é
 
-Os chefes "executam código": o ataque aparece em um terminal antes de acontecer, de modo que quem entende a estrutura consegue antecipar o golpe.
+- **Estudantes** que querem praticar algoritmos fora da lista de exercícios.
+- **Professores e instituições** que buscam um apoio interativo para aulas de programação e estruturas de dados.
+- **Jogadores** que gostam de lutas contra chefes e querem um desafio diferente.
 
-## Arquitetura da solucao
+## Como jogar
 
-A solução é organizada em componentes integrados, com funcionamento *offline-first*:
+Escolha um dos três heróis, explore o campus, assista à aula, faça a prova e enfrente o chefe do período.
 
-* **Jogo (`Codigo/Game`):** desenvolvido em Dart com Flutter e Flame 1.38, reúne menus, 3 slots de save, 3 heróis, hub do campus (com grafo de navegação e Dijkstra), quatro fases, áudio, loja, mochila, conquistas e controles por teclado ou toque. Segue a regra de isolamento em que `lib/shared/` nunca importa nada de `lib/phases/`.
-* **Armazenamento local e sincronização:** utiliza SQLite (`sqflite` / `sqflite_common_ffi`) com 43 migrações para persistir jogador, progresso, provas, conquistas, NPCs, saves e a fila `sync_pendente`. Preferências de áudio, controles e sessão ficam em `shared_preferences`.
-* **API (`Codigo/Backend`):** desenvolvida em Java 25 com Spring Boot 4.1, disponibiliza API REST com PostgreSQL 17, 31 migrações Flyway, Spring Security com JWT e BCrypt, documentação OpenAPI/Swagger UI e execução via Docker Compose.
-* **IA do chefe (`Documentacao/IA/arvore_binaria`):** simulador e gerador de dataset em Python (27.132 registros) validado em 261 episódios contra o motor real do jogo; o modelo CART treinado em scikit-learn é exportado em `arvore_cart.json`.
-* **Site e divulgação (`Codigo/Site` e `Divulgacao`):** landing page estática em Astro 7, Tailwind CSS 4 e GSAP, além de trailer de gameplay renderizado por código com Node.js, Playwright e FFmpeg.
+<img src="Divulgacao/imagens/aula.jpg" alt="Aula ilustrada em quadro-negro sobre variáveis" width="100%">
 
-## Tecnologias utilizadas
+| Tecla | Ação | Tecla | Ação |
+|---|---|---|---|
+| `WASD` / setas | Mover | `E` | Interagir |
+| `Espaço` | Pular (pulo duplo) | `Tab` | Mapa e rotas |
+| `J` | Atacar | `Q` | Conquistas |
+| `C` | Dash | `Esc` | Configurações |
 
-* **Linguagens:** Dart, Java 25, SQL, Python, TypeScript e JavaScript.
-* **Jogo:** Flutter, Flame 1.38, Flame Audio, `sqflite`, `sqflite_common_ffi`, `shared_preferences` e `http`.
-* **Backend e banco de dados:** Spring Boot 4.1, Spring Security, JPA/Hibernate, JJWT 0.12, PostgreSQL 17, SQLite, Flyway e springdoc/Swagger UI.
-* **IA e dados:** Python, scikit-learn (CART), pandas, NumPy e Google Colab.
-* **Site e divulgação:** Astro 7, Tailwind CSS 4, GSAP, Node.js, Playwright e FFmpeg.
-* **Ferramentas:** Git, GitHub, Docker, Docker Compose, Maven e LaTeX.
+No celular, os controles aparecem na tela.
 
-## Instruções de utilização
+## Instalação
 
-### Pré-requisitos
+### Jogo
 
-* Flutter (SDK Dart `^3.12`) instalado e configurado para Windows (ou Android).
-* Docker e Docker Compose para executar o backend.
-* Node.js 20 ou superior (opcional, para executar o site de divulgação).
-
-### Executar o backend
-
-Na raiz do repositório, execute:
-
-```bash
-cd Codigo/Backend
-cp .env.example .env
-```
-
-Revise as configurações do arquivo `.env` (credenciais, porta e `JWT_SECRET`) e, com o Docker aberto, inicie os serviços:
-
-```bash
-docker compose up -d --build
-```
-
-Com a porta padrão `8080`, a documentação da API estará disponível em http://localhost:8080/swagger-ui.html.
-
-### Executar o jogo
-
-Em outro terminal, a partir da raiz do repositório:
+Requer Flutter com Dart `^3.12.2`.
 
 ```bash
 cd Codigo/Game
@@ -92,45 +67,54 @@ flutter pub get
 flutter run -d windows
 ```
 
-No menu inicial, selecione **Jogar**, escolha um slot de save e um herói. Explore o hub, converse com os professores e colegas e acesse as aulas, provas e fases. Para liberar todas as fases durante testes, utilize `--dart-define=UNLOCK_ALL=true`. O backend é opcional para jogar offline e necessário apenas para cadastro, login e sincronização da conta.
+Para liberar todas as fases em testes, acrescente `--dart-define=UNLOCK_ALL=true`.
 
-### Controles
+### API (opcional)
 
-* **WASD ou setas:** movimentar.
-* **Espaço:** pular (pulo duplo).
-* **J:** atacar (combo de dois golpes).
-* **C:** dash.
-* **E:** interagir / falar.
-* **Tab:** abrir mapa do campus e traçar rotas.
-* **Q:** consultar mural de conquistas.
-* **Esc:** abrir configurações.
+Só é necessária para cadastro, login e sincronização. Requer Docker.
+
+```bash
+cd Codigo/Backend
+cp .env.example .env    # troque a senha e o JWT_SECRET
+docker compose up -d --build
+```
+
+A documentação interativa fica em `http://localhost:8080/swagger-ui.html`.
+
+### Site
+
+```bash
+cd Codigo/Site
+npm install
+npm run dev
+```
 
 ### Testes
 
-Na pasta `Codigo/Game`, execute a suíte completa (49 arquivos e 443 casos de teste):
-
 ```bash
+cd Codigo/Game
 flutter test
 ```
 
-Para encerrar o backend, execute `docker compose down` na pasta `Codigo/Backend`.
+## Arquitetura
 
-## Estrutura do repositorio
+<img src="Divulgacao/imagens/arquitetura.png" alt="Diagrama dos componentes: jogo, API, banco, IA e site" width="100%">
 
-* **`/Codigo`** - Código-fonte da solução. `Game` contém o jogo Flutter/Flame, seus assets, testes, scripts auxiliares e documentação interna; `Backend` contém a API Spring Boot, migrações Flyway e Docker Compose; `Site` contém a landing page em Astro, Tailwind CSS e GSAP.
-* **`/Documentacao`** - Documentação acadêmica e técnica (`01-contexto-problema-justificativa.md`, `02-escopo-requisitos.md`) e documentação/dataset da IA da fase Árvore Binária (`IA/arvore_binaria/`).
-* **`/Artefatos`** - Índice e armazenamento de atas, diagramas, especificações de fases, esquema de banco de dados e experimentos.
-* **`/Divulgacao`** - Materiais de divulgação do projeto, incluindo trailer de gameplay gerado por código, capturas de tela e materiais de apresentação.
+| Componente | Tecnologias | Papel |
+|---|---|---|
+| [Jogo](Codigo/Game) | Dart, Flutter, Flame, SQLite | Campus, fases, áudio, saves e fila de sincronização |
+| [API](Codigo/Backend) | Java 25, Spring Boot, PostgreSQL, Flyway, JWT | Contas, progresso, provas, conquistas e inventário |
+| [IA](Documentacao/IA/arvore_binaria) | Python, scikit-learn | Árvore de decisão embarcada no Guardião da Raiz |
+| [Site](Codigo/Site) | Astro, Tailwind CSS, GSAP | Página de divulgação |
 
-## Vídeo e Demonstração do Projeto
+Cada fase é um módulo isolado, o que permite adicionar novas estruturas sem alterar o núcleo. O passo a passo está em [ESTRUTURA.md](Codigo/Game/docs/ESTRUTURA.md).
 
-O vídeo de divulgação e a demonstração da Sprint 4 estão em [`/Divulgacao/video`](Divulgacao/video/). Ele foi comprimido para respeitar o limite de 100 MB por arquivo do GitHub.
+## Equipe
 
-- Versão em qualidade original (Google Drive): [Acessar pasta](https://drive.google.com/drive/folders/1vN8ohCNIPw8PahQsP9sQzB2Nh6AsRAo3?usp=drive_link)
+Criado por [Gabriel Massara](https://github.com/GabrielMassara), [Gabriel Beloni](https://github.com/gabrielbeloni06), [Pedro Maia](https://github.com/pedro-maia1337), [Thiago Martins](https://github.com/thiagoanm) e [Gabriel Ferreira](https://github.com/Ferreira502).
 
-### Versão em qualidade original
-A gravação original, sem compressão, está disponível externamente:
+Orientação: Cristiano Neves Rodrigues, Ilo Amy Saldanha Rivero, Pedro Henrique Ramos Costa e Rosilane Ribeiro da Mota.
 
-- Google Drive: [Acessar pasta](https://drive.google.com/drive/folders/1vN8ohCNIPw8PahQsP9sQzB2Nh6AsRAo3?usp=drive_link)
+## Licença
 
-> Para a melhor qualidade de imagem, recomendamos a versão do Google Drive.
+Distribuído sob [Creative Commons Attribution 4.0](LICENSE). Ao reutilizar, mantenha os créditos à equipe.
